@@ -3,6 +3,7 @@
 use domain_achievements::AchievementId;
 use domain_i18n::Msg;
 
+use super::panel::{Card, Picture};
 use super::{Row, Screen, Shell, UiAction};
 
 /// Title and description of an achievement.
@@ -24,23 +25,35 @@ pub(crate) const fn texts(id: AchievementId) -> (Msg, Msg) {
 }
 
 impl Shell {
-    /// One line per achievement, in a fixed order: unlocked ones by name, the rest hidden.
+    /// One card per achievement, in a fixed order: unlocked ones with their badge, what
+    /// they took and when; the rest by name only, behind a padlock.
     pub(super) fn achievement_rows(&self) -> Vec<Row> {
-        let count = [self.achievements.len().to_string(), AchievementId::ALL.len().to_string()];
+        let (part, whole) = (self.achievements.len(), AchievementId::ALL.len());
         let mut rows = vec![
             Row::Title(self.label(Msg::Achievements)),
-            Row::Text(Msg::AchievementsCount.with(self.locale, &[&count[0], &count[1]])),
+            Row::Progress { part, whole },
+            Row::Text(
+                Msg::AchievementsCount.with(self.locale, &[&part.to_string(), &whole.to_string()]),
+            ),
         ];
         rows.extend(AchievementId::ALL.into_iter().map(|id| {
             let (title, text) = texts(id);
-            let (title, text) = (title.text(self.locale), text.text(self.locale));
-            Row::Text(match self.achievements.get(&id) {
-                Some(Some(moment)) => Msg::AchievementEntryDated
-                    .with(self.locale, &[title, text, &moment.localized(self.locale)]),
+            let unlocked = self.achievements.get(&id);
+            let lines = match unlocked {
+                Some(Some(moment)) => {
+                    vec![self.label(text), moment.localized(self.locale)]
+                }
                 // Unlocked before moments were recorded.
-                Some(None) => Msg::AchievementEntry.with(self.locale, &[title, text]),
+                Some(None) => vec![self.label(text)],
                 // The name is no secret; how to earn it stays one.
-                None => Msg::AchievementHidden.with(self.locale, &[title]),
+                None => vec![self.label(Msg::AchievementLocked)],
+            };
+            Row::Card(Card {
+                picture: Picture::Badge(unlocked.map(|_| id)),
+                title: self.label(title),
+                lines,
+                action: None,
+                chosen: false,
             })
         }));
         if !self.achievements.is_empty() {
@@ -84,7 +97,21 @@ mod tests {
             .panel()
             .rows
             .into_iter()
-            .filter_map(|row| if let Row::Text(text) = row { Some(text) } else { None })
+            .filter_map(|row| match row {
+                Row::Text(text) => Some(text),
+                // A card reads "name - what it took | when".
+                Row::Card(card) => Some(format!("{} - {}", card.title, card.lines.join(" | "))),
+                _ => None,
+            })
+            .collect()
+    }
+
+    fn badges(shell: &Shell) -> Vec<Picture> {
+        shell
+            .panel()
+            .rows
+            .into_iter()
+            .filter_map(|row| if let Row::Card(card) = row { Some(card.picture) } else { None })
             .collect()
     }
 
@@ -97,7 +124,7 @@ mod tests {
             let (title, condition) = texts(id);
             assert_eq!(
                 line,
-                &format!("{} - not unlocked yet", title.text(Locale::En)),
+                &format!("{} - Not unlocked yet", title.text(Locale::En)),
                 "{id:?}: its name, and that it is still locked"
             );
             assert!(
@@ -105,6 +132,11 @@ mod tests {
                 "{id:?}: how to earn it does not leak: {line}"
             );
         }
+        assert_eq!(badges(&shell(&[])), vec![Picture::Badge(None); 12], "twelve padlocks");
+        assert!(
+            shell(&[]).panel().rows.contains(&Row::Progress { part: 0, whole: 12 }),
+            "the bar is empty"
+        );
     }
 
     #[test]
@@ -118,7 +150,7 @@ mod tests {
         );
         assert_eq!(
             lines.get(2).map(String::as_str),
-            Some("First Refuge - not unlocked yet"),
+            Some("First Refuge - Not unlocked yet"),
             "the second is named but not explained"
         );
         assert_eq!(
@@ -126,6 +158,12 @@ mod tests {
             Some("Century - Simulate 100 generations"),
             "the ninth, unlocked"
         );
+        let shown = shell(&[AchievementId::Century, AchievementId::Abiogenesis]);
+        let badges = badges(&shown);
+        assert_eq!(badges[0], Picture::Badge(Some(AchievementId::Abiogenesis)), "its own badge");
+        assert_eq!(badges[1], Picture::Badge(None), "a padlock for a locked one");
+        assert_eq!(badges[8], Picture::Badge(Some(AchievementId::Century)), "the ninth badge");
+        assert!(shown.panel().rows.contains(&Row::Progress { part: 2, whole: 12 }), "the bar");
     }
 
     #[test]
@@ -165,13 +203,13 @@ mod tests {
         shell.achievements.insert(AchievementId::Abiogenesis, moment);
         assert_eq!(
             lines(&shell).get(1).map(String::as_str),
-            Some("Abiogenesis - Finish the first generation (23/12/2026 18:04)"),
+            Some("Abiogenesis - Finish the first generation | 23/12/2026 18:04"),
             "English: day/month/year"
         );
         shell.locale = Locale::De;
         assert_eq!(
             lines(&shell).get(1).map(String::as_str),
-            Some("Abiogenese - Die erste Generation abschließen (23.12.2026 18:04)"),
+            Some("Abiogenese - Die erste Generation abschließen | 23.12.2026 18:04"),
             "German: day.month.year"
         );
     }

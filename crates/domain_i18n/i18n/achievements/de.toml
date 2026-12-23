@@ -3,9 +3,6 @@
 # {0}, {1}, ... are filled in by the game; every language uses the same ones.
 
 achievements_count = "{0} von {1} freigeschaltet"
-achievement_entry = "{0} - {1}"
-achievement_entry_dated = "{0} - {1} ({2})"
-achievement_hidden = "{0} - noch nicht freigeschaltet"
 achievement_unlocked = "Erfolg freigeschaltet: {0}"
 achievements_reset = "Erfolge zurücksetzen"
 achievements_reset_confirm = "Das entfernt alle freigeschalteten Erfolge. Es kann nicht rückgängig gemacht werden."
@@ -35,3 +32,4 @@ deep_time_title = "Tiefenzeit"
 deep_time_text = "10.000 Generationen simulieren"
 hecatomb_title = "Hekatombe"
 hecatomb_text = "100.000 Evolies sind gestorben"
+achievement_locked = "Noch nicht freigeschaltet"

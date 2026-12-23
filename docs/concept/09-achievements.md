@@ -20,9 +20,10 @@ beside an unlocked achievement is only a note of when the player got it; no rule
   what it took, and slides out after a few seconds. Several unlocked at once (after a
   fast-forward, or when a save is loaded) are shown one after the other, each a little
   shorter.
-- The main menu has an **Achievements** screen: all of them in a fixed order, the unlocked
-  ones with name, reason and the date and time they were unlocked, the others with their
-  name only: what it takes to earn them stays hidden.
+- The main menu has an **Achievements** screen: all of them in a fixed order, each a card
+  with its badge. The unlocked ones show name, reason and the date and time they were
+  unlocked, the others a padlock and their name only: what it takes to earn them stays
+  hidden. A bar shows how many are unlocked.
 - The date is written the way the language does it: `23.12.2026 18:04` in German,
   `23/12/2026 18:04` in English (UK). The pattern is itself a text of the translation files
   (`date_time` in `crates/domain_i18n/i18n/formats/en.toml`): `Y` year, `m` month, `d` day,

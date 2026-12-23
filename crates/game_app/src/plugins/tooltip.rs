@@ -1,16 +1,22 @@
 //! The tooltip: a short explanation next to the pointer while it rests on a menu row.
 
+#![expect(
+    clippy::needless_pass_by_value,
+    reason = "Bevy system parameters (Res, Query, ...) are taken by value by design"
+)]
+
 use bevy::prelude::*;
 use bevy::ui::{ComputedNode, UiGlobalTransform};
 use bevy::window::PrimaryWindow;
 
-const WIDTH: f32 = 520.0;
-/// Room kept below the pointer for a tooltip of a few lines.
-const HEIGHT: f32 = 130.0;
+use super::theme::{Fonts, INK, SHELL};
+use super::widgets::rounded;
+
+const WIDTH: f32 = 330.0;
+/// Room kept below the pointer for a tooltip of several lines.
+const HEIGHT: f32 = 170.0;
 const OFFSET: f32 = 18.0;
-const TEXT_SIZE: f32 = 17.0;
-const BACKGROUND: Color = Color::srgb(0.93, 0.91, 0.80);
-const INK: Color = Color::srgb(0.08, 0.08, 0.10);
+const TEXT_SIZE: f32 = 15.0;
 
 /// A menu row that explains itself when the pointer rests on it.
 #[derive(Debug, Component)]
@@ -28,23 +34,25 @@ fn place(cursor: Vec2, window: Vec2) -> (f32, f32) {
     (left, top)
 }
 
-pub(crate) fn setup(mut commands: Commands) {
+pub(crate) fn setup(mut commands: Commands, fonts: Res<Fonts>) {
     let node = Node {
         position_type: PositionType::Absolute,
         width: Val::Px(WIDTH),
-        padding: UiRect::axes(Val::Px(12.0), Val::Px(8.0)),
+        padding: UiRect::axes(Val::Px(16.0), Val::Px(12.0)),
+        border_radius: rounded(12.0),
         ..default()
     };
     commands
-        .spawn((Tooltip, node, BackgroundColor(BACKGROUND), GlobalZIndex(100), Visibility::Hidden))
+        .spawn((Tooltip, node, BackgroundColor(SHELL), GlobalZIndex(100), Visibility::Hidden))
         .with_children(|inside| {
-            inside.spawn((Text::default(), super::font(TEXT_SIZE), TextColor(INK)));
+            inside.spawn((Text::default(), fonts.text(TEXT_SIZE), TextColor(INK)));
         });
 }
 
 /// Shows the hint of the row under the pointer next to it, or hides the tooltip.
 pub(crate) fn follow(
     windows: Query<&Window, With<PrimaryWindow>>,
+    scale: Res<UiScale>,
     hints: Query<(&Hint, &ComputedNode, &UiGlobalTransform)>,
     mut tips: Query<(&mut Node, &mut Visibility, &Children), With<Tooltip>>,
     mut texts: Query<&mut Text>,
@@ -61,7 +69,8 @@ pub(crate) fn follow(
             *visibility = wanted;
         }
         let Some(((hint, ..), cursor)) = shown else { continue };
-        let (left, top) = place(cursor, window.size());
+        // The interface is drawn `scale` times its designed size; so is the tooltip.
+        let (left, top) = place(designed(cursor, scale.0), designed(window.size(), scale.0));
         let (left, top) = (Val::Px(left), Val::Px(top));
         if node.left != left || node.top != top {
             node.left = left;
@@ -75,6 +84,12 @@ pub(crate) fn follow(
     }
 }
 
+/// A place in window pixels, in the pixels the interface was designed in.
+fn designed(place: Vec2, scale: f32) -> Vec2 {
+    let scale = scale.max(f32::EPSILON);
+    Vec2::new(place.x / scale, place.y / scale)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -83,6 +98,14 @@ mod tests {
     fn the_tooltip_sits_to_the_lower_right_of_the_pointer() {
         let window = Vec2::new(1600.0, 900.0);
         assert_eq!(place(Vec2::new(300.0, 200.0), window), (318.0, 218.0), "beside and below");
+    }
+
+    #[test]
+    fn a_scaled_interface_places_the_tooltip_in_designed_pixels() {
+        let pointer = designed(Vec2::new(500.0, 250.0), 1.25);
+        assert_eq!(pointer, Vec2::new(400.0, 200.0), "1.25 times larger: a fifth less");
+        assert_eq!(designed(Vec2::new(8.0, 4.0), 1.0), Vec2::new(8.0, 4.0), "unscaled: as is");
+        assert!(designed(Vec2::new(8.0, 4.0), 0.0).is_finite(), "no scale never divides by zero");
     }
 
     #[test]

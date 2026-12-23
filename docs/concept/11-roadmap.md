@@ -42,8 +42,6 @@ designed: [docs/design](../design/README.md).
 
 - A short pause at the cull showing who lived and who died, before the next birth. The picture
   for the perished exists (`assets/evoly/perish.png`).
-- HUD layout: the overview panel covers part of the nursery; give it its own area.
-- Survival sparkline of the last 100 generations.
 - The inspected Evoly's motor programme as a path preview.
 
 ## M2 — Long runs

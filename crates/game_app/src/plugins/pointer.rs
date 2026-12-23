@@ -4,7 +4,7 @@ use bevy::prelude::*;
 use bevy::window::PrimaryWindow;
 use domain_math::Vec2 as Point;
 
-use super::view::to_habitat;
+use super::stage::to_habitat;
 
 #[derive(Debug, Default, Resource)]
 pub(crate) struct Pointer {

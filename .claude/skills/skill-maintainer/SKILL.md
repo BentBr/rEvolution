@@ -17,6 +17,9 @@ the code now does.
    - a rule of the game -> the concept file for that area, and its status marker
      (`[planned Mn]` -> `[built]`)
    - a term -> `docs/concept/02-glossary.md` and the `project-concepts` skill
+   - a new crate, font, picture, sound or tool -> `CREDITS.md` and the credits screen (the
+     `credits` skill)
+   - a colour, widget, layout or asset -> the `game-graphics` skill, `docs/design/bevy-guide.md`
    - a command or gate -> `CLAUDE.md`, `README.md`, the `rust-foundations` skill
    - a milestone finished -> `docs/concept/11-roadmap.md`
    - an open question decided -> remove it from `docs/concept/12-open-questions.md` and write

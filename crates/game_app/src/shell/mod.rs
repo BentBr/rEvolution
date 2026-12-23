@@ -8,8 +8,11 @@
 
 mod awards;
 mod creator;
+mod credits;
+mod field;
 mod form;
 mod notice;
+mod panel;
 mod rows;
 
 use std::path::PathBuf;
@@ -20,11 +23,12 @@ pub(crate) use creator::{Creator, Tool};
 use domain_experiment::ExperimentConfig;
 use domain_habitat::{Habitat, HabitatId};
 use domain_i18n::Locale;
-pub(crate) use form::{Field, SetupForm, Step};
+pub(crate) use field::{Field, Step};
+pub(crate) use form::SetupForm;
 use infra_persistence::{SaveSummary, SavedHabitat, Unlocked};
 use notice::is_reserved;
 pub(crate) use notice::{Notice, flaw_text};
-pub(crate) use rows::{Layout, Panel, Row};
+pub(crate) use panel::{Card, Layout, Panel, Picture, Row};
 
 /// Longest name a save or habitat can be given.
 const MAX_NAME_LENGTH: usize = 32;
@@ -48,6 +52,9 @@ pub(crate) enum Screen {
     Achievements,
     /// Asks whether every unlocked achievement should really be removed.
     AchievementsReset,
+    Settings,
+    /// Who and what the game is made of, and its licence.
+    Credits,
 }
 
 /// Something the player did.
@@ -157,9 +164,12 @@ impl Shell {
     const fn cancel(&mut self) -> Vec<Effect> {
         let back = match self.screen {
             Screen::MainMenu => return Vec::new(),
-            Screen::Setup | Screen::Load | Screen::Creator | Screen::Achievements => {
-                Screen::MainMenu
-            }
+            Screen::Setup
+            | Screen::Load
+            | Screen::Creator
+            | Screen::Achievements
+            | Screen::Settings => Screen::MainMenu,
+            Screen::Credits => Screen::Settings,
             Screen::Lab | Screen::SaveDialog => Screen::Pause,
             Screen::Pause => Screen::Lab,
             Screen::HabitatNameDialog | Screen::HabitatList => Screen::Creator,

@@ -1,0 +1,69 @@
+---
+name: game-graphics
+description: Use when changing how rEvolution looks - colours, fonts, icons, buttons, cards, menus and their layout, panels around the habitat, the pop-up, the tooltip, habitat pictures, badges, sprites, the main menu's drifting Evolies - or when adding pictures to assets/. Symptoms - a screen without text or pictures, text over the habitat, a menu that does not fit the window, a wrong colour, a missing icon, the habitat hidden behind a panel, things too small or large on another window size.
+paths:
+  - "crates/game_app/src/plugins/**"
+  - "assets/**"
+  - "docs/design/**"
+---
+
+# Graphics and interface
+
+The look is designed in `docs/design/README.md` ("tide pool at night"); `docs/design/tokens.json`
+holds its numbers and `docs/design/bevy-guide.md` says what is built and what is open.
+Bevy facts are in the `crate-game-app` skill.
+
+## Where things are
+
+| File | Holds |
+|---|---|
+| `crates/game_app/src/plugins/theme.rs` | Colours, radii, `Fonts`, `Icon`, the interface scale. **The only place with colour values.** |
+| `crates/game_app/src/plugins/widgets.rs` | `Kit`, `Tone`, `look` (icon and main action of a `UiAction`), button, icon button, stepper, progress bar. |
+| `crates/game_app/src/plugins/cards.rs` | Cards: habitat with picture, achievement with badge, list line. `badge_path`. |
+| `crates/game_app/src/plugins/screens.rs` | One layout function per `Layout`: page, dialog, top bar. |
+| `crates/game_app/src/plugins/opening.rs` | The main menu and the setup screen. |
+| `crates/game_app/src/plugins/hud.rs` | The panels around a running experiment: top bar, sidebar, bottom bar with the chart. |
+| `crates/game_app/src/plugins/stage.rs` | What is drawn of a habitat (`Layer`, `Patch`) and how the camera frames it (`framing`). |
+| `crates/game_app/src/plugins/backdrop.rs` | The Evolies drifting behind the main menu. Decoration, not simulation. |
+| `crates/game_app/src/plugins/art.rs` | Sprite sheets of the habitat view. |
+| `crates/game_app/src/shell/panel.rs` | The model: `Panel`, `Layout`, `Row`, `Card`, `Picture`. No Bevy. |
+
+## Rules
+
+- **Model first.** A screen is a `Panel` of `Row`s built in `shell/rows.rs` and tested
+  there. The plugins only draw it. A new kind of content is a new `Row` or `Picture`, not a
+  special case in a layout function.
+- **Colours by meaning** (`theme.rs`): amber `EVOLY` is life and the one main action of a
+  screen; green `KELP` is survival; `EMBER` is loss or danger; `SHELL` text, `MIST` secondary
+  text; `ABYSS` < `WATER` < `HULL` < `LIFT` from deep to raised. One amber button per
+  screen (`look` decides; a test checks it).
+- **Fonts**: `Fonts::display` (Fredoka) for titles, buttons, numbers; `Fonts::text`
+  (Atkinson Hyperlegible Next) for reading. Neither has arrows: text with arrows uses
+  `plugins::font` (system monospace) until the gene rows are drawn with pictures.
+- **Designed for 1280 x 720.** All node sizes are in those pixels; `theme::scale` sets
+  `UiScale` so the interface fills any window. A pointer position from the window must be
+  divided by `UiScale` before it is compared with node sizes (`tooltip::designed`); a
+  `ComputedNode` size times its `inverse_scale_factor` is in designed pixels too.
+- **Never text over the habitat.** Panels are opaque and sit around it; `hud::insets` tells
+  `view::frame` how much room they take, and `stage::framing` fits the habitat into the rest.
+  A new panel means a new inset, not a transparent overlay.
+- **Icons** are white PNGs in `assets/icons/`, tinted through `ImageNode::color`. A new one:
+  the file, a variant of `Icon`, its `path()`. A test checks every file exists.
+- **`assets/` is compiled into the binary** (`bevy_embedded_assets` in `main.rs`,
+  `PluginMode::ReplaceDefault`): the game is one file. A changed or new picture shows only
+  after a rebuild. A path that does not exist shows nothing and prints no error: the tests
+  in `theme.rs` and `cards.rs` check that every icon, font and badge file exists.
+- Every sprite faces east; habitat surfaces tile at two pixels per habitat unit (`Layer::tile`).
+- New pictures, fonts or sounds need a credit: the `credits` skill.
+
+## Checking a change
+
+There is no way to click in a test. Capture each screen you touched and look at it:
+
+```bash
+cargo build --release -p game_app
+./target/release/game_app --start setup --screenshot /tmp/setup.png
+```
+
+`--start menu|setup|picker|load|lab|creator|habitats|achievements|settings|credits`,
+`--locale de` for the longer German texts, `--lifespan 1` on `lab` to see the pop-up.

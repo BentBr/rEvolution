@@ -36,11 +36,15 @@ headless runs; fecundity and mutation have no flags.
 
 ## Menus [built]
 
-- **Main menu**: new experiment, load experiment, habitat creator, achievements, language,
-  quit; below them the version of the game.
-- **Achievements**: every achievement in a fixed order. Unlocked ones show their name and
-  what they were given for; the others show only that something is still hidden.
-- **Language**: English and German, switched in the main menu and remembered. Every text of
+- **Main menu**: new experiment, load experiment, habitat creator, achievements, settings,
+  quit; in a corner the version of the game. Behind it lies the open plain with a few
+  Evolies drifting east: decoration, not an experiment.
+- **Settings**: the language, and **Credits**: who made the game, everything it is built
+  with, and its licence. The same list with links is in `CREDITS.md`.
+- **Achievements**: every achievement in a fixed order as a card with its badge. Unlocked
+  ones show what they were given for and when; the others show their name and a padlock.
+  A bar shows how many are unlocked.
+- **Language**: English and German, switched in the settings and remembered. Every text of
   the window comes from the translation files (`crates/domain_i18n/i18n/`, one folder per
   area, one TOML file per language); the
   command-line output is English only.

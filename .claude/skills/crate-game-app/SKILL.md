@@ -19,10 +19,13 @@ it. It contains **no rules of evolution**.
 | `crates/game_app/src/lab.rs` | `Lab` (experiment + generation on screen + census + selection), `Playback`, `Speed`; `tick`, `fast_forward`, `restore`, `select_at`. |
 | `crates/game_app/src/shell/mod.rs` | `Shell`: which `Screen` is open. `UiAction` in, `Effect`s out (`Shell::apply`). `Notice`. |
 | `crates/game_app/src/shell/form.rs` | `SetupForm`: the new-experiment settings in whole steps, limits, `config()`. |
-| `crates/game_app/src/shell/rows.rs` | `Shell::panel()`: what each screen shows as `Row`s (title, text, button, stepper with its tooltip `hint`, habitat `Preview` picture). |
+| `crates/game_app/src/shell/field.rs` | `Field` (one line of the form), its label and tooltip text, `Step`, names of the built-in habitats. |
+| `crates/game_app/src/shell/panel.rs` | What a screen is made of: `Panel`, `Layout`, `Row`, `Card`, `Picture`. |
+| `crates/game_app/src/shell/credits.rs` | The credits screen; its tests keep it and `CREDITS.md` complete (`credits` skill). |
+| `crates/game_app/src/shell/rows.rs` | `Shell::panel()`: what each screen shows as `Row`s (title, text, group heading, button, stepper with its tooltip `hint`, card, progress) and in which `Layout`. |
 | `crates/game_app/src/shell/creator.rs` | `Creator`: draft, `Tool`, the name being edited, press / drag / release, `load`. |
 | `crates/game_app/src/shell/notice.rs` | `Notice` (one-line messages), `flaw_text`, the reserved built-in habitat names. |
-| `crates/game_app/src/shell/awards.rs` | The achievements screen with dates, the reset question; achievement -> title and text. |
+| `crates/game_app/src/shell/awards.rs` | The achievements screen as badge cards with dates and a progress bar, the reset question; achievement -> title and text. |
 | `crates/game_app/src/texts.rs` | HUD texts: counters, census, inspector, fast-forward, compass heading. |
 | `crates/game_app/src/lineage.rs` | The inspector's lines about descent: the note, the genome lines, one ancestor of the family tree. |
 | `crates/game_app/src/worker.rs` | `Worker`: fast-forward on its own thread towards a `Goal` (all survive / n generations); `status`, `is_done`, `finish`. No Bevy. |
@@ -35,14 +38,21 @@ it. It contains **no rules of evolution**.
 | `crates/game_app/src/main.rs` | CLI dispatch, library folder, window, resources. |
 | `crates/game_app/src/plugins/mod.rs` | The one place that orders all systems; `font`. |
 | `crates/game_app/src/plugins/pointer.rs` | Pointer position in habitat coordinates. |
-| `crates/game_app/src/plugins/menu.rs` | Draws the panel; hit-tests buttons; keys -> `UiAction`. |
+| `crates/game_app/src/plugins/menu.rs` | Redraws the panel when it changed; hit-tests `Clickable`s and colours them on hover; keys -> `UiAction`. |
+| `crates/game_app/src/plugins/theme.rs` | Colours, radii, `Fonts`, `Icon`, `UiScale` for the window size. |
+| `crates/game_app/src/plugins/widgets.rs` | Buttons, steppers, progress bars; `look`: icon and main action of a `UiAction`. |
+| `crates/game_app/src/plugins/cards.rs` | Habitat, badge and list cards. |
+| `crates/game_app/src/plugins/screens.rs` | One layout per `Layout`: page, dialog, top bar. |
+| `crates/game_app/src/plugins/opening.rs` | Main menu and setup screen. |
+| `crates/game_app/src/plugins/backdrop.rs` | The Evolies drifting behind the main menu. |
 | `crates/game_app/src/plugins/effects.rs` | Carries out `Effect`s: start, load, save, settings, quit. |
 | `crates/game_app/src/plugins/playback.rs` | Fixed-rate ticking, keys (Space, 1-5, 6, 7 + typed number), fast-forward until all survive or for a count (`forward`). |
 | `crates/game_app/src/plugins/creator.rs` | Mouse press / drag / release for the creator. |
 | `crates/game_app/src/plugins/awards.rs` | Checks the chronicle once per generation, announces unlocks; the only place that reads the wall clock (`now`). |
-| `crates/game_app/src/plugins/view.rs` | Camera and its `framing` (the creator canvas sits below the tool bar), the stage (habitat or draft), one turning sprite per Evoly, the selection ring, selection by click. |
+| `crates/game_app/src/plugins/view.rs` | The systems of the habitat view: camera (`frame`), stage sprites, one turning sprite per Evoly, the selection ring, selection by click. |
+| `crates/game_app/src/plugins/stage.rs` | Pure: what is drawn of a habitat (`Layer`, `Patch`, `stage`) and `framing` - the habitat fitted into what the panels leave free. |
 | `crates/game_app/src/plugins/art.rs` | `Art`: every picture of the habitat view. Pure helpers: `facing`, `turned`, `Pose`, frame and body build. |
-| `crates/game_app/src/plugins/hud.rs` | Four text blocks (`Slot`) fed by `texts.rs`. |
+| `crates/game_app/src/plugins/hud.rs` | The panels around an experiment: top bar with the lifespan bar, sidebar, bottom bar with the chart of the last 100 generations; `insets` for the camera. Texts (`Slot`) come from `texts.rs`. |
 | `crates/game_app/src/plugins/toast.rs` | The achievement pop-up: `Toasts` queue, slide in / hold / slide out, fed by `awards::record`. |
 | `crates/game_app/src/plugins/tooltip.rs` | The tooltip next to the pointer: shows the `Hint` of the menu row under it. |
 | `crates/game_app/src/plugins/screenshot.rs` | `--screenshot FILE`: capture the window, then exit. |
@@ -65,7 +75,7 @@ cargo run -p game_app -- --start lab --screenshot /tmp/shot.png   # capture afte
 ```
 
 The window never exits by itself. To check rendering non-interactively use `--screenshot` and
-read the PNG; `--start menu|setup|load|lab|creator|habitats|achievements`, `--locale en|de` and `--data-dir DIR`
+read the PNG; `--start menu|setup|picker|load|lab|creator|habitats|achievements|settings|credits`, `--locale en|de` and `--data-dir DIR`
 select what is captured. OS-level screen capture is usually blocked for agents. Clicks and
 drags cannot be scripted yet: the systems feeding them are checked by hand.
 
@@ -106,10 +116,14 @@ drags cannot be scripted yet: the systems feeding them are checked by hand.
   `png` feature.
 - **Rendering is split from types**: `bevy_sprite` + `bevy_sprite_render`, `bevy_ui` +
   `bevy_ui_render` must all be in the feature list (root `Cargo.toml`), or the window is black.
-- **Fonts**: the default font is ASCII only. `plugins::font` selects the system monospace font
-  (`system_font_discovery` feature); use it for every `Text`. That font has the four straight
+- **Fonts**: the default font is ASCII only. Menus and panels use the design fonts
+  (`theme::Fonts`, see the `game-graphics` skill). `plugins::font` selects the system
+  monospace font (`system_font_discovery` feature) for texts with arrows. That font has the four straight
   arrows but **no diagonal ones** - they fall back to a colour emoji. `texts::arrow` therefore
   builds diagonals from two straight arrows. Check a new symbol in a screenshot.
+- UI nodes: `Node.border_radius` (`BorderRadius::px`), `BorderColor::all`, `ImageNode` with
+  `NodeImageMode::Tiled`, `UiScale` scales every node; `ComputedNode::inverse_scale_factor`
+  undoes window factor **and** `UiScale`.
 - A bar over the canvas: do not use a camera viewport (the UI is laid out in it too). Widen
   the projection and move the camera instead (`view::framing`).
 - `bevy_log` is not enabled: the app prints nothing. Enable the feature if you need engine logs.
@@ -122,14 +136,16 @@ docs - do not trust examples written for older versions.
 
 ## Pictures
 
-- They live in `assets/` in the repository root. `.cargo/config.toml` sets `BEVY_ASSET_ROOT`, so
-  `cargo run` finds them; without it Bevy looks beside the manifest of `game_app`. A shipped
-  game needs `assets/` next to its executable.
+- They live in `assets/` in the repository root and are compiled into the binary by
+  `bevy_embedded_assets` (`EmbeddedAssetPlugin`, added before `DefaultPlugins` in `main.rs`):
+  the game is one file. Its build script finds the folder beside `target/`; a changed
+  picture needs a rebuild.
 - **Every sprite faces east.** The world rotates counter-clockwise (`Quat::from_rotation_z`), the
   UI clockwise (`UiTransform`): the same angle needs the opposite sign there.
 - A habitat piece is a tiled surface plus a nine-slice frame, both two pixels per habitat unit.
 - `Layer::color` is still used by the small habitat pictures: keep it close to the surfaces.
-- The design and what is still to build: `docs/design/bevy-guide.md`.
+- The design and what is still to build: `docs/design/bevy-guide.md`; colours, fonts, widgets
+  and layouts: the `game-graphics` skill.
 
 ## Coverage
 

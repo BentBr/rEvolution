@@ -1,0 +1,76 @@
+//! What a screen is made of: rows the UI draws without knowing what they mean.
+
+use domain_achievements::AchievementId;
+use domain_habitat::Habitat;
+
+use super::UiAction;
+
+/// The picture on a card.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) enum Picture {
+    None,
+    /// A habitat drawn small from its own rectangles.
+    Habitat(Box<Habitat>),
+    /// The badge of an achievement; `None` is the padlock of a locked one.
+    Badge(Option<AchievementId>),
+}
+
+/// A picture with a title and a few lines. Cards that follow each other are laid out
+/// side by side.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct Card {
+    pub(crate) picture: Picture,
+    pub(crate) title: String,
+    pub(crate) lines: Vec<String>,
+    /// What a click on the card does, if anything.
+    pub(crate) action: Option<UiAction>,
+    /// Whether this is the one currently chosen.
+    pub(crate) chosen: bool,
+}
+
+/// One line of a menu.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) enum Row {
+    Title(String),
+    Text(String),
+    /// The heading of the rows that follow.
+    Group(String),
+    Button(String, UiAction),
+    /// A labelled value with a button to either side.
+    Stepper {
+        label: String,
+        value: String,
+        down: UiAction,
+        up: UiAction,
+        /// What the tooltip says about this line.
+        hint: String,
+    },
+    Card(Card),
+    /// How much of something is done: `part` of `whole`.
+    Progress {
+        part: usize,
+        whole: usize,
+    },
+}
+
+/// How the rows of a screen are arranged.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub(crate) enum Layout {
+    /// A card in the middle of the window, over whatever lies behind it.
+    #[default]
+    Dialog,
+    /// The entries on the west side, the pool with its Evolies beside them.
+    Main,
+    /// A whole page: the title on top, cards and lists below.
+    Page,
+    /// The chosen habitat on the west side, every setting on the east side.
+    Setup,
+    /// Buttons side by side along the top edge, texts below them.
+    TopBar,
+}
+
+#[derive(Debug, Clone, PartialEq, Default)]
+pub(crate) struct Panel {
+    pub(crate) layout: Layout,
+    pub(crate) rows: Vec<Row>,
+}

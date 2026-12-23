@@ -3,7 +3,7 @@
 use domain_habitat::{HabitatFlaw, HabitatId};
 use domain_i18n::{Locale, Msg, size};
 
-use super::form::preset_name;
+use super::field::preset_name;
 
 /// A one-line message for the player, kept until the next action.
 #[derive(Debug, Clone, PartialEq, Eq)]

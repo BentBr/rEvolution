@@ -63,7 +63,8 @@ pub(crate) struct Source {
 messages! {
     "menu" => [
         Title, Tagline, NewExperiment, LoadExperiment, HabitatCreator, Language, Achievements,
-        Version, Quit, Back,
+        Version, Quit, Back, Settings, Credits, CreditsMadeBy, CreditsBuiltWith, CreditsGraphics,
+        CreditsFonts, CreditsLicence, CreditsLicenceText, CreditsFile,
     ];
     "setup" => [
         SetupTitle, StartExperiment, FieldHabitat, FieldSeed, FieldFounders, FieldCapacity,
@@ -73,14 +74,16 @@ messages! {
         HabitatOpenPlain, HabitatTheMire, HabitatTheWall, HabitatChicane,
         HabitatPickTitle, HintHabitat, HintSeed, HintFounders, HintCapacity, HintBrood, HintLoci,
         HintLociLimit, HintGrowthChance, HintGrowthBurst, HintLifespan, HintMutationRate,
-        HintMutationStep, HintAncestry,
+        HintMutationStep, HintAncestry, GroupPopulation, GroupLife, GroupGenome, GroupMutation,
+        SeeAllHabitats, HabitatOpenPlainTake, HabitatTheMireTake, HabitatTheWallTake,
+        HabitatChicaneTake, HabitatOwn,
     ];
     "saves" => [
-        NoSaves, SaveEntry, PausedTitle, Resume, SaveExperiment, MainMenu, NameLabel, NameHint,
+        NoSaves, SaveGenerations, SaveFile, PausedTitle, Resume, SaveExperiment, MainMenu, NameLabel, NameHint,
         Save, Saved, SaveFailed, LoadFailed, NameRequired, DataFolder,
     ];
     "achievements" => [
-        AchievementsCount, AchievementEntry, AchievementEntryDated, AchievementHidden, AchievementUnlocked,
+        AchievementsCount, AchievementLocked, AchievementUnlocked,
         AchievementsReset, AchievementsResetConfirm, AchievementsResetYes, AchievementsResetDone,
         AbiogenesisTitle, AbiogenesisText, FirstRefugeTitle, FirstRefugeText,
         MassExtinctionTitle, MassExtinctionText, BottleneckTitle, BottleneckText,

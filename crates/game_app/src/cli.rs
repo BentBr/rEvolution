@@ -31,7 +31,7 @@ New experiment form there, and define the experiment for --headless.
   --locale <CODE>    (window) en | de; default: the language chosen in the main menu
   --data-dir <DIR>   (window) folder for saves, habitats and settings
   --start <SCREEN>   (window) open on menu | setup | picker | load | lab | creator |
-                     habitats | achievements (default menu)
+                     habitats | achievements | settings | credits (default menu)
   --screenshot <FILE> (window) save a PNG of the window after a few seconds, then exit
   --help             show this text
 
@@ -76,6 +76,8 @@ fn screen(name: &str) -> Option<Screen> {
         "picker" => Some(Screen::HabitatPicker),
         "habitats" => Some(Screen::HabitatList),
         "achievements" => Some(Screen::Achievements),
+        "settings" => Some(Screen::Settings),
+        "credits" => Some(Screen::Credits),
         _ => None,
     }
 }
@@ -232,6 +234,8 @@ mod tests {
             ("lab", Screen::Lab),
             ("habitats", Screen::HabitatList),
             ("achievements", Screen::Achievements),
+            ("settings", Screen::Settings),
+            ("credits", Screen::Credits),
         ] {
             assert_eq!(parse_str(&["--start", name]).unwrap().start, expected, "--start {name}");
         }

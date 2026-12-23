@@ -2,14 +2,21 @@
 
 ## 1. What is built
 
-- `assets/` holds every picture and font. `.cargo/config.toml` points `cargo run` there. A shipped game needs the folder next to its executable.
+- `assets/` holds every picture and font. The build compiles the folder into the binary (`bevy_embedded_assets`, set up in `crates/game_app/src/main.rs`): the game is one file and needs no folder beside it. A changed picture shows after the next build.
 - `crates/game_app/src/plugins/art.rs` and `crates/game_app/src/plugins/view.rs` draw textured habitats and animated Evolies that turn to their heading, hatch, and turn green in the refuge. The selected one has a ring.
+- `crates/game_app/src/plugins/theme.rs` holds the colours, radii, fonts and icons, and scales the interface from the designed 1280 x 720 to the window.
+- Every menu is drawn from the design: main menu over a pool with drifting Evolies, setup with the habitat picture and grouped settings, habitat picker and habitat list as picture cards, achievements as badge cards with a progress bar, load, settings, credits, the dialogs, the creator's tool bar (`crates/game_app/src/plugins/screens.rs`, `crates/game_app/src/plugins/opening.rs`, `crates/game_app/src/plugins/cards.rs`, `crates/game_app/src/plugins/widgets.rs`).
+- A running experiment has opaque panels around the habitat: top bar with the lifespan bar, sidebar, bottom bar with the chart of the last 100 generations; the camera fits the habitat into what is left (`crates/game_app/src/plugins/hud.rs`, `crates/game_app/src/plugins/stage.rs`).
+- Tooltip and achievement pop-up (with the badge) use the design's colours and fonts.
 
 ## 2. What is open
 
-The look of the menu, setup, load, settings and achievement screens; the run layout with top bar, sidebar and survival chart; the fast-forward screen; highlighting in the creator; fonts; sound. The screens linked in `docs/design/README.md` show each of them.
-
-Sensible order: fonts and colours, run layout, inspector with the active gene, creator, settings, sound.
+- Run controls to click (play, speeds, "until all survive", "skip generations"): the bottom bar still lists the keys.
+- The sidebar and inspector as designed, with gene arrows as pictures and the active gene. Until then they are text in the system monospace font, because the design fonts have no arrows.
+- The fast-forward screen with its large counter and chart.
+- Habitat pictures in the load list (a save's summary does not carry its habitat yet).
+- Settings for window size, interface scale and sound; highlighting in the creator; sound.
+- A page shows about twelve cards; more need scrolling.
 
 ## 3. How rotation works
 
@@ -189,5 +196,4 @@ fn play(commands: &mut Commands, server: &AssetServer, track: &'static str, volu
 
 - **A pause at the cull.** `Lab::tick` starts the next generation at once, so `perish.png` has no moment to play. Hold the finished generation for 1.6 seconds in the view and keep `roll_over` unchanged. This is already in milestone M1.
 - **Smooth movement at 1×.** The simulation moves 30 times a second. Draw between the last two positions with `Time<Fixed>::overstep_fraction()`.
-- **The panels.** The new top bar, sidebar and controls need the camera framed into the free area. `view::framing` does this for a bar on top already; it needs a side and a bottom too.
-- **The survival chart.** The chronicle holds the numbers. One node per generation is enough for 100 of them.
+- The panels and the survival chart are built (section 1).

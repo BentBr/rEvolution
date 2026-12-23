@@ -22,8 +22,8 @@ cargo run -p game_app --release
 
 The game opens on the main menu: **New experiment** (choose habitat, seed, founders, capacity,
 offspring per survivor, motor genes, lifespan, mutation), **Load experiment**,
-**Habitat creator**, **Achievements**, **Language** (English / Deutsch). The version of
-the game is shown below the menu.
+**Habitat creator**, **Achievements**, **Settings** (language English / Deutsch, credits).
+The version of the game is shown in a corner.
 
 In a running experiment:
 
@@ -142,3 +142,10 @@ Very strict by design: clippy `pedantic` and `nursery` at deny, no `unwrap`/`exp
 indexing/`as` outside tests, `#[allow]` itself forbidden, every assertion with a message,
 tests with every change. Commit subjects follow Conventional Commits; versions and the
 changelog are derived from them by release-please (`release-please-config.json`).
+
+## Licence and credits
+
+rEvolution is published under the [Business Source License 1.1](LICENSE): free for
+personal, non-commercial use; each release becomes Apache 2.0 four years after it came out.
+Everything the game is built with - Rust, Bevy, the crates, the fonts, the graphics and the
+tools - is credited in [CREDITS.md](CREDITS.md) and in the game under Settings -> Credits.

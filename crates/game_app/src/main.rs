@@ -20,6 +20,7 @@ use std::process::ExitCode;
 
 use bevy::prelude::*;
 use bevy::window::WindowResolution;
+use bevy_embedded_assets::{EmbeddedAssetPlugin, PluginMode};
 use infra_persistence::Library;
 
 use crate::cli::{Mode, Options};
@@ -64,7 +65,10 @@ fn run_window(options: &Options) {
         resolution: WindowResolution::new(WINDOW_WIDTH, WINDOW_HEIGHT),
         ..default()
     };
+    // Pictures and fonts are compiled into the binary: the game is one file.
+    let assets = EmbeddedAssetPlugin { mode: PluginMode::ReplaceDefault };
     App::new()
+        .add_plugins(assets)
         .add_plugins(DefaultPlugins.set(WindowPlugin { primary_window: Some(window), ..default() }))
         .insert_resource(shell)
         .insert_resource(pending)

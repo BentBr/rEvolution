@@ -22,6 +22,8 @@ cargo test -p <crate>                                # one crate
 - Local `cargo` only on machines IT marked as Rust developer machines (org policy). Everywhere
   else the checks run in Docker: `docker compose run --rm rust ./scripts/gate.sh`. The game
   window itself needs a native build.
+- The game is one file: `assets/` is compiled into the binary. A changed picture or font
+  shows after the next build.
 - The window never exits on its own. To check rendering non-interactively use `--screenshot`
   and read the PNG; OS screen capture is usually blocked.
 - Judge performance only with `--release`.
@@ -150,6 +152,9 @@ do not pick silently. Build order: `docs/concept/11-roadmap.md`.
 - `crate-<name>` - one per crate (`crate-domain-genetics`, `crate-game-app`, ...): files,
   invariants, how to extend it.
 - `git` - Conventional Commits, scopes, hooks, release-please versioning.
+- `game-graphics` - colours, fonts, widgets, layouts, panels, assets; how to check a screen.
+- `credits` - every crate, font, picture, sound and tool is credited in `CREDITS.md` and in
+  the game; use it whenever one is added.
 - `skill-maintainer` - keep all of this in sync; run at the end of a job.
 - `/qa` (user-invoked) - scope the change, run targeted gates, read-only review.
 - Agents: `crate-developer` (domain/infra work), `bevy-debugger` (runtime/rendering),

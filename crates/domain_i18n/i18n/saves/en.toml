@@ -3,7 +3,6 @@
 # {0}, {1}, ... are filled in by the game; every language uses the same ones.
 
 no_saves = "No saved experiments yet"
-save_entry = "{0} - generation {1} (v{2}, {3})"
 paused_title = "Paused"
 resume = "Resume"
 save_experiment = "Save experiment"
@@ -16,3 +15,5 @@ save_failed = "Saving failed: {0}"
 load_failed = "Loading failed: {0}"
 name_required = "A name is needed"
 data_folder = "Files are stored in {0}"
+save_generations = "{0} generations"
+save_file = "v{0}, {1}"

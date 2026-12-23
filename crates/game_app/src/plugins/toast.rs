@@ -12,6 +12,9 @@ use bevy::prelude::*;
 use domain_achievements::AchievementId;
 use domain_i18n::{Locale, Msg};
 
+use super::cards::badge_path;
+use super::theme::{ABYSS, EVOLY, Fonts, RADIUS_CARD, SHELL};
+use super::widgets::rounded;
 use crate::shell::{Shell, achievement_texts};
 
 /// Seconds the pop-up takes to slide in, and again to slide out.
@@ -22,9 +25,8 @@ const HOLD_BUSY: f32 = 1.6;
 /// Where its top edge rests, and how far above the window it starts.
 const SHOWN: f32 = 14.0;
 const HIDDEN: f32 = -110.0;
-const TITLE_SIZE: f32 = 22.0;
-const BACKGROUND: Color = Color::srgb(0.93, 0.80, 0.36);
-const INK: Color = Color::srgb(0.08, 0.08, 0.10);
+const TITLE_SIZE: f32 = 19.0;
+const BADGE_SIZE: f32 = 56.0;
 
 /// The achievements still to be shown, and the one on screen with its age in seconds.
 #[derive(Debug, Default, Resource)]
@@ -80,7 +82,11 @@ fn text(id: AchievementId, locale: Locale) -> String {
 #[derive(Debug, Component)]
 pub(crate) struct ToastBox;
 
-pub(crate) fn setup(mut commands: Commands) {
+/// The badge of the achievement being announced.
+#[derive(Debug, Component)]
+pub(crate) struct ToastBadge;
+
+pub(crate) fn setup(mut commands: Commands, fonts: Res<Fonts>) {
     // A full-width row keeps the pop-up centred whatever its text is.
     let row = Node {
         position_type: PositionType::Absolute,
@@ -90,10 +96,28 @@ pub(crate) fn setup(mut commands: Commands) {
         ..default()
     };
     commands.spawn((ToastBox, row, GlobalZIndex(90), Visibility::Hidden)).with_children(|row| {
-        let window = Node { padding: UiRect::axes(Val::Px(22.0), Val::Px(12.0)), ..default() };
-        row.spawn((window, BackgroundColor(BACKGROUND))).with_children(|window| {
-            window.spawn((Text::default(), super::font(TITLE_SIZE), TextColor(INK)));
-        });
+        // The text comes first for the system that writes it; the badge is drawn west of it.
+        let window = Node {
+            padding: UiRect::axes(Val::Px(18.0), Val::Px(10.0)),
+            border: UiRect::all(Val::Px(2.0)),
+            border_radius: rounded(RADIUS_CARD),
+            flex_direction: FlexDirection::RowReverse,
+            align_items: AlignItems::Center,
+            column_gap: Val::Px(14.0),
+            ..default()
+        };
+        row.spawn((window, BackgroundColor(ABYSS), BorderColor::all(EVOLY))).with_children(
+            |window| {
+                window.spawn((Text::default(), fonts.display(TITLE_SIZE), TextColor(SHELL)));
+                let badge = Node {
+                    width: Val::Px(BADGE_SIZE),
+                    height: Val::Px(BADGE_SIZE),
+                    flex_shrink: 0.0,
+                    ..default()
+                };
+                window.spawn((ToastBadge, badge, ImageNode::default()));
+            },
+        );
     });
 }
 
@@ -128,6 +152,23 @@ pub(crate) fn show(
         {
             **shown = wording;
         }
+    }
+}
+
+/// Shows the badge of the achievement being announced.
+pub(crate) fn badge(
+    toasts: Res<Toasts>,
+    server: Res<AssetServer>,
+    mut badges: Query<&mut ImageNode, With<ToastBadge>>,
+    mut pictured: Local<Option<AchievementId>>,
+) {
+    let Some((id, _)) = toasts.view() else { return };
+    if *pictured == Some(id) {
+        return;
+    }
+    *pictured = Some(id);
+    for mut picture in &mut badges {
+        picture.image = server.load(badge_path(Some(id)));
     }
 }
 
