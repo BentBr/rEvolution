@@ -14,6 +14,7 @@ mod rows;
 
 use std::path::PathBuf;
 
+pub(crate) use awards::texts as achievement_texts;
 use bevy::prelude::Resource;
 pub(crate) use creator::{Creator, Tool};
 use domain_experiment::ExperimentConfig;
@@ -492,7 +493,6 @@ mod tests {
             Notice::Flaw(HabitatFlaw::ZonesOverlap),
             Notice::AllSurvived(12),
             Notice::NameReserved,
-            Notice::Unlocked(AchievementId::Stasis),
             Notice::AchievementsReset,
         ];
         for notice in notices {
@@ -504,11 +504,6 @@ mod tests {
             Notice::AllSurvived(12).text(Locale::En),
             "Every Evoly survived generation 12",
             "filled in"
-        );
-        assert_eq!(
-            Notice::Unlocked(AchievementId::DeepTime).text(Locale::De),
-            "Erfolg freigeschaltet: Tiefenzeit",
-            "an unlocked achievement is named in the language of the window"
         );
     }
 

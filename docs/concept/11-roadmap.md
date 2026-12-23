@@ -44,7 +44,6 @@ Not in M0: predation, energy, background fast-forward, any menu or chart.
 - HUD layout: the overview panel covers part of the nursery; give it its own area.
 - Survival sparkline of the last 100 generations.
 - The inspected Evoly's motor programme as a path preview.
-- Achievement toast listing everything unlocked at once (today the first one is named).
 
 ## M2 — Long runs
 

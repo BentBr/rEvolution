@@ -10,9 +10,10 @@ use chrono::{Datelike, Local as Clock, Timelike};
 use domain_i18n::DateTime;
 
 use super::effects::Store;
+use super::toast::Toasts;
 use crate::lab::Lab;
 use crate::session::unlock;
-use crate::shell::{Notice, Shell};
+use crate::shell::Shell;
 
 /// The local date and time right now, for the record of when something was unlocked.
 /// `None` only for a clock outside the years 0 to 65535.
@@ -34,11 +35,13 @@ fn now() -> Option<DateTime> {
     )
 }
 
-/// Checks the chronicle once per finished generation and announces what was unlocked.
+/// Checks the chronicle once per finished generation and announces what was unlocked
+/// in the pop-up, one achievement after the other.
 pub(crate) fn record(
     lab: Option<Res<Lab>>,
     store: Res<Store>,
     mut shell: ResMut<Shell>,
+    mut toasts: ResMut<Toasts>,
     mut checked: Local<Option<(u32, u32)>>,
 ) {
     let key = lab.as_deref().map(|lab| (lab.id(), lab.experiment().upcoming_generation()));
@@ -49,11 +52,8 @@ pub(crate) fn record(
     let Some(lab) = lab else { return };
     let mut known = shell.achievements.clone();
     let fresh = unlock(&store.0, &mut known, lab.experiment().chronicle(), now());
-    if let Some(first) = fresh.first() {
+    if !fresh.is_empty() {
         shell.achievements = known;
-        // The message that fast-forward reached its goal stays; it says more.
-        if !matches!(shell.notice, Some(Notice::AllSurvived(_))) {
-            shell.notice = Some(Notice::Unlocked(*first));
-        }
+        toasts.announce(&fresh);
     }
 }

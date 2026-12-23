@@ -6,7 +6,7 @@ use domain_i18n::Msg;
 use super::{Row, Screen, Shell, UiAction};
 
 /// Title and description of an achievement.
-pub(super) const fn texts(id: AchievementId) -> (Msg, Msg) {
+pub(crate) const fn texts(id: AchievementId) -> (Msg, Msg) {
     match id {
         AchievementId::Abiogenesis => (Msg::AbiogenesisTitle, Msg::AbiogenesisText),
         AchievementId::FirstRefuge => (Msg::FirstRefugeTitle, Msg::FirstRefugeText),

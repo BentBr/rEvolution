@@ -9,6 +9,7 @@ pub(crate) mod menu;
 pub(crate) mod playback;
 pub(crate) mod pointer;
 pub(crate) mod screenshot;
+pub(crate) mod toast;
 pub(crate) mod tooltip;
 pub(crate) mod view;
 
@@ -29,7 +30,8 @@ pub(crate) fn font(size: f32) -> TextFont {
 /// read the pointer, turn input into actions, carry out their effects, then draw.
 pub(crate) fn plugin(app: &mut App) {
     app.insert_resource(Time::<Fixed>::from_hz(f64::from(TICKS_PER_SECOND)))
-        .add_systems(Startup, (view::setup, hud::setup, tooltip::setup))
+        .init_resource::<toast::Toasts>()
+        .add_systems(Startup, (view::setup, hud::setup, tooltip::setup, toast::setup))
         .add_systems(FixedUpdate, playback::advance.run_if(playback::playing))
         .add_systems(
             Update,
@@ -42,6 +44,7 @@ pub(crate) fn plugin(app: &mut App) {
                 playback::fast_forward,
                 effects::perform,
                 awards::record,
+                toast::show,
                 menu::render,
                 tooltip::follow,
                 view::frame,

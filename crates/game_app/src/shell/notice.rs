@@ -1,10 +1,8 @@
 //! One-line messages for the player, and the names a habitat may not take.
 
-use domain_achievements::AchievementId;
 use domain_habitat::{HabitatFlaw, HabitatId};
 use domain_i18n::{Locale, Msg, size};
 
-use super::awards;
 use super::form::preset_name;
 
 /// A one-line message for the player, kept until the next action.
@@ -23,7 +21,6 @@ pub(crate) enum Notice {
     AllSurvived(u32),
     /// Fast-forward ran the generations it was asked for; this is the last one.
     FastDone(u32),
-    Unlocked(AchievementId),
     AchievementsReset,
 }
 
@@ -60,9 +57,6 @@ impl Notice {
             }
             Self::FastDone(generation) => Msg::FastDone.with(locale, &[&generation.to_string()]),
             Self::AchievementsReset => Msg::AchievementsResetDone.text(locale).to_owned(),
-            Self::Unlocked(id) => {
-                Msg::AchievementUnlocked.with(locale, &[awards::texts(*id).0.text(locale)])
-            }
         }
     }
 }

@@ -16,7 +16,10 @@ beside an unlocked achievement is only a note of when the player got it; no rule
 - Each one is stored with the local date and time it was unlocked.
 - The chronicle is checked after every finished generation, during fast-forward as well, and
   when a saved experiment is loaded - so an old save awards everything it earned.
-- Unlocking shows a line at the bottom of the window.
+- Unlocking shows a **small window that slides in at the top**, names the achievement and
+  what it took, and slides out after a few seconds. Several unlocked at once (after a
+  fast-forward, or when a save is loaded) are shown one after the other, each a little
+  shorter.
 - The main menu has an **Achievements** screen: all of them in a fixed order, the unlocked
   ones with name, reason and the date and time they were unlocked, the others with their
   name only: what it takes to earn them stays hidden.
