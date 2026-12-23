@@ -5,24 +5,35 @@ use std::path::PathBuf;
 use domain_experiment::ExperimentConfig;
 use domain_genetics::LocusCount;
 use domain_habitat::HabitatId;
+use domain_i18n::Locale;
+
+use crate::shell::Screen;
 
 pub(crate) const USAGE: &str = "\
 rEvolution - evolution simulator
 
 USAGE: game_app [OPTIONS]
 
-  --headless <N>     simulate N generations without a window, print the chronicle
-  --save <FILE>      (headless) write chronicle and earned achievements to FILE as JSON
-  --screenshot <FILE> (window) save a PNG of the window after a few seconds, then exit
+The window opens on the main menu. The experiment flags below preset the
+New experiment form there, and define the experiment for --headless.
+
   --seed <N>         random seed (default 1); the same seed replays the same evolution
-  --habitat <NAME>   open-plain | the-wall | chicane (default the-wall)
+  --habitat <NAME>   open-plain | the-mire | the-wall | chicane (default the-wall)
   --loci <N>         motor genes per Evoly, 1-16: the degrees of freedom (default 4)
   --lifespan <SECS>  length of one generation in seconds (default 20)
-  --capacity <N>     carrying capacity: the largest population (default 1000)
+  --capacity <N>     carrying capacity: the largest population (default 100)
   --founders <N>     size of the founder population (default 100)
+
+  --headless <N>     simulate N generations without a window, print the chronicle
+  --save <FILE>      (headless) write the experiment to FILE; it can be loaded in the game
+  --locale <CODE>    (window) en | de; default: the language chosen in the main menu
+  --data-dir <DIR>   (window) folder for saves, habitats and settings
+  --start <SCREEN>   (window) open on menu | setup | load | lab | creator (default menu)
+  --screenshot <FILE> (window) save a PNG of the window after a few seconds, then exit
   --help             show this text
 
-KEYS (window): Space pause | 1 2 3 4 5 = speed 1x 3x 5x 10x 20x";
+KEYS (experiment): Space pause | 1 2 3 4 5 = speed 1x 3x 5x 10x 20x
+                   6 fast-forward until every Evoly survives | click an Evoly | Esc menu";
 
 /// What the process should do.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -40,6 +51,23 @@ pub(crate) struct Options {
     pub(crate) save: Option<PathBuf>,
     /// Where the windowed app writes one screenshot before exiting, if anywhere.
     pub(crate) screenshot: Option<PathBuf>,
+    /// The language to show, overriding the stored setting.
+    pub(crate) locale: Option<Locale>,
+    /// Where saves, habitats and settings live, overriding the platform folder.
+    pub(crate) data_dir: Option<PathBuf>,
+    /// The screen the window opens on.
+    pub(crate) start: Screen,
+}
+
+fn screen(name: &str) -> Option<Screen> {
+    match name {
+        "menu" => Some(Screen::MainMenu),
+        "setup" => Some(Screen::Setup),
+        "load" => Some(Screen::Load),
+        "lab" => Some(Screen::Lab),
+        "creator" => Some(Screen::Creator),
+        _ => None,
+    }
 }
 
 fn number<T: std::str::FromStr>(flag: &str, value: Option<String>) -> Result<T, String> {
@@ -54,6 +82,9 @@ pub(crate) fn parse(mut args: impl Iterator<Item = String>) -> Result<Options, S
         config: ExperimentConfig::default(),
         save: None,
         screenshot: None,
+        locale: None,
+        data_dir: None,
+        start: Screen::MainMenu,
     };
     while let Some(flag) = args.next() {
         match flag.as_str() {
@@ -78,7 +109,24 @@ pub(crate) fn parse(mut args: impl Iterator<Item = String>) -> Result<Options, S
             "--habitat" => {
                 let slug = args.next().ok_or("--habitat needs a value")?;
                 options.config.habitat = HabitatId::from_slug(&slug)
-                    .ok_or_else(|| format!("--habitat: unknown habitat '{slug}'"))?;
+                    .ok_or_else(|| format!("--habitat: unknown habitat '{slug}'"))?
+                    .into();
+            }
+            "--locale" => {
+                let code = args.next().ok_or("--locale needs a value")?;
+                options.locale = Some(
+                    Locale::from_code(&code)
+                        .ok_or_else(|| format!("--locale: unknown language '{code}'"))?,
+                );
+            }
+            "--data-dir" => {
+                options.data_dir =
+                    Some(PathBuf::from(args.next().ok_or("--data-dir needs a value")?));
+            }
+            "--start" => {
+                let name = args.next().ok_or("--start needs a value")?;
+                options.start =
+                    screen(&name).ok_or_else(|| format!("--start: unknown screen '{name}'"))?;
             }
             unknown => return Err(format!("unknown argument '{unknown}'")),
         }
@@ -100,6 +148,12 @@ mod tests {
         assert_eq!(options.mode, Mode::Window, "default mode");
         assert_eq!(options.config, ExperimentConfig::default(), "default experiment");
         assert_eq!(options.save, None, "no save file unless asked");
+        assert_eq!(options.start, Screen::MainMenu, "the window opens on the main menu");
+        assert_eq!(
+            (options.locale, options.data_dir),
+            (None, None),
+            "stored language, platform folder"
+        );
     }
 
     #[test]
@@ -123,7 +177,7 @@ mod tests {
         .unwrap();
         assert_eq!(options.mode, Mode::Headless { generations: 500 }, "headless with a count");
         assert_eq!(options.config.seed, 42, "seed");
-        assert_eq!(options.config.habitat, HabitatId::Chicane, "habitat");
+        assert_eq!(options.config.habitat, HabitatId::Chicane.into(), "habitat");
         assert_eq!(options.config.loci, LocusCount::new(6), "loci");
         assert_eq!(options.config.lifespan_seconds, 30, "lifespan");
         assert_eq!(options.config.reproduction.carrying_capacity, 250, "capacity");
@@ -150,6 +204,54 @@ mod tests {
             "--screenshot needs a value",
             "missing value"
         );
+    }
+
+    #[test]
+    fn window_flags_select_language_folder_and_start_screen() {
+        let options =
+            parse_str(&["--locale", "de", "--data-dir", "tmp/data", "--start", "creator"]).unwrap();
+        assert_eq!(options.locale, Some(Locale::De), "language");
+        assert_eq!(options.data_dir, Some(PathBuf::from("tmp/data")), "data folder");
+        assert_eq!(options.start, Screen::Creator, "start screen");
+        for (name, expected) in [
+            ("menu", Screen::MainMenu),
+            ("setup", Screen::Setup),
+            ("load", Screen::Load),
+            ("lab", Screen::Lab),
+        ] {
+            assert_eq!(parse_str(&["--start", name]).unwrap().start, expected, "--start {name}");
+        }
+        assert_eq!(
+            parse_str(&["--locale", "fr"]).unwrap_err(),
+            "--locale: unknown language 'fr'",
+            "language"
+        );
+        assert_eq!(
+            parse_str(&["--start", "moon"]).unwrap_err(),
+            "--start: unknown screen 'moon'",
+            "screen"
+        );
+        assert_eq!(
+            parse_str(&["--start"]).unwrap_err(),
+            "--start needs a value",
+            "screen without value"
+        );
+        assert_eq!(
+            parse_str(&["--locale"]).unwrap_err(),
+            "--locale needs a value",
+            "language without value"
+        );
+        assert_eq!(
+            parse_str(&["--data-dir"]).unwrap_err(),
+            "--data-dir needs a value",
+            "folder without value"
+        );
+    }
+
+    #[test]
+    fn the_mire_is_a_habitat_on_the_command_line() {
+        let options = parse_str(&["--habitat", "the-mire"]).unwrap();
+        assert_eq!(options.config.habitat, HabitatId::TheMire.into(), "the-mire");
     }
 
     #[test]

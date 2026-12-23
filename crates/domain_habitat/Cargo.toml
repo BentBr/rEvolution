@@ -12,3 +12,7 @@ workspace = true
 [dependencies]
 domain_math.workspace = true
 domain_prng.workspace = true
+serde.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true

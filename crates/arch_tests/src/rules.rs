@@ -28,6 +28,8 @@ pub const RULES: &[Rule] = &[
     pure("domain_selection", &["domain_prng", "domain_genetics"]),
     pure("domain_chronicle", &["domain_math"]),
     pure("domain_achievements", &["domain_chronicle"]),
+    pure("domain_census", &["domain_math", "domain_genetics"]),
+    pure("domain_i18n", &[]),
     pure(
         "domain_experiment",
         &[
@@ -38,9 +40,19 @@ pub const RULES: &[Rule] = &[
             "domain_simulation",
             "domain_selection",
             "domain_chronicle",
+            "domain_census",
         ],
     ),
-    pure("infra_persistence", &["domain_chronicle", "domain_achievements"]),
+    pure(
+        "infra_persistence",
+        &[
+            "domain_habitat",
+            "domain_simulation",
+            "domain_achievements",
+            "domain_experiment",
+            "domain_i18n",
+        ],
+    ),
     Rule {
         krate: "game_app",
         allowed_internal: &[
@@ -48,9 +60,12 @@ pub const RULES: &[Rule] = &[
             "domain_genetics",
             "domain_habitat",
             "domain_simulation",
+            "domain_selection",
             "domain_chronicle",
             "domain_achievements",
+            "domain_census",
             "domain_experiment",
+            "domain_i18n",
             "infra_persistence",
         ],
         may_use_engine: true,

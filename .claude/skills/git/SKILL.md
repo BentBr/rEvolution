@@ -32,7 +32,7 @@ the type or scope - `feat(prng)!: ...` - and say in the body what breaks.
 The scope is the crate without its prefix, or an area:
 
 `math`, `prng`, `genetics`, `habitat`, `simulation`, `selection`, `chronicle`,
-`achievements`, `experiment`, `i18n`, `persistence`, `app`, `arch`, `concept`, `claude`,
+`achievements`, `census`, `experiment`, `i18n`, `persistence`, `app`, `arch`, `concept`, `claude`,
 `deps`, `release`.
 
 Several crates for one purpose: use the one that carries the change, or no scope.
@@ -87,6 +87,18 @@ Enabled once per clone with `git config core.hooksPath .githooks`.
 | `.githooks/pre-push` | Runs `scripts/gate.sh` (fmt, clippy, tests, machete, file size). |
 
 A failing hook is a finding. Fix the cause; the hooks are never bypassed.
+
+## Object format: SHA-256
+
+The repository was created with `git init --object-format=sha256`, and so was its GitHub
+remote. Consequences:
+
+- Commit ids are 64 hex characters; abbreviations work as usual.
+- A SHA-1 repository cannot push to or fetch from it. Never re-create the repository with a
+  plain `git init`; clone it, or use `git init --object-format=sha256`.
+- `git rev-parse --show-object-format` must print `sha256`.
+- Tools that embed their own git (older clients, some CI actions) may not support it yet:
+  check before adding one, release-please included.
 
 ## Branches
 

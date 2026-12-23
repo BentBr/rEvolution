@@ -1,39 +1,69 @@
 //! rEvolution: watch a population of Evolies adapt, generation after generation.
 //!
-//! This crate is the only one that knows Bevy. It owns the window, playback
-//! speed and HUD, and a headless mode that fast-forwards generations on the
-//! command line. All rules of evolution live in the `domain_*` crates.
+//! This crate is the only one that knows Bevy. It owns the window, the menus,
+//! playback, the HUD and the habitat creator, and a headless mode that
+//! fast-forwards generations on the command line. All rules of evolution live
+//! in the `domain_*` crates.
 
 mod cli;
 mod headless;
 mod lab;
 mod plugins;
+mod session;
+mod shell;
+mod texts;
 
 use std::io::{self, Write};
 use std::process::ExitCode;
 
 use bevy::prelude::*;
 use bevy::window::WindowResolution;
+use infra_persistence::Library;
 
 use crate::cli::{Mode, Options};
+use crate::lab::Playback;
+use crate::plugins::effects::Store;
+use crate::plugins::menu::Pending;
+use crate::plugins::pointer::Pointer;
+use crate::shell::{Screen, Shell, UiAction};
 
 const WINDOW_WIDTH: u32 = 1600;
 const WINDOW_HEIGHT: u32 = 900;
+/// Where files go when the platform offers no data folder.
+const FALLBACK_DATA_DIR: &str = "savegame";
+
+/// The shell on its start screen, and the effects opening that screen asks for.
+fn opening(options: &Options, library: &Library) -> (Shell, Pending) {
+    let locale = options.locale.unwrap_or_else(|| library.settings().locale);
+    let mut shell = Shell::new(locale, &options.config);
+    let effects = match options.start {
+        Screen::Lab => shell.apply(UiAction::Start),
+        screen => shell.apply(UiAction::Open(screen)),
+    };
+    (shell, Pending(effects))
+}
 
 fn run_window(options: &Options) {
+    let library = options
+        .data_dir
+        .clone()
+        .map(Library::new)
+        .or_else(Library::in_platform_folder)
+        .unwrap_or_else(|| Library::new(FALLBACK_DATA_DIR));
+    let (shell, pending) = opening(options, &library);
     let window = Window {
-        title: format!("rEvolution - {}", options.config.habitat.name()),
+        title: "rEvolution".to_owned(),
         resolution: WindowResolution::new(WINDOW_WIDTH, WINDOW_HEIGHT),
         ..default()
     };
     App::new()
         .add_plugins(DefaultPlugins.set(WindowPlugin { primary_window: Some(window), ..default() }))
-        .add_plugins((
-            plugins::playback::plugin(options.config),
-            plugins::view::plugin,
-            plugins::hud::plugin,
-            plugins::screenshot::plugin(options.screenshot.clone()),
-        ))
+        .insert_resource(shell)
+        .insert_resource(pending)
+        .insert_resource(Store(library))
+        .init_resource::<Pointer>()
+        .init_resource::<Playback>()
+        .add_plugins((plugins::plugin, plugins::screenshot::plugin(options.screenshot.clone())))
         .run();
 }
 
@@ -42,7 +72,7 @@ fn main() -> ExitCode {
         Ok(options) => match options.mode {
             Mode::Help => writeln!(io::stdout(), "{}", cli::USAGE),
             Mode::Headless { generations } => headless::run(
-                options.config,
+                &options.config,
                 generations,
                 options.save.as_deref(),
                 &mut io::stdout().lock(),

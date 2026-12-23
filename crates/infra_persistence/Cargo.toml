@@ -4,14 +4,20 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 publish.workspace = true
-description = "Save and load of chronicle and achievements"
+description = "rEvolution persistence: versioned save files, saved habitats, settings"
 
 [lints]
 workspace = true
 
 [dependencies]
+dirs.workspace = true
 domain_achievements.workspace = true
-domain_chronicle.workspace = true
+domain_experiment.workspace = true
+domain_habitat.workspace = true
+domain_i18n.workspace = true
+domain_simulation.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
+
+[dev-dependencies]

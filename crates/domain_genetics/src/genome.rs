@@ -2,6 +2,7 @@
 
 use domain_math::Vec2;
 use domain_prng::Prng;
+use serde::{Deserialize, Serialize};
 
 use crate::mutation::copy_allele;
 use crate::{Allele, MutationConfig};
@@ -11,8 +12,21 @@ use crate::{Allele, MutationConfig};
 const SPAN_FLOOR: f32 = 0.05;
 
 /// How many motor genes a genome carries: the Evoly's degrees of freedom.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(from = "u8", into = "u8")]
 pub struct LocusCount(u8);
+
+impl From<u8> for LocusCount {
+    fn from(count: u8) -> Self {
+        Self::new(count)
+    }
+}
+
+impl From<LocusCount> for u8 {
+    fn from(count: LocusCount) -> Self {
+        count.0
+    }
+}
 
 impl LocusCount {
     pub const MIN: Self = Self(1);
@@ -41,7 +55,7 @@ impl LocusCount {
 /// The four drives pull against each other: net thrust is `east - west` and
 /// `north - south`. Two opposed high drives cancel out (the Evoly stands still),
 /// so both direction and pace are heritable through the same four alleles.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct MotorGene {
     pub west: Allele,
     pub east: Allele,
@@ -87,7 +101,7 @@ impl MotorGene {
 }
 
 /// Scalar traits that shape how an Evoly deals with others.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct Temperament {
     /// Body strength. Wins fights, but a heavier body moves slower.
     pub vigor: Allele,
@@ -117,7 +131,7 @@ impl Temperament {
 }
 
 /// The complete heritable makeup of one Evoly.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Genome {
     motor: Vec<MotorGene>,
     temperament: Temperament,
@@ -158,22 +172,35 @@ impl Genome {
         self.temperament
     }
 
-    /// The motor gene expressed at `phase` of the lifespan (`0.0` birth, `1.0` end).
+    /// Index of the motor gene expressed at `phase` of the lifespan (`0.0` birth, `1.0` end).
     ///
     /// Genes play in order; each lasts its [`MotorGene::weight`] share of the
     /// lifespan, so a genome behaves the same whatever the lifespan length.
     #[must_use]
-    pub fn gene_at(&self, phase: f32) -> Option<&MotorGene> {
+    pub fn gene_index_at(&self, phase: f32) -> usize {
         let total: f32 = self.motor.iter().map(|gene| gene.weight()).sum();
         let target = phase.clamp(0.0, 1.0) * total;
         let mut elapsed = 0.0_f32;
-        for gene in &self.motor {
+        for (index, gene) in self.motor.iter().enumerate() {
             elapsed += gene.weight();
             if target < elapsed {
-                return Some(gene);
+                return index;
             }
         }
-        self.motor.last()
+        self.motor.len().saturating_sub(1)
+    }
+
+    /// The motor gene expressed at `phase` of the lifespan.
+    #[must_use]
+    pub fn gene_at(&self, phase: f32) -> Option<&MotorGene> {
+        self.motor.get(self.gene_index_at(phase))
+    }
+
+    /// Share of the lifespan the gene at `index` is expressed for, `0.0..=1.0`.
+    #[must_use]
+    pub fn span_share(&self, index: usize) -> f32 {
+        let total: f32 = self.motor.iter().map(|gene| gene.weight()).sum();
+        self.motor.get(index).map_or(0.0, |gene| gene.weight() / total)
     }
 
     /// An offspring copy: every allele copied, each mutating with `config.rate`.
@@ -254,6 +281,29 @@ mod tests {
         assert_eq!(east_at(1.0), Some(0.9), "end of life expresses the last gene");
         assert_eq!(east_at(7.0), Some(0.9), "phase beyond 1 clamps to the last gene");
         assert_eq!(east_at(-1.0), Some(0.1), "negative phase clamps to the first gene");
+    }
+
+    #[test]
+    fn gene_index_and_span_share_agree_with_gene_at() {
+        let genome = Genome::new(vec![gene(0.1, 0.95), gene(0.9, 0.45)], calm());
+        assert_eq!(genome.gene_index_at(0.0), 0, "first gene at birth");
+        assert_eq!(genome.gene_index_at(0.9), 1, "second gene late in life");
+        assert!((genome.span_share(0) - 2.0 / 3.0).abs() < 1e-6, "first gene owns two thirds");
+        assert!((genome.span_share(1) - 1.0 / 3.0).abs() < 1e-6, "second gene owns one third");
+        assert!(genome.span_share(9).abs() < 1e-6, "an index beyond the programme has no share");
+    }
+
+    #[test]
+    fn genome_survives_a_serde_round_trip() {
+        let mut prng = Prng::from_seed(8);
+        let genome = Genome::random(LocusCount::new(3), &mut prng);
+        let json = serde_json::to_string(&genome).unwrap();
+        assert_eq!(serde_json::from_str::<Genome>(&json).unwrap(), genome, "round trip");
+        assert_eq!(
+            serde_json::from_str::<LocusCount>("99").unwrap(),
+            LocusCount::MAX,
+            "locus count is clamped"
+        );
     }
 
     #[test]

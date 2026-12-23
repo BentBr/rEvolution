@@ -6,64 +6,35 @@
 //! between `begin` and `conclude`; the headless runner uses [`Experiment::advance`],
 //! which does all three at once. Both produce the identical chronicle.
 
+mod config;
+
+pub use config::{ExperimentConfig, HabitatChoice};
+use domain_census::Census;
 use domain_chronicle::{Chronicle, GenerationRecord};
-use domain_genetics::{Genome, LocusCount};
-use domain_habitat::{Habitat, HabitatId};
+use domain_genetics::Genome;
+use domain_habitat::Habitat;
 use domain_math::count;
 use domain_prng::Prng;
-use domain_selection::{Reproduction, offspring};
-use domain_simulation::{Generation, Lifecycle};
+use domain_selection::offspring;
+use domain_simulation::Generation;
+use serde::{Deserialize, Serialize};
 
 /// Simulation ticks per simulated second.
 pub const TICKS_PER_SECOND: u32 = 30;
 /// Distance per tick at full thrust. Must stay below the thinnest barrier (40).
 pub const STRIDE: f32 = 6.0;
 
-/// Everything that defines an experiment. Same config, same evolution.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct ExperimentConfig {
-    pub seed: u64,
-    pub habitat: HabitatId,
-    /// Size of the founder population (generation 1) and of every recolonisation.
-    pub founders: u32,
-    /// Motor genes per genome: the Evolies' degrees of freedom.
-    pub loci: LocusCount,
-    /// Length of one generation in simulated seconds.
-    pub lifespan_seconds: u32,
-    pub reproduction: Reproduction,
-}
-
-impl Default for ExperimentConfig {
-    fn default() -> Self {
-        Self {
-            seed: 1,
-            habitat: HabitatId::TheWall,
-            founders: 100,
-            loci: LocusCount::new(4),
-            lifespan_seconds: 20,
-            reproduction: Reproduction::default(),
-        }
-    }
-}
-
-impl ExperimentConfig {
-    #[must_use]
-    pub const fn lifecycle(&self) -> Lifecycle {
-        Lifecycle {
-            lifespan_ticks: self.lifespan_seconds.saturating_mul(TICKS_PER_SECOND),
-            stride: STRIDE,
-        }
-    }
-}
-
 /// A running experiment.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Experiment {
     config: ExperimentConfig,
     habitat: Habitat,
     prng: Prng,
     population: Vec<Genome>,
     chronicle: Chronicle,
+    /// Census of the survivors of the latest generation; `None` before the first cull and after an extinction.
+    #[serde(default)]
+    survivors: Option<Census>,
 }
 
 fn found(config: &ExperimentConfig, prng: &mut Prng) -> Vec<Genome> {
@@ -75,13 +46,8 @@ impl Experiment {
     pub fn new(config: ExperimentConfig) -> Self {
         let mut prng = Prng::from_seed(config.seed);
         let population = found(&config, &mut prng);
-        Self {
-            config,
-            habitat: config.habitat.build(),
-            prng,
-            population,
-            chronicle: Chronicle::new(),
-        }
+        let habitat = config.habitat.build();
+        Self { config, habitat, prng, population, chronicle: Chronicle::new(), survivors: None }
     }
 
     #[must_use]
@@ -99,13 +65,27 @@ impl Experiment {
         &self.chronicle
     }
 
+    /// What the survivors of the latest generation look like: the range of genomes that made it.
+    #[must_use]
+    pub const fn survivor_census(&self) -> Option<&Census> {
+        self.survivors.as_ref()
+    }
+
+    /// 1-based number of the upcoming generation within the current lineage.
+    ///
+    /// An extinction ends a lineage: the recolonising founders start again at generation 1.
+    #[must_use]
+    pub fn lineage_generation(&self) -> u32 {
+        self.chronicle.lineage_generations().saturating_add(1)
+    }
+
     /// Size of the population waiting to be born into the next generation.
     #[must_use]
     pub fn population(&self) -> u32 {
         count(self.population.len())
     }
 
-    /// 1-based number of the generation that `begin` would start.
+    /// 1-based number of the generation that `begin` would start, counted over all lineages.
     #[must_use]
     pub fn upcoming_generation(&self) -> u32 {
         self.chronicle.generations().saturating_add(1)
@@ -138,6 +118,7 @@ impl Experiment {
             eaten: verdict.eaten,
         };
         self.chronicle.record(record);
+        self.survivors = Census::of(verdict.survivors.iter().map(|survivor| &survivor.genome));
         let parents: Vec<Genome> =
             verdict.survivors.into_iter().map(|survivor| survivor.genome).collect();
         self.population = if parents.is_empty() {
@@ -158,22 +139,19 @@ impl Experiment {
 
 #[cfg(test)]
 mod tests {
+    use domain_habitat::HabitatId;
+    use domain_selection::Reproduction;
+
     use super::*;
 
     fn small(habitat: HabitatId) -> ExperimentConfig {
         ExperimentConfig {
-            habitat,
+            habitat: habitat.into(),
             founders: 30,
             lifespan_seconds: 12,
             reproduction: Reproduction { carrying_capacity: 60, ..Reproduction::default() },
             ..ExperimentConfig::default()
         }
-    }
-
-    #[test]
-    fn default_lifecycle_converts_seconds_to_ticks() {
-        let lifecycle = ExperimentConfig::default().lifecycle();
-        assert_eq!(lifecycle.lifespan_ticks, 600, "20 s at 30 ticks per second");
     }
 
     #[test]
@@ -228,5 +206,31 @@ mod tests {
         assert!(record.is_extinction(), "nobody survives a zero-length lifespan");
         assert_eq!(experiment.population(), 30, "fresh founders recolonise the habitat");
         assert_eq!(experiment.chronicle().extinctions(), 1, "the chronicle remembers");
+        assert_eq!(experiment.lineage_generation(), 1, "the new lineage starts at generation 1");
+        assert_eq!(experiment.upcoming_generation(), 2, "the overall count keeps running");
+        assert_eq!(experiment.survivor_census(), None, "nobody survived to be counted");
+    }
+
+    #[test]
+    fn the_survivor_census_describes_who_made_it() {
+        let mut experiment = Experiment::new(small(HabitatId::OpenPlain));
+        assert_eq!(experiment.survivor_census(), None, "no cull yet");
+        // Founders are random: advance until a generation gets somebody home.
+        let record = (0..30).map(|_| experiment.advance()).find(|record| record.survivors > 0);
+        let record =
+            record.expect("somebody reaches the refuge on the open plain within 30 generations");
+        let census = experiment.survivor_census().unwrap();
+        assert_eq!(census.count, record.survivors, "one genome per survivor");
+        assert_eq!(census.loci.len(), 4, "the default four loci");
+    }
+
+    #[test]
+    fn an_experiment_survives_a_serde_round_trip_mid_run() {
+        let mut experiment = Experiment::new(small(HabitatId::TheMire));
+        experiment.advance();
+        let json = serde_json::to_string(&experiment).unwrap();
+        let mut restored: Experiment = serde_json::from_str(&json).unwrap();
+        assert_eq!(restored, experiment, "the restored experiment is identical");
+        assert_eq!(restored.advance(), experiment.advance(), "and evolves identically from there");
     }
 }

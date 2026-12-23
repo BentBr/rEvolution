@@ -9,9 +9,10 @@
 
 use domain_genetics::{Genome, MutationConfig};
 use domain_prng::Prng;
+use serde::{Deserialize, Serialize};
 
 /// Rules of reproduction.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct Reproduction {
     /// Carrying capacity `K`: the most Evolies the habitat supports.
     pub carrying_capacity: u32,
@@ -22,7 +23,7 @@ pub struct Reproduction {
 
 impl Default for Reproduction {
     fn default() -> Self {
-        Self { carrying_capacity: 1_000, max_brood: 4, mutation: MutationConfig::default() }
+        Self { carrying_capacity: 100, max_brood: 4, mutation: MutationConfig::default() }
     }
 }
 

@@ -8,10 +8,10 @@ small mutations. Rust workspace, Bevy 0.20 desktop app (macOS + Windows). Start 
 ## Running things
 
 ```bash
-cargo run -p game_app                                # the game (opens a window, runs until closed)
+cargo run -p game_app                                # the game (window, opens on the main menu)
 cargo run -p game_app -- --help                      # all flags
 cargo run -p game_app --release -- --headless 1000   # no window: fast-forward, print the chronicle
-cargo run -p game_app -- --screenshot /tmp/shot.png  # render ~5 s, save a PNG, exit
+cargo run -p game_app -- --start lab --screenshot /tmp/shot.png  # render ~5 s, save a PNG, exit
 cargo test -p <crate>                                # one crate
 ./scripts/gate.sh                                    # the full gate (rdt gate)
 ./scripts/gate.sh quick                              # fmt + clippy only (rdt lint)
@@ -44,14 +44,16 @@ cargo test -p <crate>                                # one crate
 | `domain_math` | Vec2, Rect, the one integer-to-float door (pure) |
 | `domain_prng` | seeded, platform-independent random stream (pure) |
 | `domain_genetics` | alleles, genes, genomes, mutation (pure) |
-| `domain_habitat` | bounds, nursery, refuge, barriers, movement, presets (pure) |
+| `domain_habitat` | bounds, nursery, refuge, barriers, impediments, movement, presets, creator draft (pure) |
 | `domain_simulation` | one generation tick by tick, the cull (pure) |
 | `domain_selection` | survivors -> next population (pure) |
 | `domain_chronicle` | per-generation records, long-run measurements (pure) |
 | `domain_achievements` | achievement ids and unlock rules (pure) |
+| `domain_census` | average and range of traits in a group of genomes (pure) |
+| `domain_i18n` | every text of the window, English and German (pure) |
 | `domain_experiment` | settings and the generation loop (pure) |
-| `infra_persistence` | save / load (I/O, no engine) |
-| `game_app` | Bevy: window, playback, HUD, CLI, headless |
+| `infra_persistence` | versioned saves, custom habitats, settings (I/O, no engine) |
+| `game_app` | Bevy: window, menus, playback, HUD, habitat creator, CLI, headless |
 | `arch_tests` | repository rules as tests |
 
 Package name == directory name. Every function of the game is its own crate: something
@@ -74,10 +76,16 @@ skill - not a new module somewhere convenient.
 - **Crate boundaries** are in `crates/arch_tests/src/rules.rs`: `domain_*` is pure, only
   `game_app` touches Bevy. Change a rule deliberately with a reason - never add an exception
   to get green.
-- **Bevy systems stay thin.** Logic goes into pure helpers (tested) or `crates/game_app/src/lab.rs`.
+- **Bevy systems stay thin.** Logic goes into the pure modules of `game_app` (`lab.rs`,
+  `shell/`, `texts.rs`, `session.rs`) or a tested helper beside the system.
   Simulation ticks run in `FixedUpdate`, never per frame.
-- **Save compatibility.** Field names of `GenerationRecord`/`Chronicle` and variant names of
-  `AchievementId` are the save format: add, never rename or remove.
+- **Save compatibility.** A save holds the whole `Experiment`. Field names of every
+  serialized domain type and variant names of `AchievementId`, `HabitatId` and `Locale` are
+  the format: add (with `#[serde(default)]`), never rename or remove - or raise
+  `SAVE_FORMAT` in a breaking-change commit.
+- **Every text the player reads comes from `domain_i18n`**, in English and German. No
+  literals in `game_app`.
+- **Every way a habitat enters the game goes through `Habitat::validate`.**
 - **Tests with every change**: main path plus important boundary and error cases; a bug fix
   gets a test that fails without it; every assertion carries a message. Never weaken, skip or
   delete a test to get green.
@@ -101,6 +109,11 @@ do not pick silently. Build order: `docs/concept/11-roadmap.md`.
 - Bevy 0.20 events are messages (`MessageWriter`/`MessageReader`); `ScalingMode` lives in
   `bevy::camera`. Verify APIs against the 0.20 source, not older examples.
 - `clippy::redundant_pub_crate` is switched off on purpose: it contradicts `unreachable_pub`.
+- Bevy 0.20 deprecates `Button` and `Interaction`: buttons are hit-tested by hand in
+  `crates/game_app/src/plugins/menu.rs`. The default font has no umlauts: use `plugins::font`.
+- A lifespan too short to cross the habitat makes every generation extinct - check a test
+  fixture's lifespan before blaming the code (crossing needs about 7 s at full thrust).
+- The repository uses git's SHA-256 object format; a fresh clone needs a git that supports it.
 - A free-standing refuge kills "run east forever" Evolies (they overshoot). The starter
   habitats' refuges reach the east edge deliberately.
 - rustfmt reflows long lines: after `cargo fmt`, re-read a file before a text-exact edit.

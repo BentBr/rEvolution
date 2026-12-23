@@ -11,7 +11,7 @@ use domain_selection::Reproduction;
 fn config(habitat: HabitatId, seed: u64) -> ExperimentConfig {
     ExperimentConfig {
         seed,
-        habitat,
+        habitat: habitat.into(),
         founders: 100,
         reproduction: Reproduction { carrying_capacity: 200, ..Reproduction::default() },
         ..ExperimentConfig::default()

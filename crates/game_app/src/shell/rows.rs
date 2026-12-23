@@ -1,0 +1,309 @@
+//! What each screen shows: a list of rows the UI draws without knowing what they mean.
+
+use domain_i18n::Msg;
+
+use super::{Field, Screen, Shell, Step, Tool, UiAction, flaw_text};
+
+/// How many saved experiments the load screen lists.
+const MAX_LISTED_SAVES: usize = 12;
+
+/// One line of a menu.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum Row {
+    Title(String),
+    Text(String),
+    Button(String, UiAction),
+    /// A labelled value with a button to either side.
+    Stepper {
+        label: String,
+        value: String,
+        down: UiAction,
+        up: UiAction,
+    },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub(crate) enum Layout {
+    /// A column in the middle of the window.
+    #[default]
+    Center,
+    /// Buttons side by side along the top edge, texts below them.
+    TopBar,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub(crate) struct Panel {
+    pub(crate) layout: Layout,
+    pub(crate) rows: Vec<Row>,
+}
+
+impl Shell {
+    fn label(&self, msg: Msg) -> String {
+        msg.text(self.locale).to_owned()
+    }
+
+    fn button(&self, msg: Msg, action: UiAction) -> Row {
+        Row::Button(self.label(msg), action)
+    }
+
+    fn back(&self) -> Row {
+        self.button(Msg::Back, UiAction::Cancel)
+    }
+
+    fn main_menu(&self) -> Vec<Row> {
+        vec![
+            Row::Title(self.label(Msg::Title)),
+            Row::Text(self.label(Msg::Tagline)),
+            self.button(Msg::NewExperiment, UiAction::Open(Screen::Setup)),
+            self.button(Msg::LoadExperiment, UiAction::Open(Screen::Load)),
+            self.button(Msg::HabitatCreator, UiAction::Open(Screen::Creator)),
+            Row::Button(
+                Msg::Language.with(self.locale, &[self.locale.name()]),
+                UiAction::SwitchLocale,
+            ),
+            self.button(Msg::Quit, UiAction::Quit),
+        ]
+    }
+
+    fn setup(&self) -> Vec<Row> {
+        let mut rows = vec![Row::Title(self.label(Msg::SetupTitle))];
+        rows.extend(Field::ALL.map(|field| Row::Stepper {
+            label: self.label(field.label()),
+            value: self.form.value(field, self.locale, &self.customs),
+            down: UiAction::Adjust(field, Step::Down),
+            up: UiAction::Adjust(field, Step::Up),
+        }));
+        rows.push(self.button(Msg::StartExperiment, UiAction::Start));
+        rows.push(self.back());
+        rows
+    }
+
+    fn load(&self) -> Vec<Row> {
+        let mut rows = vec![Row::Title(self.label(Msg::LoadExperiment))];
+        if self.saves.is_empty() {
+            rows.push(Row::Text(self.label(Msg::NoSaves)));
+        }
+        rows.extend(self.saves.iter().take(MAX_LISTED_SAVES).enumerate().map(
+            |(index, (_, save))| {
+                let entry = [save.name.as_str(), &save.generations.to_string(), &save.game_version];
+                Row::Button(Msg::SaveEntry.with(self.locale, &entry), UiAction::Load(index))
+            },
+        ));
+        rows.push(self.back());
+        rows
+    }
+
+    fn pause(&self) -> Vec<Row> {
+        vec![
+            Row::Title(self.label(Msg::PausedTitle)),
+            self.button(Msg::Resume, UiAction::Open(Screen::Lab)),
+            self.button(Msg::SaveExperiment, UiAction::Open(Screen::SaveDialog)),
+            self.button(Msg::MainMenu, UiAction::Open(Screen::MainMenu)),
+        ]
+    }
+
+    fn name_dialog(&self, title: Msg) -> Vec<Row> {
+        vec![
+            Row::Title(self.label(title)),
+            Row::Text(Msg::NameLabel.with(self.locale, &[&self.name])),
+            Row::Text(self.label(Msg::NameHint)),
+            self.button(Msg::Save, UiAction::Confirm),
+            self.back(),
+        ]
+    }
+
+    fn creator(&self) -> Vec<Row> {
+        let mut rows: Vec<Row> = Tool::ALL
+            .into_iter()
+            .map(|tool| {
+                let name = self.label(tool.label());
+                let shown = if tool == self.creator.tool {
+                    Msg::Selected.with(self.locale, &[&name])
+                } else {
+                    name
+                };
+                Row::Button(shown, UiAction::Tool(tool))
+            })
+            .collect();
+        rows.push(self.button(Msg::CreatorClear, UiAction::ClearDraft));
+        rows.push(self.button(Msg::CreatorSave, UiAction::Open(Screen::HabitatNameDialog)));
+        rows.push(self.back());
+        let verdict = self.creator.draft.build().map_or_else(flaw_text, |_| Msg::CreatorValid);
+        rows.push(Row::Text(self.label(verdict)));
+        rows.push(Row::Text(self.label(Msg::CreatorHint)));
+        rows
+    }
+
+    /// What the current screen shows. The lab shows no menu: its HUD is drawn separately.
+    pub(crate) fn panel(&self) -> Panel {
+        let (layout, mut rows) = match self.screen {
+            Screen::MainMenu => (Layout::Center, self.main_menu()),
+            Screen::Setup => (Layout::Center, self.setup()),
+            Screen::Load => (Layout::Center, self.load()),
+            Screen::Lab => return Panel::default(),
+            Screen::Pause => (Layout::Center, self.pause()),
+            Screen::SaveDialog => (Layout::Center, self.name_dialog(Msg::SaveExperiment)),
+            Screen::Creator => (Layout::TopBar, self.creator()),
+            Screen::HabitatNameDialog => (Layout::Center, self.name_dialog(Msg::CreatorSave)),
+        };
+        if let Some(notice) = &self.notice {
+            rows.push(Row::Text(notice.text(self.locale)));
+        }
+        Panel { layout, rows }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::path::PathBuf;
+
+    use domain_experiment::ExperimentConfig;
+    use domain_i18n::Locale;
+    use infra_persistence::SaveSummary;
+
+    use super::super::Notice;
+    use super::*;
+
+    fn shell(screen: Screen) -> Shell {
+        let mut shell = Shell::new(Locale::En, &ExperimentConfig::default());
+        shell.screen = screen;
+        shell
+    }
+
+    fn buttons(panel: &Panel) -> Vec<&str> {
+        panel
+            .rows
+            .iter()
+            .filter_map(
+                |row| if let Row::Button(label, _) = row { Some(label.as_str()) } else { None },
+            )
+            .collect()
+    }
+
+    fn texts(panel: &Panel) -> Vec<&str> {
+        panel
+            .rows
+            .iter()
+            .filter_map(|row| if let Row::Text(text) = row { Some(text.as_str()) } else { None })
+            .collect()
+    }
+
+    #[test]
+    fn the_main_menu_offers_everything_and_the_language_switch() {
+        let panel = shell(Screen::MainMenu).panel();
+        assert_eq!(
+            buttons(&panel),
+            ["New experiment", "Load experiment", "Habitat creator", "Language: English", "Quit"],
+            "main menu entries"
+        );
+        let mut german = shell(Screen::MainMenu);
+        german.locale = Locale::De;
+        assert_eq!(
+            buttons(&german.panel()),
+            [
+                "Neues Experiment",
+                "Experiment laden",
+                "Habitat-Editor",
+                "Sprache: Deutsch",
+                "Beenden"
+            ],
+            "the whole menu follows the language"
+        );
+    }
+
+    #[test]
+    fn the_lab_has_no_menu() {
+        assert_eq!(shell(Screen::Lab).panel(), Panel::default(), "the HUD takes over");
+    }
+
+    #[test]
+    fn the_setup_lists_every_field_with_its_value() {
+        let panel = shell(Screen::Setup).panel();
+        let steppers: Vec<(&str, &str)> = panel
+            .rows
+            .iter()
+            .filter_map(|row| match row {
+                Row::Stepper { label, value, .. } => Some((label.as_str(), value.as_str())),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(steppers.len(), Field::ALL.len(), "one line per field");
+        assert_eq!(steppers[0], ("Habitat", "The Wall"), "the habitat comes first");
+        assert!(steppers.contains(&("Founders", "100")), "founders: {steppers:?}");
+        assert!(steppers.contains(&("Carrying capacity", "100")), "capacity: {steppers:?}");
+        assert_eq!(buttons(&panel), ["Start experiment", "Back"], "start or go back");
+    }
+
+    #[test]
+    fn the_load_screen_lists_saves_or_says_there_are_none() {
+        let mut shell = shell(Screen::Load);
+        assert_eq!(texts(&shell.panel()), ["No saved experiments yet"], "empty library");
+        let summary = SaveSummary {
+            format: 1,
+            game_version: "0.1.0".to_owned(),
+            name: "Wall run".to_owned(),
+            generations: 42,
+        };
+        shell.saves = vec![(PathBuf::from("a.json"), summary)];
+        let panel = shell.panel();
+        assert_eq!(
+            buttons(&panel),
+            ["Wall run - generation 42 (v0.1.0)", "Back"],
+            "name, progress, version"
+        );
+        assert!(
+            panel.rows.contains(&Row::Button(
+                "Wall run - generation 42 (v0.1.0)".to_owned(),
+                UiAction::Load(0)
+            )),
+            "loads entry 0"
+        );
+    }
+
+    #[test]
+    fn the_name_dialog_shows_what_was_typed() {
+        let mut shell = shell(Screen::SaveDialog);
+        shell.name = "Wall".to_owned();
+        let panel = shell.panel();
+        assert!(
+            texts(&panel).contains(&"Name: Wall_"),
+            "typed name with a cursor: {:?}",
+            texts(&panel)
+        );
+        assert_eq!(buttons(&panel), ["Save", "Back"], "confirm or cancel");
+    }
+
+    #[test]
+    fn the_creator_is_a_top_bar_that_marks_the_tool_and_judges_the_draft() {
+        let mut shell = shell(Screen::Creator);
+        let panel = shell.panel();
+        assert_eq!(panel.layout, Layout::TopBar, "the canvas stays free");
+        assert!(
+            buttons(&panel).contains(&"[Barrier]"),
+            "selected tool is marked: {:?}",
+            buttons(&panel)
+        );
+        assert!(buttons(&panel).contains(&"Impediment"), "the others are not");
+        assert!(texts(&panel).contains(&"This habitat can be used"), "valid draft");
+        shell.creator.draft.place(
+            domain_habitat::PieceKind::Refuge,
+            domain_math::Vec2::new(100.0, 200.0),
+            domain_math::Vec2::new(300.0, 700.0),
+        );
+        assert!(
+            texts(&shell.panel()).contains(&"Nursery and refuge must not overlap"),
+            "the flaw is named"
+        );
+    }
+
+    #[test]
+    fn a_notice_is_shown_at_the_end_of_the_panel() {
+        let mut shell = shell(Screen::Pause);
+        shell.notice = Some(Notice::Saved("Wall run".to_owned()));
+        assert_eq!(
+            shell.panel().rows.last(),
+            Some(&Row::Text("Saved as \"Wall run\"".to_owned())),
+            "notice last"
+        );
+    }
+}

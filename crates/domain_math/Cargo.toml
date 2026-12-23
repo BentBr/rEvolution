@@ -10,4 +10,4 @@ description = "Deterministic 2D math kernel: Vec2, Rect, numeric conversions (pu
 workspace = true
 
 [dependencies]
-
+serde.workspace = true

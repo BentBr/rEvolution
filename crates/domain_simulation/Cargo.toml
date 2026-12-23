@@ -14,3 +14,4 @@ domain_genetics.workspace = true
 domain_habitat.workspace = true
 domain_math.workspace = true
 domain_prng.workspace = true
+serde.workspace = true

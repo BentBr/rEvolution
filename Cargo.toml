@@ -9,6 +9,8 @@ members = [
     "crates/domain_selection",
     "crates/domain_chronicle",
     "crates/domain_achievements",
+    "crates/domain_census",
+    "crates/domain_i18n",
     "crates/domain_experiment",
     "crates/infra_persistence",
     "crates/game_app",
@@ -33,11 +35,15 @@ domain_simulation = { path = "crates/domain_simulation" }
 domain_selection = { path = "crates/domain_selection" }
 domain_chronicle = { path = "crates/domain_chronicle" }
 domain_achievements = { path = "crates/domain_achievements" }
+domain_census = { path = "crates/domain_census" }
 domain_experiment = { path = "crates/domain_experiment" }
+domain_i18n = { path = "crates/domain_i18n" }
 infra_persistence = { path = "crates/infra_persistence" }
 
 # Engine. Only `game_app` may depend on it (enforced by crates/arch_tests).
 # 2D-only feature set: no audio, no 3D, no asset formats beyond the default font.
+# `system_font_discovery`: texts use the system's monospace font, because the
+# built-in default font has no umlauts.
 bevy = { version = "0.20", default-features = false, features = [
     "bevy_asset",
     "bevy_core_pipeline",
@@ -50,11 +56,14 @@ bevy = { version = "0.20", default-features = false, features = [
     "bevy_winit",
     "default_font",
     "png",
+    "system_font_discovery",
     "x11",
 ] }
 
 # Workspace introspection for crates/arch_tests (dependency matrix).
 cargo_metadata = "0.23"
+# Platform data directory for save files (infra_persistence).
+dirs = "7"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 thiserror = "2"

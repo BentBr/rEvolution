@@ -5,8 +5,10 @@
 //! on macOS and Windows. Types deliberately have no operator overloads: named
 //! methods keep `clippy::arithmetic_side_effects` meaningful.
 
+use serde::{Deserialize, Serialize};
+
 /// A point or displacement in habitat units. `+x` is east, `+y` is north.
-#[derive(Debug, Clone, Copy, PartialEq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize)]
 pub struct Vec2 {
     pub x: f32,
     pub y: f32,
@@ -32,7 +34,7 @@ impl Vec2 {
 }
 
 /// An axis-aligned rectangle, edges inclusive.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct Rect {
     min: Vec2,
     max: Vec2,

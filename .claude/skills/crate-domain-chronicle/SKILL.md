@@ -14,7 +14,7 @@ Concept: `docs/concept/07-measurement.md`.
 | Type | Role |
 |---|---|
 | `GenerationRecord` | `generation`, `population`, `capacity`, `survivors`, `perished`, `eaten`. Derives `deaths`, `survival_rate`, `is_extinction`, `is_flawless`, `is_total_adaptation`. |
-| `Chronicle` | Ordered records. `generations`, `total_deaths`, `extinctions`, `total_adaptation`, `current_stasis`, `latest`. |
+| `Chronicle` | Ordered records. `generations`, `lineage_generations`, `total_deaths`, `extinctions`, `total_adaptation`, `current_stasis`, `latest`, `best`. |
 | `Adaptation` | First total-adaptation generation + deaths before it: the game's two headline numbers. |
 
 ## Definitions that matter
@@ -23,12 +23,16 @@ Concept: `docs/concept/07-measurement.md`.
   (`population >= capacity`). The capacity condition is deliberate: four clones of one lucky
   survivor all surviving is not an adapted population. Do not relax it.
 - `Adaptation::deaths` counts deaths *before* the adapted generation.
+- `GenerationRecord::generation` counts over the whole experiment. A **lineage** is the run
+  of generations since the last extinction; `lineage_generations` counts those. The window
+  shows the lineage count and the overall count side by side.
+- `best` is the earliest generation with the most survivors.
 
 ## Invariants
 
 - **Records are a save format.** `GenerationRecord` and `Chronicle` are serialized by
   `infra_persistence`. Renaming or removing a field breaks existing saves: add fields with
-  `#[serde(default)]`, and see the versioning note in `docs/concept/12-open-questions.md`.
+  `#[serde(default)]`, or raise the save format (`crate-infra-persistence` skill).
 - Records are plain counts; everything else is derived on demand. Do not store a derived value.
 - Totals use `u64`, per-generation counts `u32`, all arithmetic saturating.
 - 10 000 records must stay cheap: no per-Evoly data in a record. Gene-pool statistics
@@ -37,5 +41,5 @@ Concept: `docs/concept/07-measurement.md`.
 ## Adding a measurement
 
 Add the method on `Chronicle` (pure, over `records()`), test it on a hand-built chronicle
-including the empty one, then surface it in `crates/game_app/src/plugins/hud.rs` and/or
+including the empty one, then surface it in `crates/game_app/src/texts.rs` (with its text in `domain_i18n`) and/or
 `crates/game_app/src/headless.rs`.

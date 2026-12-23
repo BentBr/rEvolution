@@ -1,7 +1,50 @@
 //! Bevy plugins. Systems stay thin: they move data between ECS and the pure
-//! helpers next to them, which carry the unit tests.
+//! modules (`lab`, `shell`, `texts`, `session`), which carry the unit tests.
 
+pub(crate) mod creator;
+pub(crate) mod effects;
 pub(crate) mod hud;
+pub(crate) mod menu;
 pub(crate) mod playback;
+pub(crate) mod pointer;
 pub(crate) mod screenshot;
 pub(crate) mod view;
+
+use bevy::prelude::*;
+use bevy::text::{FontSource, GenericFontFamily};
+use domain_experiment::TICKS_PER_SECOND;
+
+/// The font of every text: the system's monospace font. Bevy's built-in font
+/// covers ASCII only, and the German texts need umlauts.
+pub(crate) fn font(size: f32) -> TextFont {
+    TextFont {
+        font: FontSource::Generic(GenericFontFamily::Monospace),
+        ..TextFont::from_font_size(size)
+    }
+}
+
+/// Wires every system of the windowed game in the order one frame needs:
+/// read the pointer, turn input into actions, carry out their effects, then draw.
+pub(crate) fn plugin(app: &mut App) {
+    app.insert_resource(Time::<Fixed>::from_hz(f64::from(TICKS_PER_SECOND)))
+        .add_systems(Startup, (view::setup, hud::setup))
+        .add_systems(FixedUpdate, playback::advance.run_if(playback::playing))
+        .add_systems(
+            Update,
+            (
+                pointer::track,
+                menu::clicks,
+                menu::keys,
+                creator::input,
+                (playback::controls, playback::fast_forward, view::select)
+                    .chain()
+                    .run_if(playback::playing),
+                effects::perform,
+                menu::render,
+                view::draw_stage,
+                view::sync,
+                hud::refresh,
+            )
+                .chain(),
+        );
+}

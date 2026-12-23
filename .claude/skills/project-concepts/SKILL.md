@@ -18,6 +18,9 @@ become one that all gets home. The full design is in `docs/concept/README.md`.
 | generation | run, round | one lifespan of one population |
 | experiment | simulation, game | consecutive generations from one seed + settings |
 | habitat / nursery / refuge / barrier | map / start zone / finish zone / obstacle | the world |
+| impediment | slow zone, swamp | ground that can be crossed, but slowly |
+| lineage | — | the generations since the last extinction; its count restarts at 1 |
+| census | stats, overall state | average and range of every trait in a group |
 | cull | timeout | end of lifespan: outside the refuge = dead |
 | genome / gene / locus / allele | skill set / skill / slot / value | heredity; alleles are `0..=1` |
 | locus count | degrees of freedom | motor genes per genome |
@@ -52,9 +55,11 @@ Full glossary with reasons: `docs/concept/02-glossary.md`.
 | `domain_selection` | survivors -> next population | `crate-domain-selection` |
 | `domain_chronicle` | records and measurements | `crate-domain-chronicle` |
 | `domain_achievements` | milestones | `crate-domain-achievements` |
+| `domain_census` | average and range of traits in a group | `crate-domain-census` |
+| `domain_i18n` | every text, English and German | `crate-domain-i18n` |
 | `domain_experiment` | settings, the generation loop | `crate-domain-experiment` |
-| `infra_persistence` | save files | `crate-infra-persistence` |
-| `game_app` | Bevy window, HUD, CLI, headless | `crate-game-app` |
+| `infra_persistence` | versioned saves, habitats, settings | `crate-infra-persistence` |
+| `game_app` | Bevy window, menus, HUD, creator, CLI, headless | `crate-game-app` |
 | `arch_tests` | repository rules as tests | `crate-arch-tests` |
 
 A genuinely new function of the game gets a **new crate** (plus its rule in
@@ -62,10 +67,14 @@ A genuinely new function of the game gets a **new crate** (plus its rule in
 
 ## What exists today vs. planned
 
-Built (roadmap M0): genome, mutation, three habitats, movement, cull, fair-share reproduction
+Built: genome, mutation, four habitats with impediments, a habitat creator, menus in English
+and German, setup screen, named versioned saves, fast-forward (key 6), Evoly inspector, census.
+Foundation (roadmap M0): movement, cull, fair-share reproduction
 with heirs, recolonisation, chronicle, 12 achievements, window with speeds 1x-20x, headless
 CLI. **Not built:** predation/energy (so aggression and altruism have no effect yet, and
-`eaten` is always 0), background fast-forward, menus, charts, resume.
+`eaten` is always 0) and crowding - both planned in `docs/concept/13-predation-plan.md` and
+`docs/concept/14-crowding-plan.md` - charts, a worker thread for fast-forward, achievements
+shown in the window.
 Status of every rule: `[built]` / `[planned Mn]` / `[open]` markers in the concept files;
 order of work: `docs/concept/11-roadmap.md`; undecided: `docs/concept/12-open-questions.md`.
 
