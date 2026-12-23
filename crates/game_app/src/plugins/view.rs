@@ -18,7 +18,7 @@ use super::hud;
 use super::menu::MenuRoot;
 use super::playback::Forward;
 use super::pointer::Pointer;
-use super::stage::{Insets, Layer, framing, stage, to_world};
+use super::stage::{Insets, Layer, bar_height, framing, stage, to_world};
 use crate::lab::{Lab, Playback};
 use crate::shell::{Screen, Shell};
 
@@ -81,8 +81,8 @@ pub(crate) fn frame(
         Screen::Creator => {
             // A node's own factor undoes the interface scale too: put that back to get
             // the bar's height in window pixels.
-            let tallest = bars.iter().map(|node| node.size().y * node.inverse_scale_factor());
-            *bar = tallest.fold(0.0, f32::max) * scale.0;
+            let measured = bars.iter().map(|node| node.size().y * node.inverse_scale_factor());
+            *bar = bar_height(*bar, measured.map(|height| height * scale.0));
         }
         // The dialogs opened from the creator keep its framing.
         Screen::HabitatNameDialog | Screen::HabitatList => {}
