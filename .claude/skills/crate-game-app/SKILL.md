@@ -26,8 +26,10 @@ it. It contains **no rules of evolution**.
 | `crates/game_app/src/shell/creator.rs` | `Creator`: draft, `Tool`, the name being edited, press / drag / release, `load`. |
 | `crates/game_app/src/shell/notice.rs` | `Notice` (one-line messages), `flaw_text`, the reserved built-in habitat names. |
 | `crates/game_app/src/shell/awards.rs` | The achievements screen as badge cards with dates and a progress bar, the reset question; achievement -> title and text. |
-| `crates/game_app/src/texts.rs` | HUD texts: counters, census, inspector, fast-forward, compass heading. |
-| `crates/game_app/src/lineage.rs` | The inspector's lines about descent: the note, the genome lines, one ancestor of the family tree. |
+| `crates/game_app/src/texts.rs` | Small formats shared by the run screen: seconds, counts, percent, compass heading, the question for a number. |
+| `crates/game_app/src/readout.rs` | The run screen's bars as data: the five counters (`tiles`), time and pace, result lines, the survival chart over the whole history (`chart`: every generation in one of at most `COLUMNS` columns, each with its worst generation), the fast-forward `Summary` the worker reports. |
+| `crates/game_app/src/sidebar.rs` | The sidebar as data (`Sidebar`): the population's averages or the selected Evoly or one of its ancestors - gene rows with W E N S pushes, temperament, family line. |
+| `crates/game_app/src/lineage.rs` | The sidebar's lines about descent: the note, one ancestor of the family tree with its genome. |
 | `crates/game_app/src/worker.rs` | `Worker`: fast-forward on its own thread towards a `Goal` (all survive / n generations); `status`, `is_done`, `finish`. No Bevy. |
 | `crates/game_app/src/session.rs` | Save / load of the lab and of habitats through the library; `unlock` for achievements (stamped with a passed-in moment). |
 
@@ -52,7 +54,11 @@ it. It contains **no rules of evolution**.
 | `crates/game_app/src/plugins/view.rs` | The systems of the habitat view: camera (`frame`), stage sprites, one turning sprite per Evoly, the selection ring, selection by click. |
 | `crates/game_app/src/plugins/stage.rs` | Pure: what is drawn of a habitat (`Layer`, `Patch`, `stage`) and `framing` - the habitat fitted into what the panels leave free. |
 | `crates/game_app/src/plugins/art.rs` | `Art`: every picture of the habitat view. Pure helpers: `facing`, `turned`, `Pose`, frame and body build. |
-| `crates/game_app/src/plugins/hud.rs` | The panels around an experiment: top bar with the lifespan bar, sidebar, bottom bar with the chart of the last 100 generations; `insets` for the camera. Texts (`Slot`) come from `texts.rs`. |
+| `crates/game_app/src/plugins/hud.rs` | What the bars around an experiment say (`Slot`, `Shown`, from `readout.rs`), which panel is visible, the lifespan bar; `insets` for the camera. |
+| `crates/game_app/src/plugins/bars.rs` | Their layout: counters and lifespan bar on top; below the habitat the pause button, speeds, "until all survive", "skip generations" and the chart; the full-window fast-forward screen. |
+| `crates/game_app/src/plugins/chart.rs` | The survival chart: redrawn when a generation was added; a column is as high as its average and solid up to its worst generation. |
+| `crates/game_app/src/plugins/sidepanel.rs` | Draws `sidebar::Sidebar`: rebuilt only when the model changes; gene arrows are rotated pictures (`arrow_picture`). |
+| `crates/game_app/src/plugins/press.rs` | The run screen's own buttons (`Press`, `Control`): each does what its key does (`playback::after_keys`), plus close and older/younger in the sidebar. Runs right after `menu::clicks`. |
 | `crates/game_app/src/plugins/toast.rs` | The achievement pop-up: `Toasts` queue, slide in / hold / slide out, fed by `awards::record`. |
 | `crates/game_app/src/plugins/tooltip.rs` | The tooltip next to the pointer: shows the `Hint` of the menu row under it. |
 | `crates/game_app/src/plugins/screenshot.rs` | `--screenshot FILE`: capture the window, then exit. |
@@ -117,10 +123,9 @@ drags cannot be scripted yet: the systems feeding them are checked by hand.
 - **Rendering is split from types**: `bevy_sprite` + `bevy_sprite_render`, `bevy_ui` +
   `bevy_ui_render` must all be in the feature list (root `Cargo.toml`), or the window is black.
 - **Fonts**: the default font is ASCII only. Menus and panels use the design fonts
-  (`theme::Fonts`, see the `game-graphics` skill). `plugins::font` selects the system
-  monospace font (`system_font_discovery` feature) for texts with arrows. That font has the four straight
-  arrows but **no diagonal ones** - they fall back to a colour emoji. `texts::arrow` therefore
-  builds diagonals from two straight arrows. Check a new symbol in a screenshot.
+  (`theme::Fonts`, see the `game-graphics` skill). They have **no arrow characters**: a
+  direction is a rotated picture (`sidepanel::arrow_picture`, `UiTransform::from_rotation`).
+  Check a new symbol in a screenshot.
 - UI nodes: `Node.border_radius` (`BorderRadius::px`), `BorderColor::all`, `ImageNode` with
   `NodeImageMode::Tiled`, `UiScale` scales every node; `ComputedNode::inverse_scale_factor`
   undoes window factor **and** `UiScale`.

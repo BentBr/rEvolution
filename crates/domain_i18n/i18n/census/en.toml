@@ -2,12 +2,11 @@
 # The keys are the `Msg` variants of this area in snake_case (`messages.rs`).
 # {0}, {1}, ... are filled in by the game; every language uses the same ones.
 
-census_population = "Population now: average (lowest - highest)"
-census_survivors = "Survivors of the last generation ({0})"
-census_no_survivors = "Survivors of the last generation: none"
 trait_vigor = "vigor"
 trait_aggression = "aggression"
 trait_altruism = "altruism"
-trait_line = "{0} {1} ({2} - {3})"
-locus_line = "gene {0} {1}: {2} | {3} | {4}% of life"
 locus_carriers = " ({0} of {1} have it)"
+side_population = "Population now"
+side_legend = "Bars: the living, on average. Green line: survivors of the last generation."
+gene_name = "Gene {0}"
+gene_share = "{0}% of life"

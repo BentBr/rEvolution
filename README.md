@@ -33,7 +33,8 @@ In a running experiment:
 | 1 2 3 4 5 | speed 1× 3× 5× 10× 20× |
 | 6 | fast-forward without drawing: counters only, stops when every Evoly survives |
 | 7 | fast-forward a number of generations: type it, Enter starts |
-| click an Evoly | its state, current action and whole genome |
+| click an Evoly | its state, current action, whole genome and family line; the cross closes it |
+| buttons below the habitat | the same as Space and 1-7 |
 | setup screen | rest the pointer on a line for an explanation; click the habitat name for pictures of all habitats |
 | Esc | pause menu: resume, save under a name, main menu |
 

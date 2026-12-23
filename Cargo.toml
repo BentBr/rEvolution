@@ -44,8 +44,6 @@ infra_persistence = { path = "crates/infra_persistence" }
 
 # Engine. Only `game_app` may depend on it (enforced by crates/arch_tests).
 # 2D-only feature set: no audio, no 3D. Pictures are PNG; the fonts are in `assets/fonts`.
-# `system_font_discovery`: texts with arrows use the system's monospace font, because
-# neither the design's fonts nor the built-in one have them.
 # Compiles the `assets` folder into the binary: the game is one file.
 bevy_embedded_assets = "0.17"
 bevy = { version = "0.20", default-features = false, features = [
@@ -60,7 +58,6 @@ bevy = { version = "0.20", default-features = false, features = [
     "bevy_winit",
     "default_font",
     "png",
-    "system_font_discovery",
     "x11",
 ] }
 

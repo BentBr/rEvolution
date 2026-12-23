@@ -1,0 +1,185 @@
+//! The buttons of a running experiment: pause, speeds, fast-forward, and the ones of
+//! the sidebar. A button does what its key does.
+
+#![expect(
+    clippy::needless_pass_by_value,
+    reason = "Bevy system parameters (Res, Query, ...) are taken by value by design"
+)]
+
+use bevy::prelude::*;
+use bevy::ui::{ComputedNode, UiGlobalTransform};
+use bevy::window::PrimaryWindow;
+
+use super::bars::RunPanel;
+use super::playback::{after_keys, speed_for};
+use super::pointer::Pointer;
+use super::theme::EVOLY;
+use crate::lab::{Lab, Playback};
+
+/// What a button of the run does.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Control {
+    /// The same as pressing this key: Space, 1 to 5, 6, 7.
+    Key(KeyCode),
+    /// Back from the selected Evoly to the population.
+    Deselect,
+    /// One ancestor further back, or one step towards the selected Evoly again.
+    Ancestor { older: bool },
+}
+
+/// A button of the run, with its colours at rest and under the pointer.
+#[derive(Debug, Clone, Copy, PartialEq, Component)]
+pub(crate) struct Press {
+    pub(crate) control: Control,
+    pub(crate) rest: Color,
+    pub(crate) hover: Color,
+}
+
+/// Whether a button shows what is going on right now: the chosen speed.
+pub(crate) fn lit(control: Control, playback: Playback) -> bool {
+    match control {
+        Control::Key(key) => !playback.fast && speed_for(key) == Some(playback.speed),
+        Control::Deselect | Control::Ancestor { .. } => false,
+    }
+}
+
+/// What a pressed button makes of the playback state and of the lab.
+pub(crate) fn pressed(control: Control, playback: Playback, lab: Option<&mut Lab>) -> Playback {
+    match (control, lab) {
+        (Control::Key(key), _) => after_keys(playback, &[key]),
+        (Control::Deselect, Some(lab)) => {
+            lab.deselect();
+            playback
+        }
+        (Control::Ancestor { older }, Some(lab)) => {
+            lab.step_ancestor(older);
+            playback
+        }
+        (Control::Deselect | Control::Ancestor { .. }, None) => playback,
+    }
+}
+
+type Buttons<'w, 's> = Query<
+    'w,
+    's,
+    (
+        &'static Press,
+        &'static ComputedNode,
+        &'static UiGlobalTransform,
+        &'static InheritedVisibility,
+        &'static mut BackgroundColor,
+        &'static mut BorderColor,
+    ),
+>;
+type Panels<'w, 's> = Query<
+    'w,
+    's,
+    (&'static ComputedNode, &'static UiGlobalTransform, &'static InheritedVisibility),
+    With<RunPanel>,
+>;
+
+/// Colours the buttons, and presses the one under the pointer on a click. A click on a
+/// panel is not a click into the habitat.
+pub(crate) fn press(
+    mouse: Res<ButtonInput<MouseButton>>,
+    windows: Query<&Window, With<PrimaryWindow>>,
+    mut buttons: Buttons,
+    panels: Panels,
+    mut playback: ResMut<Playback>,
+    mut lab: Option<ResMut<Lab>>,
+    mut pointer: ResMut<Pointer>,
+) {
+    let cursor = windows.single().ok().and_then(Window::physical_cursor_position);
+    let under =
+        |node: &ComputedNode, transform: &UiGlobalTransform, shown: &InheritedVisibility| {
+            shown.get() && cursor.is_some_and(|cursor| node.contains_point(*transform, cursor))
+        };
+    if panels.iter().any(|(node, transform, shown)| under(node, transform, shown)) {
+        pointer.over_ui = true;
+    }
+    let mut hit = None;
+    for (button, node, transform, shown, mut background, mut border) in &mut buttons {
+        let over = under(node, transform, shown);
+        let wanted = if over { button.hover } else { button.rest };
+        if background.0 != wanted {
+            background.0 = wanted;
+        }
+        let frame = if lit(button.control, *playback) { EVOLY } else { wanted };
+        if border.top != frame {
+            *border = BorderColor::all(frame);
+        }
+        if over {
+            hit = Some(button.control);
+        }
+    }
+    if let Some(control) = hit
+        && mouse.just_pressed(MouseButton::Left)
+    {
+        let next = pressed(control, *playback, lab.as_deref_mut());
+        if next != *playback {
+            *playback = next;
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use domain_experiment::{AncestryRecord, ExperimentConfig};
+    use domain_habitat::HabitatId;
+
+    use super::*;
+    use crate::lab::Speed;
+
+    #[test]
+    fn a_button_does_what_its_key_does() {
+        let start = Playback::default();
+        let paused = pressed(Control::Key(KeyCode::Space), start, None);
+        assert!(paused.paused, "the pause button pauses");
+        assert!(!pressed(Control::Key(KeyCode::Space), paused, None).paused, "and resumes");
+        let quick = pressed(Control::Key(KeyCode::Digit5), start, None);
+        assert_eq!(quick.speed, Speed::X20, "the last speed button is the fastest");
+        let until = pressed(Control::Key(KeyCode::Digit6), start, None);
+        assert!(until.fast && until.left.is_none(), "until all survive: an open fast-forward");
+        assert!(!pressed(Control::Key(KeyCode::Space), until, None).fast, "stop ends it");
+        let asking = pressed(Control::Key(KeyCode::Digit7), start, None);
+        assert_eq!(asking.entry, Some(0), "skip generations asks how many");
+    }
+
+    #[test]
+    fn only_the_chosen_speed_is_lit() {
+        let playback = Playback { speed: Speed::X5, ..Playback::default() };
+        assert!(lit(Control::Key(KeyCode::Digit3), playback), "5x is the third speed");
+        assert!(!lit(Control::Key(KeyCode::Digit1), playback), "1x is not chosen");
+        assert!(!lit(Control::Key(KeyCode::Space), playback), "pause is no speed");
+        assert!(!lit(Control::Deselect, playback), "nor is closing the sidebar");
+        let fast = Playback { fast: true, ..playback };
+        assert!(!lit(Control::Key(KeyCode::Digit3), fast), "fast-forward has no speed");
+    }
+
+    #[test]
+    fn the_sidebar_buttons_close_the_evoly_and_walk_its_ancestors() {
+        let config = ExperimentConfig {
+            habitat: HabitatId::OpenPlain.into(),
+            founders: 30,
+            ancestry: AncestryRecord::Tree,
+            ..ExperimentConfig::default()
+        };
+        let mut lab = Lab::new(1, config);
+        let found = (0..60).any(|_| {
+            lab.fast_forward(1);
+            lab.experiment().pedigree().is_some_and(|tree| tree.line(0).count() > 0)
+        });
+        assert!(found, "a line with an ancestor within 60 generations");
+        let at = lab.generation().evolies()[0].position();
+        lab.select_at(at, 1.0);
+        let playback = Playback::default();
+        let after = pressed(Control::Ancestor { older: true }, playback, Some(&mut lab));
+        assert_eq!(after, playback, "the playback goes on as it was");
+        assert_eq!(lab.ancestor(), 1, "one ancestor back");
+        pressed(Control::Ancestor { older: false }, playback, Some(&mut lab));
+        assert_eq!(lab.ancestor(), 0, "and to the Evoly itself again");
+        pressed(Control::Deselect, playback, Some(&mut lab));
+        assert!(lab.selected().is_none(), "closed: nobody is selected");
+        assert_eq!(pressed(Control::Deselect, playback, None), playback, "no lab: nothing");
+    }
+}

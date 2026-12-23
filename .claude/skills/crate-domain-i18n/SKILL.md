@@ -94,7 +94,7 @@ everything that is missing.
 
 ## Fonts
 
-Bevy's built-in font has no umlauts. The window uses the system's monospace font
-(`font` in `crates/game_app/src/plugins/mod.rs`, Bevy feature `system_font_discovery`).
-That font has the four straight arrows but no diagonal ones. A language with another script
-needs a check that the system font covers it.
+Bevy's built-in font has no umlauts. The window uses the design's two fonts from
+`assets/fonts` (`Fonts` in `crates/game_app/src/plugins/theme.rs`). They have no arrow
+characters: never put an arrow into a text. A language with another script needs a check
+that these fonts cover it.

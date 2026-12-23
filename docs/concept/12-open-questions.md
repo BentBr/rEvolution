@@ -92,7 +92,7 @@ screenshots. A scripted-input test harness would close that gap.
 ### 15. Windows verification
 The code is platform-neutral, but nothing has been built on Windows yet. First Windows
 checkout should run the full gate; any difference in the chronicle for the same seed is a
-determinism bug and a blocker. Texts use the system's monospace font - check the umlauts there.
+determinism bug and a blocker. Texts use the fonts compiled into the game - check the umlauts there.
 
 ### 16. SHA-256 repository
 The repository uses git's SHA-256 object format. Git itself and GitHub handle it; some

@@ -4,7 +4,6 @@
 
 fast_title = "Vorspulen: stoppt, wenn jedes Evoly überlebt (6 oder Leertaste stoppt)"
 fast_generation = "Generation {0}"
-fast_survivors = "Überlebende: {0} von {1}"
 fast_reached = "Jedes Evoly hat Generation {0} überlebt"
 fast_title_counted = "Vorspulen: noch {0} Generationen (6 oder Leertaste stoppt)"
 fast_done = "Vorspulen beendet: Generation {0} insgesamt"

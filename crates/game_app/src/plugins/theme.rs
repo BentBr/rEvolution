@@ -54,8 +54,8 @@ pub(crate) const DESIGN_WIDTH: f32 = 1280.0;
 pub(crate) const DESIGN_HEIGHT: f32 = 720.0;
 
 /// The two families of the design: Fredoka for titles, buttons and counters, Atkinson
-/// Hyperlegible Next for everything read closely. Neither has arrow characters: texts
-/// with arrows keep the monospace font of `plugins::font`.
+/// Hyperlegible Next for everything read closely. Neither has arrow characters: a
+/// direction is drawn as a picture (`sidepanel::arrow_picture`), never written.
 #[derive(Debug, Resource)]
 pub(crate) struct Fonts {
     display: Handle<Font>,
@@ -124,6 +124,9 @@ pub(crate) enum Icon {
     Settings,
     Info,
     Next,
+    Pause,
+    Close,
+    Until,
 }
 
 impl Icon {
@@ -152,6 +155,9 @@ impl Icon {
             Self::Settings => "icons/settings.png",
             Self::Info => "icons/info.png",
             Self::Next => "icons/next.png",
+            Self::Pause => "icons/pause.png",
+            Self::Close => "icons/close.png",
+            Self::Until => "icons/until.png",
         }
     }
 }
@@ -215,6 +221,9 @@ mod tests {
             Icon::Settings,
             Icon::Info,
             Icon::Next,
+            Icon::Pause,
+            Icon::Close,
+            Icon::Until,
         ];
         for icon in icons {
             assert!(assets.join(icon.path()).is_file(), "{icon:?} has no picture: {}", icon.path());

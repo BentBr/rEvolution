@@ -93,22 +93,23 @@ messages! {
         HecatombText,
     ];
     "hud" => [
-        HudGeneration, Paused, HudPopulation, HudLast, HudLastNone, HudBest, HudBestNone,
-        HudTotals, HudAdaptation, HudAdaptationNone, KeysHint,
-    ];
+        Paused, HudLast, HudLastNone, HudBest, HudBestNone,
+        HudAdaptation, HudAdaptationNone, TopSeed, TopGeneration, TopOverall, TopLife, TopRefuge,
+        TopRefugeLabel, TopExtinctions, TopDeaths, ChartCaption, ChartLast, ControlUntil,
+        ControlSkip, ControlStop,     ];
     "census" => [
-        CensusPopulation, CensusSurvivors, CensusNoSurvivors, TraitVigor, TraitAggression,
-        TraitAltruism, TraitLine, LocusLine, LocusCarriers,
+        TraitVigor, TraitAggression,
+        TraitAltruism, LocusCarriers, SidePopulation, SideLegend, GeneName, GeneShare,
     ];
     "inspector" => [
-        InspectHint, InspectTitle, InspectPosition, StatusRoaming, StatusSheltered,
-        InspectAction, InspectImpeded, InspectFounder, InspectLineage, InspectBirthCopy,
+        InspectHint, InspectTitle,         InspectImpeded, InspectFounder, InspectLineage, InspectBirthCopy,
         InspectBirthChanged, InspectChangedGene, InspectChangedTemperament,
-        InspectGained, InspectAncestorsHint, InspectAncestor, InspectAncestorCopies, InspectGene, HeadingRest, HeadingN, HeadingNE, HeadingE,
+        InspectGained, InspectAncestorsHint, InspectAncestor, InspectAncestorCopies, GeneActive, StateRefuge, StateRoaming, StateSince,
+        StateHeading, FamilyLine, HeadingRest, HeadingN, HeadingNE, HeadingE,
         HeadingSE, HeadingS, HeadingSW, HeadingW, HeadingNW,
     ];
     "fast_forward" => [
-        FastTitle, FastGeneration, FastSurvivors, FastReached, FastTitleCounted, FastDone,
+        FastTitle, FastGeneration, FastReached, FastTitleCounted, FastDone,
         FastEntry,
     ];
     "creator" => [

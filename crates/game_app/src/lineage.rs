@@ -5,7 +5,6 @@ use domain_genetics::Genome;
 use domain_i18n::{Locale, Msg};
 
 use crate::lab::Lab;
-use crate::texts::{arrow, number, percent};
 
 /// Where an Evoly comes from: its line, and what its own birth changed.
 pub(crate) fn note_lines(note: Ancestry, locale: Locale) -> Vec<String> {
@@ -39,33 +38,6 @@ pub(crate) fn note_lines(note: Ancestry, locale: Locale) -> Vec<String> {
     line.into_iter().chain([birth]).collect()
 }
 
-/// Temperament and motor programme of `genome`; the gene at `active` is marked.
-pub(crate) fn genome_lines(genome: &Genome, active: Option<usize>, locale: Locale) -> Vec<String> {
-    let temperament = genome.temperament();
-    let traits = [
-        (Msg::TraitVigor, temperament.vigor),
-        (Msg::TraitAggression, temperament.aggression),
-        (Msg::TraitAltruism, temperament.altruism),
-    ]
-    .map(|(name, allele)| format!("{} {}", name.text(locale), number(allele.get())));
-    let genes = genome.motor().iter().enumerate().map(|(locus, gene)| {
-        Msg::InspectGene.with(
-            locale,
-            &[
-                if active == Some(locus) { ">" } else { " " },
-                &locus.saturating_add(1).to_string(),
-                &number(gene.west.get()),
-                &number(gene.east.get()),
-                &number(gene.north.get()),
-                &number(gene.south.get()),
-                &percent(genome.span_share(locus)),
-                arrow(gene.thrust()),
-            ],
-        )
-    });
-    traits.into_iter().chain(genes).collect()
-}
-
 /// Says that the selected Evoly's ancestors can be looked at, when a family tree is kept.
 pub(crate) fn hint(lab: &Lab, index: usize, locale: Locale) -> Option<String> {
     let ancestors = lab.experiment().pedigree()?.line(index).count();
@@ -84,25 +56,21 @@ fn lived(number: usize, of: usize, ancestor: Ancestor<'_>, locale: Locale) -> St
     }
 }
 
-/// The ancestor of the Evoly born at `index` that the player stepped back to:
-/// who it was, what its own birth changed, its whole genome. `None` while the
-/// Evoly itself is looked at.
-pub(crate) fn ancestor(lab: &Lab, index: usize, locale: Locale) -> Option<String> {
+/// The ancestor of the Evoly born at `index` that the player stepped back to: when it
+/// lived and what its own birth changed, and its genome. `None` while the Evoly itself
+/// is looked at.
+pub(crate) fn ancestor(lab: &Lab, index: usize, locale: Locale) -> Option<(Vec<String>, &Genome)> {
     let back = lab.ancestor().checked_sub(1)?;
     let line: Vec<_> = lab.experiment().pedigree()?.line(index).collect();
     let ancestor = line.get(back)?;
-    let mut lines = vec![
-        Msg::InspectTitle.with(locale, &[&index.saturating_add(1).to_string()]),
-        lived(lab.ancestor(), line.len(), *ancestor, locale),
-    ];
+    let mut lines = vec![lived(lab.ancestor(), line.len(), *ancestor, locale)];
     // Compared with its own parent; the oldest one in a line is a founder.
     match back.checked_add(1).and_then(|parent| line.get(parent)) {
         Some(parent) => lines
             .extend(note_lines(Ancestry::UNKNOWN.child(parent.genome, ancestor.genome), locale)),
         None => lines.push(Msg::InspectFounder.text(locale).to_owned()),
     }
-    lines.extend(genome_lines(ancestor.genome, None, locale));
-    Some(lines.join("\n"))
+    Some((lines, ancestor.genome))
 }
 
 #[cfg(test)]
@@ -112,7 +80,12 @@ mod tests {
     use domain_habitat::HabitatId;
 
     use super::*;
-    use crate::texts::inspector;
+    use crate::sidebar::sidebar;
+
+    /// What the sidebar says about descent.
+    fn inspector(lab: &Lab, locale: Locale) -> String {
+        sidebar(lab, locale).family.join("\n")
+    }
 
     /// Long enough a lifespan for random founders to reach the refuge now and then.
     fn lab(ancestry: AncestryRecord) -> Lab {
@@ -210,7 +183,7 @@ mod tests {
         assert!(depth >= 3, "at least three ancestors: {depth}");
         let itself = inspector(&lab, Locale::En);
         assert!(
-            itself.contains(&format!("↑ ↓ show its {depth} ancestors")),
+            itself.contains(&format!("{depth} ancestors: step through them")),
             "the Evoly itself, with a hint: {itself}"
         );
 
@@ -226,14 +199,12 @@ mod tests {
             parent.contains("at birth: an exact copy") || parent.contains("changed at birth: "),
             "what its birth changed: {parent}"
         );
-        assert!(!parent.contains("position"), "an ancestor is not on the map: {parent}");
+        let shown = sidebar(&lab, Locale::En);
+        assert!(shown.portrait.is_none(), "an ancestor is not on the map");
         assert_eq!(
-            parent
-                .lines()
-                .filter(|line| line.contains("gene ") && line.contains("% of life"))
-                .count(),
+            shown.genes.len(),
             lab.generation().evolies()[0].genome().motor().len(),
-            "its whole genome: {parent}"
+            "its whole genome"
         );
 
         for _ in 0..depth + 5 {

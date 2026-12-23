@@ -8,11 +8,12 @@
 use bevy::prelude::*;
 
 use crate::lab::{Lab, Playback, Speed};
+use crate::readout::Summary;
 use crate::shell::{Screen, Shell};
 use crate::worker::{Finished, Goal, Worker};
 
 /// The speed a number key selects, if any.
-const fn speed_for(key: KeyCode) -> Option<Speed> {
+pub(crate) const fn speed_for(key: KeyCode) -> Option<Speed> {
     match key {
         KeyCode::Digit1 => Some(Speed::X1),
         KeyCode::Digit2 => Some(Speed::X3),
@@ -66,7 +67,7 @@ fn typed(mut playback: Playback, entry: u32, key: KeyCode) -> Playback {
 }
 
 /// What the pressed keys make of the playback state.
-fn after_keys(mut playback: Playback, pressed: &[KeyCode]) -> Playback {
+pub(crate) fn after_keys(mut playback: Playback, pressed: &[KeyCode]) -> Playback {
     for key in pressed {
         if let Some(entry) = playback.entry {
             playback = typed(playback, entry, *key);
@@ -104,7 +105,7 @@ fn after_keys(mut playback: Playback, pressed: &[KeyCode]) -> Playback {
 #[derive(Debug, Resource)]
 pub(crate) struct Forward {
     worker: Worker,
-    pub(crate) text: String,
+    pub(crate) summary: Summary,
 }
 
 /// Run condition: an experiment is on screen - here, or away fast-forwarding.
@@ -176,8 +177,8 @@ fn start(world: &mut World, playback: Playback) {
     };
     match Worker::start(lab, Goal::of(playback), locale) {
         Ok(worker) => {
-            let text = worker.status().text;
-            world.insert_resource(Forward { worker, text });
+            let summary = worker.status().summary;
+            world.insert_resource(Forward { worker, summary });
         }
         Err(lab) => {
             // No thread to be had: the lab stays here and nothing is fast-forwarded.
@@ -198,9 +199,9 @@ fn watch(world: &mut World) {
         world.resource_mut::<Playback>().left = status.left;
     }
     if let Some(mut forward) = world.get_resource_mut::<Forward>()
-        && forward.text != status.text
+        && forward.summary != status.summary
     {
-        forward.text = status.text;
+        forward.summary = status.summary;
     }
 }
 
@@ -336,7 +337,7 @@ mod tests {
         fast_forward(&mut world);
         assert!(!world.contains_resource::<Lab>(), "the lab is with the worker");
         assert!(
-            world.resource::<Forward>().text.starts_with("Fast-forward: "),
+            world.resource::<Forward>().summary.title.starts_with("Fast-forward: "),
             "counters to show from the first frame"
         );
         while world.contains_resource::<Forward>() {

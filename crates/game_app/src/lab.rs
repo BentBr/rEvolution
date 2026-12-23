@@ -177,6 +177,12 @@ impl Lab {
             .map(|(index, _)| index);
     }
 
+    /// Looks at the population again instead of one Evoly.
+    pub(crate) const fn deselect(&mut self) {
+        self.selected = None;
+        self.ancestor = 0;
+    }
+
     /// How many generations back the inspector looks: 0 is the selected Evoly itself.
     pub(crate) const fn ancestor(&self) -> usize {
         self.ancestor

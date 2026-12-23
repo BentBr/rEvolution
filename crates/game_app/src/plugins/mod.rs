@@ -4,7 +4,9 @@
 pub(crate) mod art;
 pub(crate) mod awards;
 pub(crate) mod backdrop;
+pub(crate) mod bars;
 pub(crate) mod cards;
+pub(crate) mod chart;
 pub(crate) mod creator;
 pub(crate) mod effects;
 pub(crate) mod hud;
@@ -12,8 +14,10 @@ pub(crate) mod menu;
 pub(crate) mod opening;
 pub(crate) mod playback;
 pub(crate) mod pointer;
+pub(crate) mod press;
 pub(crate) mod screens;
 pub(crate) mod screenshot;
+pub(crate) mod sidepanel;
 pub(crate) mod stage;
 pub(crate) mod theme;
 pub(crate) mod toast;
@@ -22,17 +26,7 @@ pub(crate) mod view;
 pub(crate) mod widgets;
 
 use bevy::prelude::*;
-use bevy::text::{FontSource, GenericFontFamily};
 use domain_experiment::TICKS_PER_SECOND;
-
-/// The font of every text: the system's monospace font. Bevy's built-in font
-/// covers ASCII only, and the German texts need umlauts.
-pub(crate) fn font(size: f32) -> TextFont {
-    TextFont {
-        font: FontSource::Generic(GenericFontFamily::Monospace),
-        ..TextFont::from_font_size(size)
-    }
-}
 
 /// Wires every system of the windowed game in the order one frame needs:
 /// read the pointer, turn input into actions, carry out their effects, then draw.
@@ -46,7 +40,8 @@ pub(crate) fn plugin(app: &mut App) {
             (
                 (art::load, view::spawn_ring).chain(),
                 view::setup,
-                (theme::load, (hud::setup, tooltip::setup, toast::setup)).chain(),
+                (theme::load, (bars::setup, sidepanel::setup, tooltip::setup, toast::setup))
+                    .chain(),
             ),
         )
         .add_systems(FixedUpdate, playback::advance.run_if(playback::playing))
@@ -56,6 +51,7 @@ pub(crate) fn plugin(app: &mut App) {
                 theme::scale,
                 pointer::track,
                 menu::clicks,
+                press::press,
                 menu::keys,
                 creator::input,
                 (playback::controls, view::select, view::trace).chain().run_if(playback::playing),
@@ -71,8 +67,7 @@ pub(crate) fn plugin(app: &mut App) {
                 backdrop::drift,
                 view::sync,
                 view::mark_selected,
-                hud::refresh,
-                hud::chart,
+                (hud::refresh, hud::gauges, chart::chart, sidepanel::draw),
             )
                 .chain(),
         );

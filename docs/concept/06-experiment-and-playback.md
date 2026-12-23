@@ -70,7 +70,14 @@ leave the experiment in exactly the same state.
 
 Real time and faster: **1×, 3×, 5×, 10×, 20×**. The simulation always ticks 30 times per
 simulated second; the speed is how many ticks are computed per rendered step. Evolies are
-drawn every frame. Pause with Space, speeds on keys 1–5.
+drawn every frame. Pause with Space, speeds on keys 1–5. Every key of the run has a button
+below the habitat that does the same: pause, the five speeds, "until all survive" (6) and
+"skip generations" (7).
+
+**The survival chart** [built] below the habitat shows the whole history, however long:
+every generation stands in exactly one column, so a plateau stays a plateau and the climb
+before it stays visible. A column of several generations is as high as their average and
+solid only up to its worst generation; one extinction among them colours it red.
 
 **What an Evoly shows** [built]: it faces the way its active motor gene pushes, and keeps its
 last heading while it rests. It hatches from an egg, is amber while roaming and green in the
@@ -99,9 +106,9 @@ a trait.
 
 ### 2. Fast-forward in the window [built]
 
-Key **6** simulates whole generations without drawing them. Only counters are shown: the
-generation being calculated, the survivor count of the latest one, the best so far, the
-totals. It **stops by itself when every Evoly of a full population survives** (total
+Key **6** simulates whole generations without drawing them. The window then shows only
+counters and the survival chart: the generation being calculated, the survivor count of the
+latest one, the best so far, the totals, and a Stop button. It **stops by itself when every Evoly of a full population survives** (total
 adaptation), pauses, and says in which generation that was. 6, Space or a speed key stop it
 earlier; the experiment is always left at a generation boundary.
 

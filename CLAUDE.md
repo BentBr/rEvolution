@@ -117,7 +117,8 @@ do not pick silently. Build order: `docs/concept/11-roadmap.md`.
   `bevy::camera`. Verify APIs against the 0.20 source, not older examples.
 - `clippy::redundant_pub_crate` is switched off on purpose: it contradicts `unreachable_pub`.
 - Bevy 0.20 deprecates `Button` and `Interaction`: buttons are hit-tested by hand in
-  `crates/game_app/src/plugins/menu.rs`. The default font has no umlauts: use `plugins::font`.
+  `crates/game_app/src/plugins/menu.rs`. The default font has no umlauts: use `theme::Fonts`,
+  which has no arrow characters - draw a direction as a picture.
 - A lifespan too short to cross the habitat makes every generation extinct - check a test
   fixture's lifespan before blaming the code (crossing needs about 7 s at full thrust).
 - The repository uses git's SHA-256 object format; a fresh clone needs a git that supports it.

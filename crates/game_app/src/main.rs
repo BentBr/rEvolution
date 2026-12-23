@@ -10,8 +10,10 @@ mod headless;
 mod lab;
 mod lineage;
 mod plugins;
+mod readout;
 mod session;
 mod shell;
+mod sidebar;
 mod texts;
 mod worker;
 

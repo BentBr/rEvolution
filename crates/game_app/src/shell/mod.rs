@@ -23,7 +23,7 @@ pub(crate) use creator::{Creator, Tool};
 use domain_experiment::ExperimentConfig;
 use domain_habitat::{Habitat, HabitatId};
 use domain_i18n::Locale;
-pub(crate) use field::{Field, Step};
+pub(crate) use field::{Field, Step, preset_name};
 pub(crate) use form::SetupForm;
 use infra_persistence::{SaveSummary, SavedHabitat, Unlocked};
 use notice::is_reserved;

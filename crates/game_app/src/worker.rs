@@ -2,7 +2,7 @@
 //!
 //! The worker takes the whole [`Lab`], runs generation after generation, and hands the
 //! lab back when its goal is reached or it is told to stop. In between it keeps one
-//! status text up to date for the window to show. No Bevy in here.
+//! status (counters and chart) up to date for the window to show. No Bevy in here.
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::channel;
@@ -12,8 +12,8 @@ use std::thread::{Builder, JoinHandle};
 use domain_i18n::Locale;
 
 use crate::lab::{Lab, Playback};
+use crate::readout::{Summary, summary};
 use crate::shell::Notice;
-use crate::texts;
 
 /// When a fast-forward ends by itself.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -45,8 +45,8 @@ impl Goal {
 pub(crate) struct Status {
     /// Generations still to run, for a counted fast-forward.
     pub(crate) left: Option<u32>,
-    /// The counters, in the player's language.
-    pub(crate) text: String,
+    /// The counters and the chart, in the player's language.
+    pub(crate) summary: Summary,
 }
 
 /// The lab after a fast-forward, and what to tell the player: `None` when it was
@@ -58,8 +58,7 @@ pub(crate) struct Finished {
 }
 
 fn status(lab: &Lab, goal: Goal, locale: Locale) -> Status {
-    let playback = Playback { fast: true, left: goal.left(), ..Playback::default() };
-    Status { left: goal.left(), text: texts::fast(lab, playback, locale) }
+    Status { left: goal.left(), summary: summary(lab, goal.left(), locale) }
 }
 
 /// Runs generations until `goal` is reached or `stop` is set, calling `report` with
@@ -216,10 +215,12 @@ mod tests {
         }
         let status = worker.status();
         assert!(
-            status.text.starts_with("Fast-forward: ") && status.text.contains("more generations"),
+            status.summary.title.starts_with("Fast-forward: ")
+                && status.summary.title.contains("more generations"),
             "the counters are kept up to date: {}",
-            status.text
+            status.summary.title
         );
+        assert!(status.summary.generation.starts_with("generation "), "where it is");
         assert!(!worker.is_done(), "still running");
         let finished = worker.finish().expect("the lab comes back");
         assert_eq!(finished.notice, None, "stopped by the player: nothing to announce");

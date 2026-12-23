@@ -22,7 +22,9 @@ Bevy facts are in the `crate-game-app` skill.
 | `crates/game_app/src/plugins/cards.rs` | Cards: habitat with picture, achievement with badge, list line. `badge_path`. |
 | `crates/game_app/src/plugins/screens.rs` | One layout function per `Layout`: page, dialog, top bar. |
 | `crates/game_app/src/plugins/opening.rs` | The main menu and the setup screen. |
-| `crates/game_app/src/plugins/hud.rs` | The panels around a running experiment: top bar, sidebar, bottom bar with the chart. |
+| `crates/game_app/src/plugins/bars.rs` | The bars around a running experiment: counters, controls, the fast-forward screen (texts: `crates/game_app/src/plugins/hud.rs`, chart: `crates/game_app/src/plugins/chart.rs`). |
+| `crates/game_app/src/plugins/sidepanel.rs` | The sidebar: population or one Evoly, gene rows with arrow pictures and W E N S meters. |
+| `crates/game_app/src/plugins/press.rs` | Buttons of the run screen (pause, speeds, fast-forward, close). |
 | `crates/game_app/src/plugins/stage.rs` | What is drawn of a habitat (`Layer`, `Patch`) and how the camera frames it (`framing`). |
 | `crates/game_app/src/plugins/backdrop.rs` | The Evolies drifting behind the main menu. Decoration, not simulation. |
 | `crates/game_app/src/plugins/art.rs` | Sprite sheets of the habitat view. |
@@ -38,8 +40,8 @@ Bevy facts are in the `crate-game-app` skill.
   text; `ABYSS` < `WATER` < `HULL` < `LIFT` from deep to raised. One amber button per
   screen (`look` decides; a test checks it).
 - **Fonts**: `Fonts::display` (Fredoka) for titles, buttons, numbers; `Fonts::text`
-  (Atkinson Hyperlegible Next) for reading. Neither has arrows: text with arrows uses
-  `plugins::font` (system monospace) until the gene rows are drawn with pictures.
+  (Atkinson Hyperlegible Next) for reading. Neither has arrows: a direction is a
+  rotated picture from `assets/genes` (`sidepanel::arrow_picture`), never a character.
 - **Designed for 1280 x 720.** All node sizes are in those pixels; `theme::scale` sets
   `UiScale` so the interface fills any window. A pointer position from the window must be
   divided by `UiScale` before it is compared with node sizes (`tooltip::designed`); a
