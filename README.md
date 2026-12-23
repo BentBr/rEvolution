@@ -32,6 +32,7 @@ In a running experiment:
 | Space | pause / resume |
 | 1 2 3 4 5 | speed 1× 3× 5× 10× 20× |
 | 6 | fast-forward without drawing: counters only, stops when every Evoly survives |
+| 7 | fast-forward a number of generations: type it, Enter starts |
 | click an Evoly | its state, current action and whole genome |
 | Esc | pause menu: resume, save under a name, main menu |
 
@@ -52,6 +53,7 @@ define headless runs:
 | `--capacity <n>` | carrying capacity: the largest population | `100` |
 | `--founders <n>` | size of the first population | `100` |
 | `--headless <n>` | simulate *n* generations without a window and print the chronicle | — |
+| `--until-adapted` | with `--headless`: stop as soon as every Evoly survives; *n* is the limit | off |
 | `--save <file>` | with `--headless`: write the experiment as a save the game can load | — |
 | `--locale <code>` | `en` or `de` | as chosen in the menu |
 | `--data-dir <dir>` | folder for saves, habitats, settings and achievements | see below |

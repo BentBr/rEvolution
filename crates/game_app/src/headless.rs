@@ -34,35 +34,52 @@ fn summarize(experiment: &Experiment, out: &mut impl Write) -> io::Result<()> {
     )
 }
 
-/// Simulates `generations` generations, reporting progress and a summary to `out`.
+/// How long a headless run goes on.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Limit {
+    /// The number of generations to simulate - at most, with `until_adapted`.
+    pub(crate) generations: u32,
+    /// Stop after the first generation in which a full population survived.
+    pub(crate) until_adapted: bool,
+}
+
+/// Simulates generations up to `limit`, reporting progress and a summary to `out`.
 ///
 /// With `save_to`, the experiment is written there afterwards as a save the game can load.
 pub(crate) fn run(
     config: &ExperimentConfig,
-    generations: u32,
+    limit: Limit,
     save_to: Option<&Path>,
     out: &mut impl Write,
 ) -> io::Result<()> {
+    let Limit { generations, until_adapted } = limit;
     let mut experiment = Experiment::new(config.clone());
     let every = generations.checked_div(PROGRESS_LINES).unwrap_or(0).max(1);
     writeln!(
         out,
-        "habitat {} | seed {} | {} generations",
+        "habitat {} | seed {} | {} {} generations",
         config.habitat.name(),
         config.seed,
+        if until_adapted { "until every Evoly survives, at most" } else { "for" },
         generations
     )?;
     for _ in 0..generations {
         let record = experiment.advance();
+        let adapted = until_adapted && record.is_total_adaptation();
         if record.generation == 1
             || record.generation.is_multiple_of(every)
             || record.generation == generations
+            || adapted
         {
             writeln!(
                 out,
                 "generation {:>6}: {:>5} of {:>5} survived",
                 record.generation, record.survivors, record.population
             )?;
+        }
+        if adapted {
+            writeln!(out, "stopped: every Evoly survived generation {}", record.generation)?;
+            break;
         }
     }
     summarize(&experiment, out)?;
@@ -101,7 +118,7 @@ mod tests {
 
     fn output(generations: u32) -> String {
         let mut buffer = Vec::new();
-        run(&config(), generations, None, &mut buffer).unwrap();
+        run(&config(), Limit { generations, until_adapted: false }, None, &mut buffer).unwrap();
         String::from_utf8(buffer).unwrap()
     }
 
@@ -110,7 +127,7 @@ mod tests {
         let text = output(3);
         let lines: Vec<&str> = text.lines().collect();
         assert_eq!(lines.len(), 7, "header + 3 generations + 3 summary lines:\n{text}");
-        assert_eq!(lines[0], "habitat Open Plain | seed 1 | 3 generations", "header");
+        assert_eq!(lines[0], "habitat Open Plain | seed 1 | for 3 generations", "header");
         assert!(lines[1].starts_with("generation      1:"), "first generation line: {}", lines[1]);
         assert!(lines[4].starts_with("total deaths: "), "death summary: {}", lines[4]);
         assert!(lines[5].starts_with("total adaptation"), "adaptation summary: {}", lines[5]);
@@ -138,7 +155,8 @@ mod tests {
         let path =
             std::env::temp_dir().join(format!("revolution-headless-{}.json", std::process::id()));
         let mut buffer = Vec::new();
-        run(&config(), 4, Some(&path), &mut buffer).unwrap();
+        run(&config(), Limit { generations: 4, until_adapted: false }, Some(&path), &mut buffer)
+            .unwrap();
         let loaded = load(&path).unwrap().unwrap();
         drop(std::fs::remove_file(&path));
         let chronicle = loaded.experiment.chronicle();
@@ -154,8 +172,55 @@ mod tests {
     fn an_unwritable_save_path_fails_the_run() {
         let path = std::env::temp_dir().join("revolution-no-such-dir").join("save.json");
         assert!(
-            run(&config(), 1, Some(&path), &mut Vec::new()).is_err(),
+            run(
+                &config(),
+                Limit { generations: 1, until_adapted: false },
+                Some(&path),
+                &mut Vec::new()
+            )
+            .is_err(),
             "the error is not swallowed"
         );
+    }
+
+    #[test]
+    fn a_run_until_adapted_stops_at_the_first_generation_all_survive() {
+        let config = ExperimentConfig {
+            habitat: HabitatId::OpenPlain.into(),
+            ..ExperimentConfig::default()
+        };
+        let mut buffer = Vec::new();
+        run(&config, Limit { generations: 500, until_adapted: true }, None, &mut buffer).unwrap();
+        let text = String::from_utf8(buffer).unwrap();
+        assert!(
+            text.starts_with(
+                "habitat Open Plain | seed 1 | until every Evoly survives, at most 500 generations"
+            ),
+            "the header names the goal:\n{text}"
+        );
+        let stopped = text
+            .lines()
+            .find_map(|line| line.strip_prefix("stopped: every Evoly survived generation "))
+            .expect("it says where it stopped")
+            .parse::<u32>()
+            .unwrap();
+        assert!(stopped < 500, "well before the limit, got {stopped}");
+        assert!(
+            text.contains(&format!("total adaptation in generation {stopped} ")),
+            "no generation was simulated after it:\n{text}"
+        );
+        assert!(
+            text.contains(&format!("generation {stopped:>6}: ")),
+            "the generation it stopped at is reported:\n{text}"
+        );
+    }
+
+    #[test]
+    fn a_run_until_adapted_gives_up_at_its_limit() {
+        let mut buffer = Vec::new();
+        run(&config(), Limit { generations: 2, until_adapted: true }, None, &mut buffer).unwrap();
+        let text = String::from_utf8(buffer).unwrap();
+        assert!(!text.contains("stopped:"), "two generations are not enough:\n{text}");
+        assert!(text.contains("generation      2:"), "it ran to the limit:\n{text}");
     }
 }

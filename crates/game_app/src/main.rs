@@ -22,6 +22,7 @@ use bevy::window::WindowResolution;
 use infra_persistence::Library;
 
 use crate::cli::{Mode, Options};
+use crate::headless::Limit;
 use crate::lab::Playback;
 use crate::plugins::effects::Store;
 use crate::plugins::menu::Pending;
@@ -79,7 +80,7 @@ fn main() -> ExitCode {
             Mode::Help => writeln!(io::stdout(), "{}", cli::USAGE),
             Mode::Headless { generations } => headless::run(
                 &options.config,
-                generations,
+                Limit { generations, until_adapted: options.until_adapted },
                 options.save.as_deref(),
                 &mut io::stdout().lock(),
             ),

@@ -94,16 +94,22 @@ totals. It **stops by itself when every Evoly of a full population survives** (t
 adaptation), pauses, and says in which generation that was. 6, Space or a speed key stop it
 earlier; the experiment is always left at a generation boundary.
 
+Key **7** fast-forwards **a number of generations** instead - for a population that is
+already adapted, where key 6 would stop after one generation. The game asks how many; the
+number is typed (Backspace corrects, at most 1 000 000), Enter starts, Esc, Space or 7 on an
+empty answer cancel. The display counts the remaining generations down; when they are done
+it pauses and names the generation reached, whoever survived.
+
 It runs on the main thread, four generations per frame, so the window stays responsive at the
-default population. Planned [M2]: "next 100 / 1 000 / 10 000" as fixed amounts, and a worker
-thread for large populations.
+default population. Planned [M2]: a worker thread for large populations.
 
 ### 3. Headless on the command line [built]
 
 `game_app --headless 10000` runs without any window, prints about twenty progress lines
 (generation number and survivors), then the summary: total deaths, extinctions, when total
-adaptation was reached, achievements earned. `--save file.revo` writes the experiment as a
-save file. Useful for long runs, for comparing settings in a script, and it is how the
+adaptation was reached, achievements earned. `--until-adapted` stops as soon as every Evoly of a full
+population survives; the number is then the most generations to try. `--save file.revo`
+writes the experiment as a save file. Useful for long runs, for comparing settings in a script, and it is how the
 integration tests exercise the whole stack.
 
 ## Performance budget

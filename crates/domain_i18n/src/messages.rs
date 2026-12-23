@@ -102,7 +102,8 @@ messages! {
         HeadingSE, HeadingS, HeadingSW, HeadingW, HeadingNW,
     ];
     "fast_forward" => [
-        FastTitle, FastGeneration, FastSurvivors, FastReached,
+        FastTitle, FastGeneration, FastSurvivors, FastReached, FastTitleCounted, FastDone,
+        FastEntry,
     ];
     "creator" => [
         ToolNursery, ToolRefuge, ToolBarrier, ToolImpediment, ToolMove, ToolErase, Selected,

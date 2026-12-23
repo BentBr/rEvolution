@@ -46,13 +46,15 @@ pub(crate) fn slot_text(
             format!("{}\n\n{}", texts::stats(lab, playback, locale), texts::census(lab, locale))
         }
         Slot::Inspector if !playback.fast => texts::inspector(lab, locale),
-        Slot::Fast if playback.fast => texts::fast(lab, locale),
+        Slot::Fast if playback.fast => texts::fast(lab, playback, locale),
         Slot::Hints => {
-            let hint = Msg::KeysHint.text(locale);
-            shell.notice.as_ref().map_or_else(
-                || hint.to_owned(),
-                |notice| format!("{}\n{hint}", notice.text(locale)),
-            )
+            let hint = playback
+                .entry
+                .map_or_else(|| Msg::KeysHint.text(locale).to_owned(), |n| texts::entry(n, locale));
+            shell
+                .notice
+                .as_ref()
+                .map_or_else(|| hint.clone(), |notice| format!("{}\n{hint}", notice.text(locale)))
         }
         Slot::Overview | Slot::Inspector | Slot::Fast => String::new(),
     }

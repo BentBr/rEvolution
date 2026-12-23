@@ -21,6 +21,8 @@ pub(crate) enum Notice {
     Flaw(HabitatFlaw),
     /// Fast-forward stopped: every Evoly survived this generation.
     AllSurvived(u32),
+    /// Fast-forward ran the generations it was asked for; this is the last one.
+    FastDone(u32),
     Unlocked(AchievementId),
     AchievementsReset,
 }
@@ -56,6 +58,7 @@ impl Notice {
             Self::AllSurvived(generation) => {
                 Msg::FastReached.with(locale, &[&generation.to_string()])
             }
+            Self::FastDone(generation) => Msg::FastDone.with(locale, &[&generation.to_string()]),
             Self::AchievementsReset => Msg::AchievementsResetDone.text(locale).to_owned(),
             Self::Unlocked(id) => {
                 Msg::AchievementUnlocked.with(locale, &[awards::texts(*id).0.text(locale)])

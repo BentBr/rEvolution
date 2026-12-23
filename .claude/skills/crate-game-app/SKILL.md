@@ -15,7 +15,7 @@ it. It contains **no rules of evolution**.
 | File | Responsibility |
 |---|---|
 | `crates/game_app/src/cli.rs` | Argument parsing -> `Options`. |
-| `crates/game_app/src/headless.rs` | `--headless N`: fast-forward, print chronicle, optional `--save`. |
+| `crates/game_app/src/headless.rs` | `--headless N`: fast-forward, print chronicle, optional `--until-adapted` (stop when all survive) and `--save`. |
 | `crates/game_app/src/lab.rs` | `Lab` (experiment + generation on screen + census + selection), `Playback`, `Speed`; `tick`, `fast_forward`, `restore`, `select_at`. |
 | `crates/game_app/src/shell/mod.rs` | `Shell`: which `Screen` is open. `UiAction` in, `Effect`s out (`Shell::apply`). `Notice`. |
 | `crates/game_app/src/shell/form.rs` | `SetupForm`: the new-experiment settings in whole steps, limits, `config()`. |
@@ -36,7 +36,7 @@ it. It contains **no rules of evolution**.
 | `crates/game_app/src/plugins/pointer.rs` | Pointer position in habitat coordinates. |
 | `crates/game_app/src/plugins/menu.rs` | Draws the panel; hit-tests buttons; keys -> `UiAction`. |
 | `crates/game_app/src/plugins/effects.rs` | Carries out `Effect`s: start, load, save, settings, quit. |
-| `crates/game_app/src/plugins/playback.rs` | Fixed-rate ticking, keys (Space, 1-5, 6), fast-forward. |
+| `crates/game_app/src/plugins/playback.rs` | Fixed-rate ticking, keys (Space, 1-5, 6, 7 + typed number), fast-forward until all survive or for a count (`forward`). |
 | `crates/game_app/src/plugins/creator.rs` | Mouse press / drag / release for the creator. |
 | `crates/game_app/src/plugins/awards.rs` | Checks the chronicle once per generation, announces unlocks; the only place that reads the wall clock (`now`). |
 | `crates/game_app/src/plugins/view.rs` | Camera and its `framing` (the creator canvas sits below the tool bar), the stage (habitat or draft), Evoly sprites, selection by click. |

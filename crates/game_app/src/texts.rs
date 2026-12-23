@@ -243,10 +243,19 @@ pub(crate) fn inspector(lab: &Lab, locale: Locale) -> String {
 }
 
 /// The fast-forward display: only the counters.
-pub(crate) fn fast(lab: &Lab, locale: Locale) -> String {
+pub(crate) fn fast(lab: &Lab, playback: Playback, locale: Locale) -> String {
+    let title = playback.left.map_or_else(
+        || Msg::FastTitle.text(locale).to_owned(),
+        |left| Msg::FastTitleCounted.with(locale, &[&left.to_string()]),
+    );
     let generation = Msg::FastGeneration.with(locale, &[&lab.generation_number().to_string()]);
-    [Msg::FastTitle.text(locale).to_owned(), String::new(), generation, results(lab, locale)]
-        .join("\n")
+    [title, String::new(), generation, results(lab, locale)].join("\n")
+}
+
+/// The line that asks how many generations to fast-forward, with what was typed so far.
+pub(crate) fn entry(typed: u32, locale: Locale) -> String {
+    let shown = if typed == 0 { String::new() } else { typed.to_string() };
+    Msg::FastEntry.with(locale, &[&shown])
 }
 
 #[cfg(test)]
@@ -404,7 +413,7 @@ mod tests {
     fn fast_forward_shows_only_counters() {
         let mut lab = lab();
         lab.fast_forward(2);
-        let text = fast(&lab, Locale::En);
+        let text = fast(&lab, Playback::default(), Locale::En);
         assert!(text.starts_with("Fast-forward"), "title: {text}");
         let calculating = format!("\ngeneration {}\n", lab.generation_number());
         assert!(text.contains(&calculating), "the generation being calculated: {text}");
@@ -538,5 +547,26 @@ mod tests {
         let header = stats(&lab, Playback::default(), Locale::De);
         assert!(header.starts_with("Generation 1 | 0,5 von "), "half a second in: {header}");
         assert!(!header.to_lowercase().contains("tick"), "no ticks on screen: {header}");
+    }
+
+    #[test]
+    fn a_counted_fast_forward_says_how_many_generations_are_left() {
+        let lab = lab();
+        let counted = Playback { fast: true, left: Some(73), ..Playback::default() };
+        let text = fast(&lab, counted, Locale::En);
+        assert!(
+            text.starts_with("Fast-forward: 73 more generations"),
+            "the title counts down: {text}"
+        );
+        assert_eq!(
+            entry(0, Locale::En),
+            "Fast-forward how many generations? _ | Enter starts | Esc or 7 cancels",
+            "nothing typed yet"
+        );
+        assert!(
+            entry(250, Locale::De).starts_with("Wie viele Generationen vorspulen? 250_"),
+            "what was typed is shown: {}",
+            entry(250, Locale::De)
+        );
     }
 }

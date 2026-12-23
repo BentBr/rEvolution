@@ -25,6 +25,8 @@ New experiment form there, and define the experiment for --headless.
   --founders <N>     size of the founder population (default 100)
 
   --headless <N>     simulate N generations without a window, print the chronicle
+  --until-adapted    (headless) stop as soon as every Evoly of a full population survives;
+                     N is then the most generations to try
   --save <FILE>      (headless) write the experiment to FILE; it can be loaded in the game
   --locale <CODE>    (window) en | de; default: the language chosen in the main menu
   --data-dir <DIR>   (window) folder for saves, habitats and settings
@@ -34,8 +36,9 @@ New experiment form there, and define the experiment for --headless.
   --help             show this text
 
 KEYS (experiment): Space pause | 1 2 3 4 5 = speed 1x 3x 5x 10x 20x
-                   6 fast-forward until every Evoly survives | click an Evoly |\n\
-                   Up/Down its ancestors (with a family tree) | Esc menu";
+                   6 fast-forward until every Evoly survives
+                   7 fast-forward a number of generations (type it, Enter starts)
+                   click an Evoly | Up/Down its ancestors (with a family tree) | Esc menu";
 
 /// What the process should do.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -49,6 +52,8 @@ pub(crate) enum Mode {
 pub(crate) struct Options {
     pub(crate) mode: Mode,
     pub(crate) config: ExperimentConfig,
+    /// Whether a headless run stops as soon as every Evoly survives.
+    pub(crate) until_adapted: bool,
     /// Where a headless run writes its save file, if anywhere.
     pub(crate) save: Option<PathBuf>,
     /// Where the windowed app writes one screenshot before exiting, if anywhere.
@@ -85,6 +90,7 @@ pub(crate) fn parse(mut args: impl Iterator<Item = String>) -> Result<Options, S
         mode: Mode::Window,
         config: ExperimentConfig::default(),
         save: None,
+        until_adapted: false,
         screenshot: None,
         locale: None,
         data_dir: None,
@@ -96,6 +102,7 @@ pub(crate) fn parse(mut args: impl Iterator<Item = String>) -> Result<Options, S
             "--headless" => {
                 options.mode = Mode::Headless { generations: number(&flag, args.next())? }
             }
+            "--until-adapted" => options.until_adapted = true,
             "--save" => {
                 options.save = Some(PathBuf::from(args.next().ok_or("--save needs a value")?));
             }
@@ -190,8 +197,8 @@ mod tests {
 
     #[test]
     fn save_takes_a_path_and_needs_one() {
-        let options = parse_str(&["--headless", "5", "--save", "out/run.json"]).unwrap();
-        assert_eq!(options.save, Some(PathBuf::from("out/run.json")), "save path");
+        let options = parse_str(&["--headless", "5", "--save", "out/run.revo"]).unwrap();
+        assert_eq!(options.save, Some(PathBuf::from("out/run.revo")), "save path");
         assert_eq!(
             parse_str(&["--save"]).unwrap_err(),
             "--save needs a value",
@@ -303,5 +310,26 @@ mod tests {
             LocusCount::MAX,
             "clamped to the maximum"
         );
+    }
+
+    #[test]
+    fn until_adapted_is_off_unless_asked_for() {
+        assert!(!parse_str(&["--headless", "5"]).unwrap().until_adapted, "off by default");
+        let options = parse_str(&["--headless", "900", "--until-adapted"]).unwrap();
+        assert!(options.until_adapted, "switched on by the flag");
+        assert_eq!(options.mode, Mode::Headless { generations: 900 }, "with its limit");
+    }
+
+    #[test]
+    fn the_help_lists_every_key_on_an_aligned_line() {
+        let keys: Vec<&str> =
+            USAGE.lines().skip_while(|line| !line.starts_with("KEYS")).skip(1).collect();
+        assert_eq!(keys.len(), 3, "three more lines of keys:\n{USAGE}");
+        assert!(
+            keys.iter().all(|line| line.starts_with("                   ")),
+            "all indented under the first: {keys:?}"
+        );
+        assert!(USAGE.contains("7 fast-forward a number of generations"), "key 7 is explained");
+        assert!(USAGE.contains("--until-adapted"), "and so is the headless option");
     }
 }

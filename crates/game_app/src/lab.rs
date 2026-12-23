@@ -39,6 +39,11 @@ pub(crate) struct Playback {
     pub(crate) paused: bool,
     /// Fast-forward: whole generations per frame, nothing drawn but the counters.
     pub(crate) fast: bool,
+    /// How many generations fast-forward still has to run; `None` runs until every
+    /// Evoly survives.
+    pub(crate) left: Option<u32>,
+    /// The number of generations being typed, while the player is asked for one.
+    pub(crate) entry: Option<u32>,
 }
 
 #[derive(Debug, Resource)]
@@ -145,6 +150,15 @@ impl Lab {
         None
     }
 
+    /// Simulates exactly `generations` whole generations, whoever survives, and returns
+    /// the record of the last one.
+    pub(crate) fn skip(&mut self, generations: u32) -> Option<GenerationRecord> {
+        (0..generations).fold(None, |_, _| {
+            self.generation.run_to_end(self.experiment.habitat());
+            Some(self.roll_over())
+        })
+    }
+
     /// Selects the Evoly nearest to `point` within `reach`, or nothing if there is none.
     pub(crate) fn select_at(&mut self, point: Vec2, reach: f32) {
         let distance_squared = |evoly: &Evoly| {
@@ -231,9 +245,9 @@ mod tests {
     #[test]
     fn paused_or_fast_playback_does_not_tick() {
         let mut lab = lab();
-        lab.advance(Playback { speed: Speed::X20, paused: true, fast: false });
+        lab.advance(Playback { speed: Speed::X20, paused: true, ..Playback::default() });
         assert_eq!(lab.generation().tick(), 0, "paused");
-        lab.advance(Playback { speed: Speed::X20, paused: false, fast: true });
+        lab.advance(Playback { speed: Speed::X20, fast: true, ..Playback::default() });
         assert_eq!(lab.generation().tick(), 0, "fast-forward is driven per frame, not per tick");
     }
 
@@ -361,5 +375,18 @@ mod tests {
             lab.tick();
         }
         assert!(lab.selected().is_none(), "the next generation's Evoly 0 is somebody else");
+    }
+
+    #[test]
+    fn skipping_runs_the_exact_number_of_generations_even_when_all_survive() {
+        let reproduction = Reproduction { carrying_capacity: 20, ..Reproduction::default() };
+        let config =
+            ExperimentConfig { founders: 20, lifespan_seconds: 20, reproduction, ..config() };
+        let mut lab = Lab::new(1, config);
+        let reached = lab.fast_forward(500).expect("the open plain is adapted to").generation;
+        let last = lab.skip(25).expect("a record of the last generation");
+        assert_eq!(last.generation, reached + 25, "all 25 ran, although everyone survives");
+        assert_eq!(lab.generation().tick(), 0, "left at a generation boundary");
+        assert!(lab.skip(0).is_none(), "nothing to run, nothing to report");
     }
 }
