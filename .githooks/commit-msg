@@ -10,7 +10,7 @@ case "$first_line" in
     Merge*|Revert*) exit 0 ;;
 esac
 
-pattern='^(feat|fix|chore|refactor|test|docs|ci|build|perf|style)(\([a-z0-9_-]+\))?: .{1,72}$'
+pattern='^(feat|fix|chore|refactor|test|docs|ci|build|perf|style)(\([a-z0-9_-]+\))?!?: .{1,72}$'
 if ! [[ "$first_line" =~ $pattern ]]; then
     echo "ERROR: commit subject must match Conventional Commits."
     echo "  pattern: $pattern"
