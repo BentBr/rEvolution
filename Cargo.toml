@@ -9,6 +9,7 @@ members = [
     "crates/domain_selection",
     "crates/domain_chronicle",
     "crates/domain_achievements",
+    "crates/domain_ancestry",
     "crates/domain_census",
     "crates/domain_i18n",
     "crates/domain_experiment",
@@ -35,6 +36,7 @@ domain_simulation = { path = "crates/domain_simulation" }
 domain_selection = { path = "crates/domain_selection" }
 domain_chronicle = { path = "crates/domain_chronicle" }
 domain_achievements = { path = "crates/domain_achievements" }
+domain_ancestry = { path = "crates/domain_ancestry" }
 domain_census = { path = "crates/domain_census" }
 domain_experiment = { path = "crates/domain_experiment" }
 domain_i18n = { path = "crates/domain_i18n" }
@@ -65,6 +67,7 @@ cargo_metadata = "0.23"
 # Platform data directory for save files (infra_persistence).
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
 dirs = "7"
+flate2 = "1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 thiserror = "2"

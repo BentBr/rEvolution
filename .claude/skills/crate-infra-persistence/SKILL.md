@@ -7,7 +7,10 @@ paths:
 
 # crate-infra-persistence (`infra_persistence`)
 
-Save and load of what outlives a session: experiments, custom habitats, settings. Plain JSON.
+Save and load of what outlives a session: experiments, custom habitats, settings. JSON;
+saved experiments gzip-compressed (`.json.gz`, `flate2`). `save` compresses when the file name
+ends in `.gz`; `load` and `summary` read both. `SaveSummary::bytes` is the size on disk.
+JSON stays on purpose: it tolerates added fields, which the save-compatibility rule needs.
 Depends on experiment, simulation, habitat, achievements, i18n, `serde`, `serde_json`,
 `thiserror`, `dirs`. No engine.
 

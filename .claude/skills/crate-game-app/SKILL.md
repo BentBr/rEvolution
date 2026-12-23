@@ -24,6 +24,7 @@ it. It contains **no rules of evolution**.
 | `crates/game_app/src/shell/notice.rs` | `Notice` (one-line messages), `flaw_text`, the reserved built-in habitat names. |
 | `crates/game_app/src/shell/awards.rs` | The achievements screen with dates, the reset question; achievement -> title and text. |
 | `crates/game_app/src/texts.rs` | HUD texts: counters, census, inspector, fast-forward, compass heading. |
+| `crates/game_app/src/lineage.rs` | The inspector's lines about descent: the note, the genome lines, one ancestor of the family tree. |
 | `crates/game_app/src/session.rs` | Save / load of the lab and of habitats through the library; `unlock` for achievements (stamped with a passed-in moment). |
 
 ## Bevy side (thin)

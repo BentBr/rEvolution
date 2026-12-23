@@ -10,6 +10,7 @@ description = "An experiment: consecutive generations of one evolving population
 workspace = true
 
 [dependencies]
+domain_ancestry.workspace = true
 domain_census.workspace = true
 serde.workspace = true
 domain_chronicle.workspace = true

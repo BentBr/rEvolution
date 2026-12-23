@@ -67,7 +67,9 @@ messages! {
     ];
     "setup" => [
         SetupTitle, StartExperiment, FieldHabitat, FieldSeed, FieldFounders, FieldCapacity,
-        FieldBrood, FieldLoci, FieldLifespan, FieldMutationRate, FieldMutationStep,
+        FieldBrood, FieldLoci, FieldLociLimit, FieldGrowthChance, FieldGrowthBurst, GrowthRandom,
+        FieldLifespan, FieldMutationRate, FieldMutationStep, FieldAncestry,
+        AncestryOff, AncestryNote, AncestryTree,
         HabitatOpenPlain, HabitatTheMire, HabitatTheWall, HabitatChicane,
     ];
     "saves" => [
@@ -90,11 +92,13 @@ messages! {
     ];
     "census" => [
         CensusPopulation, CensusSurvivors, CensusNoSurvivors, TraitVigor, TraitAggression,
-        TraitAltruism, TraitLine, LocusLine,
+        TraitAltruism, TraitLine, LocusLine, LocusCarriers,
     ];
     "inspector" => [
         InspectHint, InspectTitle, InspectPosition, StatusRoaming, StatusSheltered,
-        InspectAction, InspectImpeded, InspectGene, HeadingRest, HeadingN, HeadingNE, HeadingE,
+        InspectAction, InspectImpeded, InspectFounder, InspectLineage, InspectBirthCopy,
+        InspectBirthChanged, InspectChangedGene, InspectChangedTemperament,
+        InspectGained, InspectAncestorsHint, InspectAncestor, InspectAncestorCopies, InspectGene, HeadingRest, HeadingN, HeadingNE, HeadingE,
         HeadingSE, HeadingS, HeadingSW, HeadingW, HeadingNW,
     ];
     "fast_forward" => [
@@ -107,6 +111,6 @@ messages! {
         FlawThin, HabitatSaved,
     ];
     "formats" => [
-        DateTime,
+        DateTime, DecimalPoint, SizeBytes, SizeKilobytes, SizeMegabytes,
     ];
 }

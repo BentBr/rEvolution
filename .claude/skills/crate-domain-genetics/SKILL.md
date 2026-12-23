@@ -17,6 +17,17 @@ Heredity: what an Evoly inherits and how copies differ. Depends on `domain_math`
 | `crates/domain_genetics/src/mutation.rs` | `MutationConfig { rate, step }` and the per-allele copy operator. |
 | `crates/domain_genetics/src/lib.rs` | Re-exports. |
 
+## Growth (gene duplication)
+
+`crates/domain_genetics/src/growth.rs`: `Growth { chance, limit, burst }`, `Burst`
+(`One` / `Several(n)` / `UpTo(n)`), `Genome::grown`. A mutating child may gain copies of its
+own motor genes, each inserted behind its original, never past `limit`. `Growth::NONE` (the
+default, also for older saves) and a genome at its limit draw **no** random number - that is
+what keeps experiments without growth replaying identically; a test asserts the untouched
+stream. Applied in `domain_selection::offspring` after `mutated`, never to the heir. Genomes
+in one population can therefore differ in length: anything that walks loci must not assume
+one length (`domain_census` counts `carriers` per locus).
+
 ## Model
 
 - **Everything heritable is an `Allele`.** One mutation operator covers the whole genome. A new

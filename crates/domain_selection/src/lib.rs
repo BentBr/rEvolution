@@ -5,9 +5,10 @@
 //! passed the same test and gets the same *fair share* of the next generation.
 //! Only the indivisible remainder goes to the fittest. Reproduction is clonal:
 //! each survivor's first child is an exact copy (its *heir*, so a working
-//! genome is never lost to a bad mutation) and all further children mutate.
+//! genome is never lost to a bad mutation) and all further children mutate -
+//! and, where the experiment allows it, may gain a duplicated motor gene.
 
-use domain_genetics::{Genome, MutationConfig};
+use domain_genetics::{Genome, Growth, MutationConfig};
 use domain_prng::Prng;
 use serde::{Deserialize, Serialize};
 
@@ -19,11 +20,19 @@ pub struct Reproduction {
     /// Fecundity: the most children one survivor can have per generation.
     pub max_brood: u32,
     pub mutation: MutationConfig,
+    /// Whether and how children gain motor genes. Off unless set.
+    #[serde(default)]
+    pub growth: Growth,
 }
 
 impl Default for Reproduction {
     fn default() -> Self {
-        Self { carrying_capacity: 100, max_brood: 4, mutation: MutationConfig::default() }
+        Self {
+            carrying_capacity: 100,
+            max_brood: 4,
+            mutation: MutationConfig::default(),
+            growth: Growth::NONE,
+        }
     }
 }
 
@@ -42,6 +51,16 @@ pub fn brood_sizes(survivors: u32, reproduction: &Reproduction) -> Vec<u32> {
         .collect()
 }
 
+/// The rank of the parent of every child, in the order [`offspring`] returns them.
+#[must_use]
+pub fn parent_ranks(survivors: u32, reproduction: &Reproduction) -> Vec<usize> {
+    brood_sizes(survivors, reproduction)
+        .into_iter()
+        .enumerate()
+        .flat_map(|(rank, brood)| (0..brood).map(move |_| rank))
+        .collect()
+}
+
 /// The next generation's genomes. `parents` must be ranked fittest first.
 #[must_use]
 pub fn offspring(parents: &[Genome], reproduction: &Reproduction, prng: &mut Prng) -> Vec<Genome> {
@@ -52,7 +71,7 @@ pub fn offspring(parents: &[Genome], reproduction: &Reproduction, prng: &mut Prn
             children.push(if child == 0 {
                 parent.clone()
             } else {
-                parent.mutated(reproduction.mutation, prng)
+                parent.mutated(reproduction.mutation, prng).grown(reproduction.growth, prng)
             });
         }
     }
@@ -70,6 +89,7 @@ mod tests {
             carrying_capacity,
             max_brood,
             mutation: MutationConfig { rate: 1.0, step: 0.05 },
+            growth: Growth::NONE,
         }
     }
 
@@ -143,5 +163,64 @@ mod tests {
         let a = offspring(&parents, &rules(50, 4), &mut Prng::from_seed(3));
         let b = offspring(&parents, &rules(50, 4), &mut Prng::from_seed(3));
         assert_eq!(a, b, "same seed, same children");
+    }
+
+    #[test]
+    fn every_child_knows_the_rank_of_its_parent() {
+        assert_eq!(parent_ranks(0, &rules(100, 4)), Vec::<usize>::new(), "no parents, no children");
+        assert_eq!(parent_ranks(2, &rules(100, 3)), [0, 0, 0, 1, 1, 1], "three each");
+        assert_eq!(
+            parent_ranks(3, &rules(4, 4)),
+            [0, 0, 1, 2],
+            "the remainder goes to the fittest"
+        );
+        let parents = parents(7);
+        let exact = Reproduction { mutation: MutationConfig::NONE, ..rules(20, 4) };
+        let children = offspring(&parents, &exact, &mut Prng::from_seed(5));
+        let ranks = parent_ranks(7, &exact);
+        assert_eq!(ranks.len(), children.len(), "one rank per child");
+        for (child, rank) in children.iter().zip(ranks) {
+            assert_eq!(child, &parents[rank], "child and parent belong together");
+        }
+    }
+
+    #[test]
+    fn with_growth_only_the_mutating_children_can_gain_genes() {
+        use domain_genetics::Burst;
+        let growth = Growth { chance: 1.0, limit: LocusCount::new(5), burst: Burst::One };
+        let growing = Reproduction { growth, ..rules(12, 4) };
+        let parents = parents(3);
+        let children = offspring(&parents, &growing, &mut Prng::from_seed(2));
+        let lengths: Vec<usize> = children.iter().map(|child| child.motor().len()).collect();
+        assert_eq!(
+            lengths,
+            [3, 4, 4, 4, 3, 4, 4, 4, 3, 4, 4, 4],
+            "heirs keep 3, the others gain one"
+        );
+        for (child, rank) in children.iter().zip(parent_ranks(3, &growing)) {
+            if child.motor().len() == 3 {
+                assert_eq!(child, &parents[rank], "an heir is still an exact copy");
+            }
+        }
+        let grandchildren = offspring(&children, &growing, &mut Prng::from_seed(3));
+        assert!(
+            grandchildren.iter().all(|child| child.motor().len() <= 5),
+            "nobody passes the limit of five"
+        );
+    }
+
+    #[test]
+    fn without_growth_the_offspring_are_what_they_always_were() {
+        let parents = parents(4);
+        let plain = rules(16, 4);
+        let at_limit = Reproduction {
+            growth: Growth { chance: 1.0, limit: LocusCount::new(3), ..Growth::NONE },
+            ..plain
+        };
+        assert_eq!(
+            offspring(&parents, &plain, &mut Prng::from_seed(7)),
+            offspring(&parents, &at_limit, &mut Prng::from_seed(7)),
+            "a limit the genomes already reach draws nothing: the same children"
+        );
     }
 }

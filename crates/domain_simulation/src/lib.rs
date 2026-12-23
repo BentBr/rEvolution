@@ -93,6 +93,8 @@ pub struct Action {
 /// A genome that made it through the cull.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Survivor {
+    /// Its place in the birth order of its generation (0-based).
+    pub index: usize,
     pub genome: Genome,
     /// When it reached the refuge. Earlier arrival ranks as fitter.
     pub arrival_tick: u32,
@@ -186,10 +188,13 @@ impl Generation {
         let mut survivors: Vec<Survivor> = self
             .evolies
             .into_iter()
-            .filter_map(|evoly| {
-                evoly
-                    .arrival_tick
-                    .map(|arrival_tick| Survivor { genome: evoly.genome, arrival_tick })
+            .enumerate()
+            .filter_map(|(index, evoly)| {
+                evoly.arrival_tick.map(|arrival_tick| Survivor {
+                    index,
+                    genome: evoly.genome,
+                    arrival_tick,
+                })
             })
             .collect();
         // Stable sort: equal arrivals keep birth order, so the ranking is deterministic.
@@ -389,5 +394,28 @@ mod tests {
         assert_eq!(generation.sheltered(), 0, "nobody starts in the refuge");
         generation.run_to_end(&habitat);
         assert_eq!(generation.sheltered(), 1, "only the runner is sheltered");
+    }
+
+    #[test]
+    fn a_survivor_remembers_its_place_in_the_birth_order() {
+        let habitat = HabitatId::OpenPlain.build();
+        let genomes = vec![
+            walker(1.0, 0.0, 0.0),
+            walker(0.0, 1.0, 0.0),
+            walker(1.0, 0.0, 0.0),
+            walker(0.0, 1.0, 0.5),
+        ];
+        let verdict = run(genomes.clone(), &habitat);
+        assert_eq!(
+            verdict.survivors.iter().map(|survivor| survivor.index).collect::<Vec<_>>(),
+            [1, 3],
+            "the two that walked east, the lighter one first"
+        );
+        for survivor in &verdict.survivors {
+            assert_eq!(
+                survivor.genome, genomes[survivor.index],
+                "index and genome belong together"
+            );
+        }
     }
 }

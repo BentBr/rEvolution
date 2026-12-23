@@ -52,6 +52,7 @@ cargo test -p <crate>                                # one crate
 | `domain_chronicle` | per-generation records, long-run measurements (pure) |
 | `domain_achievements` | achievement ids and unlock rules (pure) |
 | `domain_census` | average and range of traits in a group of genomes (pure) |
+| `domain_ancestry` | where an Evoly comes from: a note per Evoly, an optional family tree (pure) |
 | `domain_i18n` | every text of the window, English and German (pure) |
 | `domain_experiment` | settings and the generation loop (pure) |
 | `infra_persistence` | versioned saves, custom habitats, settings (I/O, no engine) |

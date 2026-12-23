@@ -29,6 +29,7 @@ pub const RULES: &[Rule] = &[
     pure("domain_chronicle", &["domain_math"]),
     pure("domain_achievements", &["domain_chronicle"]),
     pure("domain_census", &["domain_math", "domain_genetics"]),
+    pure("domain_ancestry", &["domain_genetics"]),
     pure("domain_i18n", &[]),
     pure(
         "domain_experiment",
@@ -41,6 +42,7 @@ pub const RULES: &[Rule] = &[
             "domain_selection",
             "domain_chronicle",
             "domain_census",
+            "domain_ancestry",
         ],
     ),
     pure(
@@ -64,6 +66,7 @@ pub const RULES: &[Rule] = &[
             "domain_chronicle",
             "domain_achievements",
             "domain_census",
+            "domain_ancestry",
             "domain_experiment",
             "domain_i18n",
             "infra_persistence",

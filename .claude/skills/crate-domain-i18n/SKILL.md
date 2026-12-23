@@ -71,6 +71,9 @@ letter (`hh:ii`) counts once; everything else is copied. German `d.m.Y H:i`, Eng
 `d/m/Y H:i`. `DateTime::localized(locale)` applies it. The crate never reads a clock: the
 moment is handed in (`game_app` takes it when an achievement is unlocked).
 
+`size(bytes, locale)` writes a file size (`18.6 kB`, German `18,6 kB`) with the units and
+the decimal sign from the same folder.
+
 ## Adding a text
 
 1. The variant in `messages.rs`, in the list of its area.

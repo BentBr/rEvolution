@@ -1,5 +1,6 @@
 //! Saving and loading the lab through the library: the file work behind the menu entries.
 
+use std::fs;
 use std::path::Path;
 
 use domain_achievements::{AchievementId, earned};
@@ -17,7 +18,10 @@ pub(crate) fn save_lab(library: &Library, name: &str, lab: &Lab) -> Notice {
     let game =
         SaveGame::new(name, lab.experiment().clone(), Some(lab.generation().clone()), achievements);
     match library.save_game(&game) {
-        Ok(_) => Notice::Saved(name.to_owned()),
+        Ok(path) => {
+            let bytes = fs::metadata(path).map_or(0, |file| file.len());
+            Notice::Saved(name.to_owned(), bytes)
+        }
         Err(error) => Notice::SaveFailed(error.to_string()),
     }
 }
@@ -108,11 +112,10 @@ mod tests {
         let scratch = Scratch::new("round-trip");
         let library = Library::new(&scratch.0);
         let mut original = lab();
-        assert_eq!(
-            save_lab(&library, "Plain run", &original),
-            Notice::Saved("Plain run".to_owned()),
-            "saved"
-        );
+        let saved = save_lab(&library, "Plain run", &original);
+        let on_disk = fs::metadata(scratch.0.join("saves/plain-run.json.gz")).unwrap().len();
+        assert!(on_disk > 0, "a compressed file was written");
+        assert_eq!(saved, Notice::Saved("Plain run".to_owned(), on_disk), "saved, with its size");
         let (path, summary) = library.games().unwrap().into_iter().next().expect("one save listed");
         assert_eq!(
             (summary.name.as_str(), summary.generations),

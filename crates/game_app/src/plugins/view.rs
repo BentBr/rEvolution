@@ -280,6 +280,15 @@ pub(crate) fn select(
     }
 }
 
+/// Arrow up and down step through the ancestors of the selected Evoly.
+pub(crate) fn trace(keys: Res<ButtonInput<KeyCode>>, mut lab: ResMut<Lab>) {
+    for (key, older) in [(KeyCode::ArrowUp, true), (KeyCode::ArrowDown, false)] {
+        if keys.just_pressed(key) {
+            lab.step_ancestor(older);
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use domain_experiment::ExperimentConfig;

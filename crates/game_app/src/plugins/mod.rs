@@ -37,7 +37,7 @@ pub(crate) fn plugin(app: &mut App) {
                 menu::clicks,
                 menu::keys,
                 creator::input,
-                (playback::controls, playback::fast_forward, view::select)
+                (playback::controls, playback::fast_forward, view::select, view::trace)
                     .chain()
                     .run_if(playback::playing),
                 effects::perform,

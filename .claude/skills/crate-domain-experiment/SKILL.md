@@ -14,7 +14,7 @@ Concept: `docs/concept/06-experiment-and-playback.md`.
 | File | Responsibility |
 |---|---|
 | `crates/domain_experiment/src/lib.rs` | `Experiment`, constants. |
-| `crates/domain_experiment/src/config.rs` | `ExperimentConfig`, `HabitatChoice` (`Preset` / `Custom`). |
+| `crates/domain_experiment/src/config.rs` | `ExperimentConfig`, `HabitatChoice` (`Preset` / `Custom`), `AncestryRecord` (`Off` / `Note` / `Tree`). |
 | `crates/domain_experiment/tests/evolution.rs` | Integration: the proof that evolution works. |
 
 ## The loop
@@ -37,6 +37,9 @@ advance()                   = begin + run_to_end + conclude
 - Call `conclude` exactly once per `begin`.
 - Extinction recolonises with `founders` fresh random genomes; the chronicle keeps the record.
   `lineage_generation()` then starts again at 1, `upcoming_generation()` keeps counting.
+- `ancestry(index)` and `pedigree()` say where the Evoly born at `index` of the current
+  generation comes from (`crate-domain-ancestry` skill). They are kept in the order of the
+  population and never influence it: tests compare the chronicles with and without.
 - `survivor_census()` describes the latest survivors (`None` before the first cull and after
   an extinction). It is for display only.
 - Defaults: 100 founders, carrying capacity 100. The population starts at its ceiling.

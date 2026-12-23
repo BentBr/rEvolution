@@ -397,6 +397,7 @@ mod tests {
             game_version: "0.1.0".to_owned(),
             name: "A".to_owned(),
             generations: 3,
+            bytes: 0,
         };
         shell.saves = vec![(PathBuf::from("/saves/a.json"), summary)];
         assert_eq!(
@@ -461,7 +462,7 @@ mod tests {
     #[test]
     fn an_action_clears_the_previous_notice() {
         let mut shell = shell();
-        shell.notice = Some(Notice::Saved("x".to_owned()));
+        shell.notice = Some(Notice::Saved("x".to_owned(), 1));
         shell.apply(UiAction::Open(Screen::Creator));
         assert_eq!(shell.notice, None, "notices last until the next action");
         assert_eq!(shell.apply(UiAction::Quit), vec![Effect::Quit], "quit asks the app to exit");
@@ -470,7 +471,7 @@ mod tests {
     #[test]
     fn every_notice_has_a_text_in_every_language() {
         let notices = [
-            Notice::Saved("a".to_owned()),
+            Notice::Saved("a".to_owned(), 1),
             Notice::SaveFailed("b".to_owned()),
             Notice::LoadFailed("c".to_owned()),
             Notice::NameRequired,

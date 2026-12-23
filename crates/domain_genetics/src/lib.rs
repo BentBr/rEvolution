@@ -7,8 +7,10 @@
 
 mod allele;
 mod genome;
+mod growth;
 mod mutation;
 
 pub use allele::Allele;
 pub use genome::{Genome, LocusCount, MotorGene, Temperament};
+pub use growth::{Burst, Growth};
 pub use mutation::MutationConfig;

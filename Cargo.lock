@@ -1931,6 +1931,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "domain_ancestry"
+version = "0.1.0"
+dependencies = [
+ "domain_genetics",
+ "domain_prng",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "domain_census"
 version = "0.1.0"
 dependencies = [
@@ -1952,6 +1962,7 @@ dependencies = [
 name = "domain_experiment"
 version = "0.1.0"
 dependencies = [
+ "domain_ancestry",
  "domain_census",
  "domain_chronicle",
  "domain_genetics",
@@ -2312,6 +2323,7 @@ dependencies = [
  "bevy",
  "chrono",
  "domain_achievements",
+ "domain_ancestry",
  "domain_census",
  "domain_chronicle",
  "domain_experiment",
@@ -2319,6 +2331,7 @@ dependencies = [
  "domain_habitat",
  "domain_i18n",
  "domain_math",
+ "domain_prng",
  "domain_selection",
  "domain_simulation",
  "infra_persistence",
@@ -2662,6 +2675,7 @@ dependencies = [
  "domain_habitat",
  "domain_i18n",
  "domain_simulation",
+ "flate2",
  "serde",
  "serde_json",
  "thiserror 2.0.24",

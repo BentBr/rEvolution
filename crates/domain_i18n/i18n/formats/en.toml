@@ -4,3 +4,7 @@
 # A letter may be repeated (hh:ii); everything else is copied as it is.
 
 date_time = "d/m/Y H:i"
+decimal_point = "."
+size_bytes = "{0} B"
+size_kilobytes = "{0} kB"
+size_megabytes = "{0} MB"

@@ -11,6 +11,7 @@ workspace = true
 
 [dependencies]
 dirs.workspace = true
+flate2.workspace = true
 domain_achievements.workspace = true
 domain_experiment.workspace = true
 domain_habitat.workspace = true

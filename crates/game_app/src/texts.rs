@@ -5,17 +5,18 @@ use domain_i18n::{Locale, Msg};
 use domain_math::Vec2;
 
 use crate::lab::{Lab, Playback};
+use crate::lineage;
 
 /// Thrust below this on both axes counts as standing still.
 const REST: f32 = 0.05;
 /// tan(22.5 degrees): below this ratio the smaller axis does not make a diagonal.
 const DIAGONAL: f32 = 0.414;
 
-fn number(value: f32) -> String {
+pub(crate) fn number(value: f32) -> String {
     format!("{value:.2}")
 }
 
-fn percent(share: f32) -> String {
+pub(crate) fn percent(share: f32) -> String {
     format!("{:.0}", share * 100.0)
 }
 
@@ -148,7 +149,7 @@ fn census_lines(census: &Census, locale: Locale) -> Vec<String> {
         trait_line(Msg::TraitAltruism, census.altruism, locale),
     ];
     lines.extend(census.loci.iter().enumerate().map(|(index, locus)| {
-        Msg::LocusLine.with(
+        let line = Msg::LocusLine.with(
             locale,
             &[
                 &index.saturating_add(1).to_string(),
@@ -157,7 +158,14 @@ fn census_lines(census: &Census, locale: Locale) -> Vec<String> {
                 &axis_line(locus.north, "↑", "↓", locale),
                 &percent(locus.share.mean),
             ],
-        )
+        );
+        // Genomes can differ in length: say so where not everybody has the gene.
+        if locus.carriers == 0 || locus.carriers >= census.count {
+            line
+        } else {
+            let carriers = [locus.carriers.to_string(), census.count.to_string()];
+            line + &Msg::LocusCarriers.with(locale, &[&carriers[0], &carriers[1]])
+        }
     }));
     lines
 }
@@ -184,6 +192,9 @@ pub(crate) fn inspector(lab: &Lab, locale: Locale) -> String {
     let Some((index, evoly)) = lab.selected() else {
         return Msg::InspectHint.text(locale).to_owned();
     };
+    if let Some(ancestor) = lineage::ancestor(lab, index, locale) {
+        return ancestor;
+    }
     let generation = lab.generation();
     let genome = evoly.genome();
     let action =
@@ -216,29 +227,11 @@ pub(crate) fn inspector(lab: &Lab, locale: Locale) -> String {
     if action.impeded {
         lines.push(Msg::InspectImpeded.text(locale).to_owned());
     }
-    let temperament = genome.temperament();
-    for (name, allele) in [
-        (Msg::TraitVigor, temperament.vigor),
-        (Msg::TraitAggression, temperament.aggression),
-        (Msg::TraitAltruism, temperament.altruism),
-    ] {
-        lines.push(format!("{} {}", name.text(locale), number(allele.get())));
+    if let Some(note) = lab.experiment().ancestry(index) {
+        lines.extend(lineage::note_lines(note, locale));
     }
-    lines.extend(genome.motor().iter().enumerate().map(|(locus, gene)| {
-        Msg::InspectGene.with(
-            locale,
-            &[
-                if locus == action.gene_index { ">" } else { " " },
-                &locus.saturating_add(1).to_string(),
-                &number(gene.west.get()),
-                &number(gene.east.get()),
-                &number(gene.north.get()),
-                &number(gene.south.get()),
-                &percent(genome.span_share(locus)),
-                arrow(gene.thrust()),
-            ],
-        )
-    }));
+    lines.extend(lineage::hint(lab, index, locale));
+    lines.extend(lineage::genome_lines(genome, Some(action.gene_index), locale));
     lines.join("\n")
 }
 
@@ -479,5 +472,49 @@ mod tests {
             "← 0.02 (-0.06 - 0.14)",
             "a range across zero keeps the sign of those going the other way"
         );
+    }
+
+    #[test]
+    fn the_inspector_tells_where_an_evoly_comes_from() {
+        // Long enough a lifespan for random founders to reach the refuge now and then.
+        let config = ExperimentConfig {
+            habitat: HabitatId::OpenPlain.into(),
+            founders: 30,
+            ..ExperimentConfig::default()
+        };
+        let mut lab = Lab::new(1, config);
+        let first = lab.generation().evolies()[0].position();
+        lab.select_at(first, 1.0);
+        let founder = inspector(&lab, Locale::En);
+        assert!(founder.contains("a founder: its genome is random"), "generation 1: {founder}");
+
+        let survived = (0..40).any(|_| {
+            lab.fast_forward(1);
+            lab.experiment().survivor_census().is_some()
+        });
+        assert!(survived, "somebody survives on the open plain within 40 generations");
+        let heir_at = lab.generation().evolies()[0].position();
+        lab.select_at(heir_at, 1.0);
+        let heir = inspector(&lab, Locale::En);
+        assert!(heir.contains("line of founder #"), "the line is named: {heir}");
+        assert!(heir.contains(": 1 generations, 0 of them with mutations"), "its length: {heir}");
+        assert!(heir.contains("at birth: an exact copy of its parent"), "the first child: {heir}");
+        let german = inspector(&lab, Locale::De);
+        assert!(german.contains("Linie von Gründer #"), "in German: {german}");
+    }
+
+    #[test]
+    fn the_census_says_how_many_carry_a_gene_when_genomes_differ_in_length() {
+        use domain_genetics::{Genome, LocusCount};
+        use domain_prng::Prng;
+        let mut prng = Prng::from_seed(3);
+        let short = Genome::random(LocusCount::new(1), &mut prng);
+        let long = Genome::random(LocusCount::new(2), &mut prng);
+        let census = Census::of([&short, &long, &short]).unwrap();
+        let lines = census_lines(&census, Locale::En);
+        assert!(!lines[3].contains("have it"), "everybody has gene 1: {}", lines[3]);
+        assert!(lines[4].ends_with("% of life (1 of 3 have it)"), "gene 2: {}", lines[4]);
+        let german = census_lines(&census, Locale::De);
+        assert!(german[4].ends_with("(1 von 3 haben es)"), "in German: {}", german[4]);
     }
 }

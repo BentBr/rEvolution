@@ -1,7 +1,7 @@
 //! What each screen shows: a list of rows the UI draws without knowing what they mean.
 
 use domain_habitat::HabitatId;
-use domain_i18n::Msg;
+use domain_i18n::{Msg, size};
 use infra_persistence::GAME_VERSION;
 
 use super::form::preset_name;
@@ -90,7 +90,12 @@ impl Shell {
         }
         rows.extend(self.saves.iter().take(MAX_LISTED_SAVES).enumerate().map(
             |(index, (_, save))| {
-                let entry = [save.name.as_str(), &save.generations.to_string(), &save.game_version];
+                let entry = [
+                    save.name.as_str(),
+                    &save.generations.to_string(),
+                    &save.game_version,
+                    &size(save.bytes, self.locale),
+                ];
                 Row::Button(Msg::SaveEntry.with(self.locale, &entry), UiAction::Load(index))
             },
         ));
@@ -292,17 +297,18 @@ mod tests {
             game_version: "0.1.0".to_owned(),
             name: "Wall run".to_owned(),
             generations: 42,
+            bytes: 18_649,
         };
         shell.saves = vec![(PathBuf::from("a.json"), summary)];
         let panel = shell.panel();
         assert_eq!(
             buttons(&panel),
-            ["Wall run - generation 42 (v0.1.0)", "Back"],
-            "name, progress, version"
+            ["Wall run - generation 42 (v0.1.0, 18.6 kB)", "Back"],
+            "name, progress, version, size on disk"
         );
         assert!(
             panel.rows.contains(&Row::Button(
-                "Wall run - generation 42 (v0.1.0)".to_owned(),
+                "Wall run - generation 42 (v0.1.0, 18.6 kB)".to_owned(),
                 UiAction::Load(0)
             )),
             "loads entry 0"
@@ -348,10 +354,10 @@ mod tests {
     #[test]
     fn a_notice_is_shown_at_the_end_of_the_panel() {
         let mut shell = shell(Screen::Pause);
-        shell.notice = Some(Notice::Saved("Wall run".to_owned()));
+        shell.notice = Some(Notice::Saved("Wall run".to_owned(), 2_500_000));
         assert_eq!(
             shell.panel().rows.last(),
-            Some(&Row::Text("Saved as \"Wall run\"".to_owned())),
+            Some(&Row::Text("Saved as \"Wall run\" (2.5 MB)".to_owned())),
             "notice last"
         );
     }

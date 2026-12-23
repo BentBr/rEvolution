@@ -119,6 +119,7 @@ crates/
   domain_math  domain_prng  domain_genetics  domain_habitat      pure rules of the game:
   domain_simulation  domain_selection  domain_chronicle          no engine, no I/O,
   domain_achievements  domain_census  domain_experiment          deterministic
+  domain_ancestry
   domain_i18n                                                    texts, English + German
   infra_persistence                                              saves, habitats, settings
   game_app                                                       Bevy window, menus, HUD, CLI

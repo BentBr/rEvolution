@@ -10,7 +10,9 @@ use domain_habitat::Habitat;
 use domain_i18n::{DateTime, Locale};
 use serde::{Deserialize, Serialize};
 
-use crate::{PersistenceError, SAVE_FORMAT, SaveGame, SaveSummary, read, save, summary, write};
+use crate::{
+    COMPRESSED, PersistenceError, SAVE_FORMAT, SaveGame, SaveSummary, read, save, summary, write,
+};
 
 const APP_FOLDER: &str = "rEvolution";
 /// The folder Windows keeps for the saves of games, inside the user's folder.
@@ -84,8 +86,18 @@ pub fn file_stem(name: &str) -> String {
     if stem.is_empty() { "unnamed".to_owned() } else { stem.to_owned() }
 }
 
-/// The `.json` files directly in `folder`, sorted by name. A missing folder is empty.
-fn json_files(folder: &Path) -> Result<Vec<PathBuf>, PersistenceError> {
+/// Whether `path` is one of ours: `name.json`, or `name.json.gz` where `packed` files count.
+fn is_json(path: &Path, packed: bool) -> bool {
+    let plain = |file: &Path| file.extension().is_some_and(|extension| extension == EXTENSION);
+    plain(path)
+        || (packed
+            && path.extension().is_some_and(|extension| extension == COMPRESSED)
+            && plain(&path.with_extension("")))
+}
+
+/// The `.json` files directly in `folder` (with `packed`, the `.json.gz` ones as
+/// well), sorted by name. A missing folder is empty.
+fn json_files(folder: &Path, packed: bool) -> Result<Vec<PathBuf>, PersistenceError> {
     let entries = match fs::read_dir(folder) {
         Ok(entries) => entries,
         Err(error) if error.kind() == ErrorKind::NotFound => return Ok(Vec::new()),
@@ -94,7 +106,7 @@ fn json_files(folder: &Path) -> Result<Vec<PathBuf>, PersistenceError> {
     let mut files = Vec::new();
     for entry in entries {
         let path = entry?.path();
-        if path.extension().is_some_and(|extension| extension == EXTENSION) {
+        if is_json(&path, packed) {
             files.push(path);
         }
     }
@@ -147,14 +159,22 @@ impl Library {
         Ok(folder.join(file_stem(name)).with_extension(EXTENSION))
     }
 
-    /// Saves an experiment under its name, replacing an earlier save of the same name.
+    /// Saves an experiment under its name, compressed, replacing an earlier save of
+    /// the same name - also one that an earlier version wrote uncompressed.
     ///
     /// # Errors
     /// [`PersistenceError::Io`] when the folder or file cannot be written.
     pub fn save_game(&self, game: &SaveGame) -> Result<PathBuf, PersistenceError> {
-        let path = self.file(SAVES, &game.name)?;
+        let plain = self.file(SAVES, &game.name)?;
+        let mut name = plain.clone().into_os_string();
+        name.push(".");
+        name.push(COMPRESSED);
+        let path = PathBuf::from(name);
         save(&path, game)?;
-        Ok(path)
+        match fs::remove_file(&plain) {
+            Err(error) if error.kind() != ErrorKind::NotFound => Err(PersistenceError::Io(error)),
+            _ => Ok(path),
+        }
     }
 
     /// Every readable save with its path, sorted by file name. Files that are
@@ -163,7 +183,7 @@ impl Library {
     /// # Errors
     /// [`PersistenceError::Io`] when the folder itself cannot be read.
     pub fn games(&self) -> Result<Vec<(PathBuf, SaveSummary)>, PersistenceError> {
-        let files = json_files(&self.root.join(SAVES))?;
+        let files = json_files(&self.root.join(SAVES), true)?;
         Ok(files
             .into_iter()
             .filter_map(|path| summary(&path).ok().flatten().map(|found| (path, found)))
@@ -187,7 +207,7 @@ impl Library {
     /// # Errors
     /// [`PersistenceError::Io`] when the folder itself cannot be read.
     pub fn habitats(&self) -> Result<Vec<SavedHabitat>, PersistenceError> {
-        let files = json_files(&self.root.join(HABITATS))?;
+        let files = json_files(&self.root.join(HABITATS), false)?;
         Ok(files
             .into_iter()
             .filter_map(|path| read::<SavedHabitat>(&path).ok().flatten())
