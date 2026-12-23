@@ -1,0 +1,25 @@
+# English (en) - creator.
+# The keys are the `Msg` variants of this area in snake_case (`messages.rs`).
+# {0}, {1}, ... are filled in by the game; every language uses the same ones.
+
+tool_nursery = "Nursery"
+tool_refuge = "Refuge"
+tool_barrier = "Barrier"
+tool_impediment = "Impediment"
+tool_move = "Move"
+tool_erase = "Erase"
+selected = "[{0}]"
+creator_clear = "Reset"
+creator_load = "Load habitat"
+creator_editing = "Editing \"{0}\""
+built_in = "{0} (built-in)"
+name_reserved = "Built-in habitats cannot be overwritten: choose another name"
+creator_save = "Save habitat"
+creator_hint = "Drag to draw the selected piece. Move drags a piece, Erase removes a barrier or impediment."
+creator_valid = "This habitat can be used"
+flaw_outside = "Nursery and refuge must lie inside the habitat"
+flaw_too_small = "Nursery and refuge must be at least 40 wide and high"
+flaw_overlap = "Nursery and refuge must not overlap"
+flaw_walled_in = "A barrier covers the middle of the nursery or refuge"
+flaw_thin = "Barriers must be at least 40 thick"
+habitat_saved = "Habitat saved as \"{0}\""

@@ -1,0 +1,25 @@
+# Deutsch (de) - creator.
+# The keys are the `Msg` variants of this area in snake_case (`messages.rs`).
+# {0}, {1}, ... are filled in by the game; every language uses the same ones.
+
+tool_nursery = "Kinderstube"
+tool_refuge = "Zuflucht"
+tool_barrier = "Barriere"
+tool_impediment = "Bremszone"
+tool_move = "Verschieben"
+tool_erase = "Löschen"
+selected = "[{0}]"
+creator_clear = "Zurücksetzen"
+creator_load = "Habitat laden"
+creator_editing = "Bearbeite \"{0}\""
+built_in = "{0} (eingebaut)"
+name_reserved = "Eingebaute Habitate können nicht überschrieben werden: bitte einen anderen Namen wählen"
+creator_save = "Habitat speichern"
+creator_hint = "Ziehen zeichnet das gewählte Element. Verschieben bewegt ein Element, Löschen entfernt Barriere oder Bremszone."
+creator_valid = "Dieses Habitat ist verwendbar"
+flaw_outside = "Kinderstube und Zuflucht müssen im Habitat liegen"
+flaw_too_small = "Kinderstube und Zuflucht müssen mindestens 40 breit und hoch sein"
+flaw_overlap = "Kinderstube und Zuflucht dürfen sich nicht überlappen"
+flaw_walled_in = "Eine Barriere verdeckt die Mitte von Kinderstube oder Zuflucht"
+flaw_thin = "Barrieren müssen mindestens 40 dick sein"
+habitat_saved = "Habitat gespeichert als \"{0}\""

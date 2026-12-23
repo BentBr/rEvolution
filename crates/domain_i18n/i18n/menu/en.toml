@@ -1,0 +1,14 @@
+# English (en) - menu.
+# The keys are the `Msg` variants of this area in snake_case (`messages.rs`).
+# {0}, {1}, ... are filled in by the game; every language uses the same ones.
+
+title = "rEvolution"
+tagline = "An evolution simulator"
+new_experiment = "New experiment"
+load_experiment = "Load experiment"
+habitat_creator = "Habitat creator"
+language = "Language: {0}"
+achievements = "Achievements"
+version = "Version {0}"
+quit = "Quit"
+back = "Back"

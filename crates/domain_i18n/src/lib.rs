@@ -1,11 +1,14 @@
 //! Translations: every text the game shows, in every supported language.
 //!
-//! A text is a [`Msg`]; [`Msg::text`] gives it in a [`Locale`]. Texts with
-//! variable parts carry numbered placeholders (`{0}`, `{1}`, ...) that
-//! [`fill`] replaces. Adding a language means adding a column to the table in
-//! `messages.rs` and a variant to [`Locale`]; the tests then insist that no
-//! text is missing and that placeholders agree across languages.
+//! A text is a [`Msg`]; [`Msg::text`] gives it in a [`Locale`]. The names are
+//! in `messages.rs`, so using a text is checked by the compiler. The wording is
+//! in TOML files, one folder per area and one file per language
+//! (`i18n/menu/en.toml`, `i18n/menu/de.toml`, ...), embedded when the game is
+//! built and read once. Texts with variable parts carry numbered placeholders
+//! (`{0}`, `{1}`, ...) that [`fill`] replaces. The tests insist that no text is
+//! missing, no entry is left over and placeholders agree across languages.
 
+mod catalog;
 mod messages;
 
 pub use messages::Msg;
@@ -55,6 +58,14 @@ impl Locale {
     }
 }
 
+/// What is wrong with the translation files built into the game: a file that
+/// cannot be read, a text without an entry, an entry that is no text.
+/// Empty for every build that passed the tests.
+#[must_use]
+pub fn problems() -> &'static [String] {
+    catalog::embedded().problems()
+}
+
 /// Replaces the placeholders `{0}`, `{1}`, ... in `template` with `args`.
 ///
 /// A placeholder without a matching argument is left as it is, so a mistake
@@ -85,6 +96,15 @@ pub fn fill(template: &str, args: &[&str]) -> String {
 }
 
 impl Msg {
+    /// This text in `locale`, placeholders still in place.
+    ///
+    /// A text without an entry in its file shows its own name; the tests keep
+    /// that from happening.
+    #[must_use]
+    pub fn text(self, locale: Locale) -> &'static str {
+        catalog::embedded().text(self, locale).unwrap_or_else(|| self.name())
+    }
+
     /// This text in `locale`, with its placeholders filled from `args`.
     #[must_use]
     pub fn with(self, locale: Locale, args: &[&str]) -> String {
@@ -122,6 +142,11 @@ mod tests {
         }
         assert_eq!(seen.len(), Locale::ALL.len(), "the switch reaches every language");
         assert_eq!(locale, Locale::default(), "and comes back to the start");
+    }
+
+    #[test]
+    fn the_translation_files_have_no_problems() {
+        assert_eq!(problems(), Vec::<String>::new(), "the files built into the game are sound");
     }
 
     #[test]

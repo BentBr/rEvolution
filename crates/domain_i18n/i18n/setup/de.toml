@@ -1,0 +1,19 @@
+# Deutsch (de) - setup.
+# The keys are the `Msg` variants of this area in snake_case (`messages.rs`).
+# {0}, {1}, ... are filled in by the game; every language uses the same ones.
+
+setup_title = "Experiment einrichten"
+start_experiment = "Experiment starten"
+field_habitat = "Lebensraum"
+field_seed = "Startwert (Seed)"
+field_founders = "Gründer"
+field_capacity = "Kapazität"
+field_brood = "Nachkommen je Überlebendem (max.)"
+field_loci = "Motor-Gene (Genorte)"
+field_lifespan = "Lebensspanne (Sekunden)"
+field_mutation_rate = "Mutationsrate (%)"
+field_mutation_step = "Mutationsschritt (%)"
+habitat_open_plain = "Offene Ebene"
+habitat_the_mire = "Der Morast"
+habitat_the_wall = "Die Mauer"
+habitat_chicane = "Schikane"

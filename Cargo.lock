@@ -1978,6 +1978,7 @@ name = "domain_i18n"
 version = "0.1.0"
 dependencies = [
  "serde",
+ "toml",
 ]
 
 [[package]]

@@ -1,0 +1,8 @@
+# English (en) - fast_forward.
+# The keys are the `Msg` variants of this area in snake_case (`messages.rs`).
+# {0}, {1}, ... are filled in by the game; every language uses the same ones.
+
+fast_title = "Fast-forward: stops when every Evoly survives (6 or Space stops)"
+fast_generation = "generation {0}"
+fast_survivors = "survivors: {0} of {1}"
+fast_reached = "Every Evoly survived generation {0}"

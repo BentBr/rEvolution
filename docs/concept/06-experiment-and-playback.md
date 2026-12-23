@@ -34,7 +34,8 @@ headless runs; fecundity and mutation have no flags.
 - **Achievements**: every achievement in a fixed order. Unlocked ones show their name and
   what they were given for; the others show only that something is still hidden.
 - **Language**: English and German, switched in the main menu and remembered. Every text of
-  the window comes from one translation table (`crates/domain_i18n/src/messages.rs`); the
+  the window comes from the translation files (`crates/domain_i18n/i18n/`, one folder per
+  area, one TOML file per language); the
   command-line output is English only.
 - **Esc** in a running experiment opens the pause menu: resume, save, main menu.
 

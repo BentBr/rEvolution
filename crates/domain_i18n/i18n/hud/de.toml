@@ -1,0 +1,15 @@
+# Deutsch (de) - hud.
+# The keys are the `Msg` variants of this area in snake_case (`messages.rs`).
+# {0}, {1}, ... are filled in by the game; every language uses the same ones.
+
+hud_generation = "Generation {0} | Tick {1}/{2} | {3}"
+paused = "pausiert"
+hud_population = "Population {0} | in der Zuflucht {1}"
+hud_last = "letzte Generation: {0} von {1} überlebten"
+hud_last_none = "letzte Generation: -"
+hud_best = "meiste Überlebende: {0} von {1} (Generation {2} gesamt)"
+hud_best_none = "meiste Überlebende: -"
+hud_totals = "Aussterben {0} | Generationen gesamt {1} | Tode {2}"
+hud_adaptation = "vollständige Anpassung: Generation {0} gesamt, nach {1} Toden"
+hud_adaptation_none = "vollständige Anpassung: noch nicht"
+keys_hint = "Leertaste Pause | 1-5 Tempo | 6 Vorspulen bis alle überleben | Evoly anklicken | Esc Menü"

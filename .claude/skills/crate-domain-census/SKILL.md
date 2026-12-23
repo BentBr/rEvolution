@@ -40,4 +40,4 @@ and highest value. Depends on `domain_math`, `domain_genetics`, `serde`. All in
 
 Add the field, fill it in `Census::of` through `Tally`, test it on a hand-built group where
 the answer is obvious, and add its line in `crates/game_app/src/texts.rs` together with the
-translated label in `crates/domain_i18n/src/messages.rs`.
+translated label (`crate-domain-i18n` skill).

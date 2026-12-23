@@ -105,4 +105,4 @@ The window is available in German. The fixed terms:
 | extinction | Aussterben |
 | total adaptation | vollständige Anpassung |
 
-All texts live in `crates/domain_i18n/src/messages.rs`.
+All texts live in `crates/domain_i18n/i18n/`: one folder per area, `en.toml` and `de.toml` in each.

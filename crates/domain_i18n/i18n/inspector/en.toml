@@ -1,0 +1,21 @@
+# English (en) - inspector.
+# The keys are the `Msg` variants of this area in snake_case (`messages.rs`).
+# {0}, {1}, ... are filled in by the game; every language uses the same ones.
+
+inspect_hint = "Click an Evoly to inspect it"
+inspect_title = "Evoly #{0}"
+inspect_position = "position {0}, {1}"
+status_roaming = "status: roaming"
+status_sheltered = "status: in the refuge since tick {0}"
+inspect_action = "now: gene {0} of {1}, heading {2}, {3} units per tick"
+inspect_impeded = "slowed down by an impediment"
+inspect_gene = "{0} gene {1} {7}: ← {2} → {3} ↑ {4} ↓ {5} | {6}% of life"
+heading_rest = "nowhere"
+heading_n = "N"
+heading_ne = "NE"
+heading_e = "E"
+heading_se = "SE"
+heading_s = "S"
+heading_sw = "SW"
+heading_w = "W"
+heading_nw = "NW"
