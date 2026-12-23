@@ -7,6 +7,7 @@ use super::cards::card;
 use super::controls::{choice, entry, facts, languages, slider};
 use super::menu::MenuRoot;
 use super::opening::{main_menu, setup};
+use super::scroll::PageBody;
 use super::stepper::stepper;
 use super::theme::{ABYSS, EVOLY, HULL, Icon, MIST, RADIUS_PANEL, SHELL, VEIL};
 use super::widgets::{
@@ -151,8 +152,16 @@ fn page(commands: &mut Commands, kit: &Kit, panel: &Panel) {
                     .enumerate()
                     .filter(|(index, row)| !in_header(*index, row))
                     .collect();
-                let content = Node { width: Val::Px(PAGE_WIDTH), ..column(10.0) };
-                screen.spawn(content).with_children(|content| {
+                // The title stays; what is below it scrolls when it is taller than the
+                // window.
+                let content = Node {
+                    width: Val::Px(PAGE_WIDTH),
+                    flex_shrink: 1.0,
+                    min_height: Val::Px(0.0),
+                    overflow: Overflow::scroll_y(),
+                    ..column(10.0)
+                };
+                screen.spawn((PageBody, content)).with_children(|content| {
                     let is_card = |entry: &(usize, &Row)| matches!(entry.1, Row::Card(_));
                     for group in body.chunk_by(|left, right| is_card(left) && is_card(right)) {
                         let cards: Vec<&Card> = group

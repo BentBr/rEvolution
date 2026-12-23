@@ -66,6 +66,8 @@ pub(crate) enum UiAction {
     Dial(Dial, u8),
     Mute(Dial),
     Quit,
+    /// Show the game's repository in the browser.
+    OpenRepository,
     /// Escape, or a "Back" button.
     Cancel,
     /// Enter, or a "Save" button in a name dialog.
@@ -100,6 +102,8 @@ pub(crate) enum Effect {
     NewSeed,
     /// Put this text on the clipboard.
     Copy(String),
+    /// Show this address in the browser.
+    OpenLink(&'static str),
     /// Re-read the saved experiments and custom habitats from disk.
     RefreshLibrary,
     /// Drop the running experiment.

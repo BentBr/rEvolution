@@ -4,13 +4,14 @@ Everything rEvolution is made of, with where it comes from and under which licen
 used. The game shows the same names under Settings, "Credits and licence"
 (`crates/game_app/src/shell/credits.rs`); a test keeps this file, that screen and the
 workspace's dependencies together. Adding a crate, a font, a picture, a sound or a tool
-means adding it here in the same commit - see the `credits` skill.
+means adding it here in the same commit - see the `credits` skill. The game links to
+<https://github.com/BentBr/rEvolution>, where this file and the `LICENSE` are.
 
 ## Made by
 
 | Who | What |
 |---|---|
-| Bent Brüggemann | Idea, design decisions, direction, review |
+| Bent Brüggemann | Idea, design, design decisions, direction, review |
 | Claude and Claude Code (Anthropic) | Code, tests and documentation, written with the author |
 
 ## Design and graphics
@@ -29,7 +30,8 @@ means adding it here in the same commit - see the `credits` skill.
 | Application icons for Windows, macOS and Steam | `packaging/icon`, `packaging/steam` | Claude Design (Anthropic), made for rEvolution | part of rEvolution |
 | The look as a whole: colours, type, layout | `docs/design` | Claude Design (Anthropic), made for rEvolution | part of rEvolution |
 
-The vector sources of every picture are in `docs/design/svg`.
+Designed by Bent Brüggemann with Claude Design. The vector sources of every picture are in
+`docs/design/svg`.
 
 ## Fonts
 

@@ -44,6 +44,7 @@ pub(crate) fn plugin(app: &mut App) {
         .init_resource::<toast::Toasts>()
         .init_resource::<awards::Unpaused>()
         .init_resource::<scroll::GeneScroll>()
+        .init_resource::<scroll::PageScroll>()
         .add_systems(
             Startup,
             (

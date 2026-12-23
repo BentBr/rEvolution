@@ -19,6 +19,11 @@ no_docker_compose = true
         "alias" = "bundle-mac"
         "execution" = "./scripts/bundle-macos.sh"
 
+    [commands.app]
+        "description" = "Build the macOS application and open it: the game with its icon in the Dock"
+        "alias" = "app"
+        "execution" = "./scripts/bundle-macos.sh && open target/bundle/rEvolution.app"
+
     [commands.headless]
         "description" = "Fast-forward 1000 generations without a window and print the chronicle"
         "alias" = "headless"

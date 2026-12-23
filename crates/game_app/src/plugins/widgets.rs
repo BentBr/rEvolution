@@ -70,6 +70,7 @@ pub(crate) const fn look(action: UiAction) -> (Option<Icon>, bool) {
         UiAction::Open(Screen::MainMenu) => (Some(Icon::Menu), false),
         UiAction::Languages | UiAction::Locale(_) => (Some(Icon::Language), false),
         UiAction::Quit => (Some(Icon::Quit), false),
+        UiAction::OpenRepository => (Some(Icon::Next), false),
         UiAction::Cancel => (Some(Icon::Back), false),
         UiAction::ClearDraft => (Some(Icon::Undo), false),
         UiAction::Tool(tool) => (

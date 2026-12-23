@@ -67,7 +67,10 @@ headless runs; fecundity and mutation have no flags.
   they leave. The game has no sounds yet [planned, see the roadmap]: the levels are kept
   and the screen says so.
 - **Credits**: who made the game, everything it is built with, and its licence. The same
-  list with links is in `CREDITS.md`.
+  list with links is in `CREDITS.md`. A button with the address of the game's repository
+  opens it in the browser: the licence and every credit are there to read.
+- A page of the menu that is taller than the window scrolls with the mouse wheel; its
+  title stays in place.
 - **Achievements**: every achievement in a fixed order as a card with its badge. Unlocked
   ones show what they were given for and when; the others show their name and a padlock.
   A bar shows how many are unlocked.

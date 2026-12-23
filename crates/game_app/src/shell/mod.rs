@@ -158,6 +158,7 @@ impl Shell {
             | UiAction::Dial(..)
             | UiAction::Mute(_) => self.adjust_settings(action),
             UiAction::Quit => vec![Effect::Quit],
+            UiAction::OpenRepository => vec![Effect::OpenLink(credits::REPOSITORY)],
             UiAction::Cancel => self.cancel(),
             UiAction::Confirm => self.confirm(),
             UiAction::Tool(tool) => {

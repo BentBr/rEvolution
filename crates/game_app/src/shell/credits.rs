@@ -3,13 +3,13 @@
 
 use domain_i18n::Msg;
 
-use super::{Row, Shell};
+use super::{Row, Shell, UiAction};
 
 /// A section of the credits and the names in it. Names are proper nouns: the same in
 /// every language.
 pub(crate) const CREDITS: [(Msg, &[&str]); 4] = [
     (Msg::CreditsMadeBy, &["Bent Brüggemann", "Claude and Claude Code (Anthropic)"]),
-    (Msg::CreditsGraphics, &["Claude Design (Anthropic)"]),
+    (Msg::CreditsGraphics, &["Bent Brüggemann", "Claude Design (Anthropic)"]),
     (
         Msg::CreditsFonts,
         &[
@@ -23,18 +23,23 @@ pub(crate) const CREDITS: [(Msg, &[&str]); 4] = [
         &[
             "Rust (MIT or Apache-2.0)",
             "Bevy (MIT or Apache-2.0)",
-            "rayon, serde, serde_json, postcard, flate2, chrono, dirs, thiserror, toml, arboard \
-             (MIT or Apache-2.0)",
-            "bevy_embedded_assets (MIT or Apache-2.0)",
-            "winit (Apache-2.0), winresource (MIT)",
-            "cargo_metadata (MIT)",
+            "rayon, serde, serde_json, postcard, flate2, chrono, dirs, thiserror, toml, arboard, \
+             bevy_embedded_assets (MIT or Apache-2.0)",
+            "winit (Apache-2.0), winresource, cargo_metadata (MIT)",
         ],
     ),
 ];
 
+/// Where the game's source is, and with it the licence and every credit.
+pub(crate) const REPOSITORY: &str = "https://github.com/BentBr/rEvolution";
+
 impl Shell {
     pub(super) fn credit_rows(&self) -> Vec<Row> {
-        let mut rows = vec![Row::Title(self.label(Msg::Credits))];
+        let mut rows = vec![
+            Row::Title(self.label(Msg::Credits)),
+            // Where the licence and every credit are to read.
+            Row::Button(REPOSITORY.to_owned(), UiAction::OpenRepository),
+        ];
         for (section, names) in CREDITS {
             rows.push(Row::Group(self.label(section)));
             rows.extend(names.iter().map(|name| Row::Text((*name).to_owned())));
@@ -95,7 +100,7 @@ mod tests {
             shell.panel().rows.contains(&Row::Group("Schriften".to_owned())),
             "the headings follow the language"
         );
-        let _effects = shell.apply(super::super::UiAction::Cancel);
+        let _effects = shell.apply(UiAction::Cancel);
         assert_eq!(shell.screen, Screen::Settings, "Escape leads back to the settings");
     }
 
@@ -131,5 +136,26 @@ mod tests {
                 "assets/{folder} is shipped but CREDITS.md does not say where it comes from"
             );
         }
+    }
+
+    #[test]
+    fn the_credits_link_to_the_repository_and_name_the_designer() {
+        let mut shell = Shell::new(Locale::En, &ExperimentConfig::default());
+        shell.screen = Screen::Credits;
+        let rows = shell.panel().rows;
+        assert!(
+            rows.contains(&Row::Button(REPOSITORY.to_owned(), UiAction::OpenRepository)),
+            "the address is a button"
+        );
+        assert_eq!(
+            shell.apply(UiAction::OpenRepository),
+            vec![super::super::Effect::OpenLink("https://github.com/BentBr/rEvolution")],
+            "which opens it in the browser"
+        );
+        let graphics = CREDITS.iter().find(|(section, _)| *section == Msg::CreditsGraphics);
+        assert!(
+            graphics.is_some_and(|(_, names)| names.contains(&"Bent Brüggemann")),
+            "the design is the author's as well"
+        );
     }
 }

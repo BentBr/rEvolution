@@ -27,7 +27,7 @@ it. It contains **no rules of evolution**.
 | `crates/game_app/src/shell/overview.rs` | `value`: one setting of a running experiment as text; `experiment_settings`: the read-only `Screen::ExperimentSettings` (`Row::Facts`) with the buttons that copy the seed and the settings code (`UiAction::Copy` -> `Effect::Copy`, `Notice::Copied`). |
 | `crates/game_app/src/shell/field.rs` | `Field` (one line of the form), its label and tooltip text, `Step`, names of the built-in habitats. |
 | `crates/game_app/src/shell/panel.rs` | What a screen is made of: `Panel`, `Layout`, `Row`, `Card`, `Picture`. |
-| `crates/game_app/src/shell/credits.rs` | The credits screen; its tests keep it and `CREDITS.md` complete (`credits` skill). |
+| `crates/game_app/src/shell/credits.rs` | The credits screen; its tests keep it and `CREDITS.md` complete (`credits` skill). The address of the repository (`REPOSITORY`) is a button: `UiAction::OpenRepository` -> `Effect::OpenLink`, opened with the system's browser command in `plugins/effects.rs`. |
 | `crates/game_app/src/shell/rows.rs` | `Shell::panel()`: what each screen shows as `Row`s (title, text, group heading, button, stepper with its tooltip `hint`, card, progress) and in which `Layout`. The main menu's achievements button carries the count ("3/23"). |
 | `crates/game_app/src/shell/creator.rs` | `Creator`: draft, `Tool` (nursery, refuge, barrier, impediment, tar pit, move, erase), the name being edited, press / drag / release, `load`. |
 | `crates/game_app/src/shell/notice.rs` | `Notice` (one-line messages), `flaw_text`, the reserved built-in habitat names. |
@@ -72,7 +72,7 @@ it. It contains **no rules of evolution**.
 | `crates/game_app/src/plugins/bars.rs` | Their layout: counters and lifespan bar on top; below the habitat the pause button, speeds, "until all survive", "skip generations", "all settings" and the chart; the full-window fast-forward screen. |
 | `crates/game_app/src/plugins/chart.rs` | The survival chart: redrawn when a generation was added; a column is as high as its average and solid up to its worst generation. |
 | `crates/game_app/src/plugins/sidepanel.rs` | Draws `sidebar::Sidebar`: rebuilt only when the model changes; gene arrows are rotated pictures (`arrow_picture`). |
-| `crates/game_app/src/plugins/scroll.rs` | The gene list of the sidebar scrolls with the mouse wheel (`GeneList`, `GeneScroll`, `scrolled`): a genome can have 100 genes. The position is a resource because the sidebar is rebuilt. |
+| `crates/game_app/src/plugins/scroll.rs` | The mouse wheel scrolls the open page of the menu (`PageBody`, `PageScroll`: the title stays, another screen starts at its top) or, while no page is open, the gene list of the sidebar (`GeneList`, `GeneScroll`). Positions are resources because both are rebuilt; `scrolled` is the tested rule. |
 | `crates/game_app/src/plugins/press.rs` | The run screen's own buttons (`Press`, `Control`): each does what its key does (`playback::after_keys`), plus close and older/younger in the sidebar, and `Control::Settings`, which opens `Screen::ExperimentSettings`. Runs right after `menu::clicks`. |
 | `crates/game_app/src/plugins/toast.rs` | The achievement pop-up: `Toasts` queue, slide in / hold / slide out, fed by `awards::record`. |
 | `crates/game_app/src/plugins/tooltip.rs` | The tooltip next to the pointer: shows the `Hint` of the menu row under it. |

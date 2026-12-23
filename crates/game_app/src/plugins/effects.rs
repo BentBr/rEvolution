@@ -75,6 +75,12 @@ pub(crate) fn perform(
                 }
             }
             Effect::NewSeed => shell.form.reseed(entropy()),
+            Effect::OpenLink(address) => {
+                // A browser that does not open is nothing the game can mend.
+                let (program, before) = browser();
+                let _started =
+                    std::process::Command::new(program).args(before).arg(address).spawn();
+            }
             Effect::Copy(text) => {
                 // Without a clipboard nothing was copied, and nothing is claimed.
                 if arboard::Clipboard::new().and_then(|mut board| board.set_text(text)).is_err() {
@@ -106,4 +112,16 @@ fn entropy() -> u64 {
         .duration_since(std::time::UNIX_EPOCH)
         .map_or((0, 0), |since| (since.as_secs(), since.subsec_nanos()));
     stirred(seconds, nanos)
+}
+
+/// The program that shows an address in the browser on this system, and what it wants
+/// before the address.
+const fn browser() -> (&'static str, &'static [&'static str]) {
+    if cfg!(target_os = "macos") {
+        ("open", &[])
+    } else if cfg!(target_os = "windows") {
+        ("cmd", &["/C", "start", ""])
+    } else {
+        ("xdg-open", &[])
+    }
 }
