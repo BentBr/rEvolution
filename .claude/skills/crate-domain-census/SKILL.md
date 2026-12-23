@@ -34,7 +34,7 @@ and highest value. Depends on `domain_math`, `domain_genetics`, `serde`. All in
 - The mean uses `domain_math::ratio`; no `as` casts here.
 - Loci are taken from the first genome's length; all genomes of one experiment have the same
   locus count. If structural mutation (roadmap M6) lands, this has to be rethought.
-- `Census` is serialized inside the experiment's save. Add fields with `#[serde(default)]`.
+- `Census` is serialized inside the experiment's save. Any change to its fields changes the binary save layout: raise `SAVE_FORMAT` (`crate-infra-persistence` skill).
 
 ## Adding a statistic
 

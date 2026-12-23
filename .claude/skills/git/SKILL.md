@@ -103,14 +103,20 @@ remote. Consequences:
 
 ## Branches
 
-`main` is the default branch. Work happens on `type/kebab-name` branches
-(`feat/habitat-creator`, `fix/refuge-overshoot`) and reaches `main` through a pull request.
+`main` is the default branch, and for now work happens directly on it (decided 2026-12-23):
+GitHub provides no macOS runners for this repository at the moment, so a pull request can
+never show a green pipeline. The pre-push hook runs the full gate on the Mac; the Windows
+job still runs on every push to `main` - look at it afterwards (`gh run list`).
+
+When macOS runners are available again: `type/kebab-name` branches
+(`feat/habitat-creator`, `fix/refuge-overshoot`) and pull requests.
 
 ## CI
 
 `.github/workflows/ci.yml` runs `scripts/gate.sh` on `macos-latest` and `windows-latest` for
-every pull request and every push to `main`. A change counts as tested once both jobs are
-green (`gh pr checks`, `gh run watch`); a red job is fixed before the merge, never bypassed.
+every pull request and every push to `main`. The macOS job currently
+gets no runner and is cancelled by GitHub; the Windows job runs. A red job is fixed, never
+bypassed.
 
 - Actions are pinned to a commit id, with the version as a comment. Bump both together.
 - The toolchain comes from `rust-toolchain.toml`; the workflow names no version.

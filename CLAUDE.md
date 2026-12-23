@@ -30,8 +30,9 @@ cargo test -p <crate>                                # one crate
 
 - **`scripts/gate.sh` is the gate** - fmt check, clippy, all tests, `cargo machete`, file
   size. The pre-push hook runs it locally; CI (`.github/workflows/ci.yml`) runs the same
-  script on macOS and Windows for every pull request and every push to `main`. A change counts
-  as tested once CI is green. Never `--no-verify`.
+  script on macOS and Windows for every pull request and every push to `main` - but the
+  macOS job currently gets no runner, so the local gate on a Mac plus the Windows job are
+  what count. Never `--no-verify`.
 - Clippy: `cargo clippy --workspace --all-targets --all-features -- -D warnings`. Lint levels
   live in `[workspace.lints]` in `Cargo.toml`; do not add `-D clippy::pedantic`/`nursery` on
   the command line (it would override that table).
@@ -82,10 +83,11 @@ skill - not a new module somewhere convenient.
 - **Bevy systems stay thin.** Logic goes into the pure modules of `game_app` (`lab.rs`,
   `shell/`, `texts.rs`, `session.rs`) or a tested helper beside the system.
   Simulation ticks run in `FixedUpdate`, never per frame.
-- **Save compatibility.** A save holds the whole `Experiment`. Field names of every
-  serialized domain type and variant names of `AchievementId`, `HabitatId` and `Locale` are
-  the format: add (with `#[serde(default)]`), never rename or remove - or raise
-  `SAVE_FORMAT` in a breaking-change commit.
+- **Save format.** Saves, settings and achievements are binary and hold the whole
+  `Experiment`: any change to a serialized domain type (a field added, removed, moved,
+  retyped) changes the layout. Raise `SAVE_FORMAT` in the same commit (a test pins the
+  layout and fails otherwise) and mark the commit breaking; older files are then removed at
+  start, not migrated. Custom habitats are JSON with their own `HABITAT_FORMAT` and are kept.
 - **Every text the player reads comes from `domain_i18n`**, in English and German. No
   literals in `game_app`.
 - **Every way a habitat enters the game goes through `Habitat::validate`.**
@@ -127,8 +129,9 @@ do not pick silently. Build order: `docs/concept/11-roadmap.md`.
 - Conventional Commits (`type(scope): subject`, enforced by `.githooks/commit-msg`); details
   in the `git` skill. No `Co-Authored-By` or other AI attribution in commits or PRs.
 - Never commit or push unless asked. Leave changes in the working tree for review.
-- Work happens on `type/kebab-name` branches and reaches `main` through a pull request with
-  green CI; see the `git` skill.
+- Work happens directly on `main` for now: GitHub has no macOS runners for this repository,
+  so the pipeline cannot go green. The pre-push gate is what protects `main`; see the `git`
+  skill.
 - Be precise and brief. Lead with the result; say what you did, did not do, or are unsure of.
 - Use the latest stable dependencies; after a major bump verify APIs instead of trusting old
   examples.

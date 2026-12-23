@@ -44,7 +44,7 @@ advance()                   = begin + run_to_end + conclude
   an extinction). It is for display only.
 - Defaults: 100 founders, carrying capacity 100. The population starts at its ceiling.
 - **`Experiment` is the save format** (`infra_persistence` serializes it whole, random stream
-  included). Add fields with `#[serde(default)]`; anything else needs a new save format.
+  included). Any change to its fields changes the binary save layout: raise `SAVE_FORMAT` (`crate-infra-persistence` skill).
 - `STRIDE` (6) must stay below the thinnest barrier (40).
 
 ## Adding a setting

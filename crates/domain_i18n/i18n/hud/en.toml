@@ -2,7 +2,7 @@
 # The keys are the `Msg` variants of this area in snake_case (`messages.rs`).
 # {0}, {1}, ... are filled in by the game; every language uses the same ones.
 
-hud_generation = "generation {0} | tick {1}/{2} | {3}"
+hud_generation = "generation {0} | {1} of {2} s | {3}"
 paused = "paused"
 hud_population = "population {0} | in refuge {1}"
 hud_last = "last generation: {0} of {1} survived"

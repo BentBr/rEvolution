@@ -12,14 +12,14 @@ beside an unlocked achievement is only a note of when the player got it; no rule
 ## In the window [built]
 
 - Achievements belong to the player, not to one experiment: whatever any experiment earns is
-  added to one list (`achievements.json` in the data folder) and stays there.
-- Each one is stored with the local date and time it was unlocked (`2026-12-23T18:04:11`).
+  added to one list (`achievements.revo` in the data folder) and stays there.
+- Each one is stored with the local date and time it was unlocked.
 - The chronicle is checked after every finished generation, during fast-forward as well, and
   when a saved experiment is loaded - so an old save awards everything it earned.
 - Unlocking shows a line at the bottom of the window.
 - The main menu has an **Achievements** screen: all of them in a fixed order, the unlocked
-  ones with name, reason and the date and time they were unlocked, the others as "???" so
-  nothing is given away.
+  ones with name, reason and the date and time they were unlocked, the others with their
+  name only: what it takes to earn them stays hidden.
 - The date is written the way the language does it: `23.12.2026 18:04` in German,
   `23/12/2026 18:04` in English (UK). The pattern is itself a text of the translation files
   (`date_time` in `crates/domain_i18n/i18n/formats/en.toml`): `Y` year, `m` month, `d` day,

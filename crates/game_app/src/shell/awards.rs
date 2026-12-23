@@ -39,7 +39,8 @@ impl Shell {
                     .with(self.locale, &[title, text, &moment.localized(self.locale)]),
                 // Unlocked before moments were recorded.
                 Some(None) => Msg::AchievementEntry.with(self.locale, &[title, text]),
-                None => self.label(Msg::AchievementHidden),
+                // The name is no secret; how to earn it stays one.
+                None => Msg::AchievementHidden.with(self.locale, &[title]),
             })
         }));
         if !self.achievements.is_empty() {
@@ -88,14 +89,22 @@ mod tests {
     }
 
     #[test]
-    fn nothing_unlocked_shows_every_achievement_hidden() {
+    fn nothing_unlocked_shows_every_name_but_no_condition() {
         let lines = lines(&shell(&[]));
         assert_eq!(lines.first().map(String::as_str), Some("0 of 12 unlocked"), "the count");
         assert_eq!(lines.len(), 13, "the count and one line per achievement");
-        assert!(
-            lines.iter().skip(1).all(|line| line == "??? - not unlocked yet"),
-            "no name or condition leaks: {lines:?}"
-        );
+        for (line, id) in lines.iter().skip(1).zip(AchievementId::ALL) {
+            let (title, condition) = texts(id);
+            assert_eq!(
+                line,
+                &format!("{} - not unlocked yet", title.text(Locale::En)),
+                "{id:?}: its name, and that it is still locked"
+            );
+            assert!(
+                !line.contains(condition.text(Locale::En)),
+                "{id:?}: how to earn it does not leak: {line}"
+            );
+        }
     }
 
     #[test]
@@ -109,8 +118,8 @@ mod tests {
         );
         assert_eq!(
             lines.get(2).map(String::as_str),
-            Some("??? - not unlocked yet"),
-            "the second stays hidden"
+            Some("First Refuge - not unlocked yet"),
+            "the second is named but not explained"
         );
         assert_eq!(
             lines.get(9).map(String::as_str),

@@ -53,7 +53,7 @@ Who uses it: `domain_experiment` keeps the notes and the tree in step with the p
 - `line(index)` yields the newest entry first, for the Evoly born at `index` of the current
   generation; the spans are gapless back to generation 1 and the first `until` equals
   `Ancestry::generations` of that Evoly.
-- Field names are part of the save format: add with `#[serde(default)]`, never rename.
+- Both are stored in saves. Any change to its fields changes the binary save layout: raise `SAVE_FORMAT` (`crate-infra-persistence` skill).
 
 ## Extending
 

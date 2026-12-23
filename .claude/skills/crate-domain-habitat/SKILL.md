@@ -39,7 +39,7 @@ Concept: `docs/concept/04-generation.md`.
   is a new `HabitatFlaw` variant, its check, and its message in `domain_i18n`.
 - `validate` does not check that the refuge is reachable - deliberately; see
   `docs/concept/12-open-questions.md`.
-- `Habitat` is serialized into saves and habitat files: add fields with `#[serde(default)]`.
+- `Habitat` is serialized into saves and habitat files: add fields with `#[serde(default)]` (habitat files are JSON and are kept), and raise `SAVE_FORMAT` as well: the same type is inside the binary saves.
 - In the starter presets the refuge **reaches the east edge**, so "keep running east"
   ends inside it. A free-standing refuge (must stop in time) is a deliberate later difficulty
   step - do not shrink the starter refuges.

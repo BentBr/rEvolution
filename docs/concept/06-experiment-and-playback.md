@@ -79,7 +79,7 @@ for the survivors of the last cull, the average and the lowest and highest value
 trait and of every motor gene - the range of genomes that made it. Where genomes differ in
 length, a gene's line says how many have it, and its numbers describe those only.
 
-The counters [built]: generation of the current lineage, tick, population, how many are in
+The counters [built]: generation of the current lineage, seconds lived of the lifespan, population, how many are in
 the refuge now, the last result, the **highest survivor count so far**, extinctions,
 generations overall, deaths, and when total adaptation was reached.
 
@@ -102,7 +102,7 @@ thread for large populations.
 
 `game_app --headless 10000` runs without any window, prints about twenty progress lines
 (generation number and survivors), then the summary: total deaths, extinctions, when total
-adaptation was reached, achievements earned. `--save file.json` writes the experiment as a
+adaptation was reached, achievements earned. `--save file.revo` writes the experiment as a
 save file. Useful for long runs, for comparing settings in a script, and it is how the
 integration tests exercise the whole stack.
 
@@ -127,20 +127,19 @@ the previous), but *replicate experiments* with different seeds can — see
   exactly as the unsaved one would have.
 - **Load** from the main menu: the list shows name, generations, the game version that
   wrote the save and the size of the file on disk. Saving reports the size as well.
-- **Format**: a saved experiment is gzip-compressed JSON (`name.json.gz`), roughly a tenth of
-  the plain text. JSON stays because it tolerates fields added by later versions (a compact
-  binary layout would not) and can be read with any tool after unpacking. Plain `.json` saves
-  of earlier versions still load; saving again under the same name replaces them. Habitats,
-  settings and achievements are small and stay plain JSON.
-- **Versioning**: every file records its save format number and the game version. The game
-  version is the workspace version that release-please maintains
-  (`release-please-config.json`). A file in another format is refused with a message naming
-  both versions instead of being misread.
+- **Format**: saved experiments, settings and achievements are binary files (`.revo`):
+  a short header (kind of file, format number), then the data, compressed for experiments.
+  Compact and fast, but tied to the exact layout of what is stored: any change to it makes
+  older files unreadable.
+- **Versioning**: the format number is raised with every such change. A file in another
+  format is not migrated but **removed** when the game starts - saves, settings and
+  achievements alike. Losing them on an update is accepted for now.
+- Custom habitats are the exception: they stay JSON (`habitats/name.json`) with their own
+  format number and are never removed - they are made by hand and worth keeping.
 - Files live in `~/.rEvolution` on macOS, in `C:\Users\<name>\Saved Games\rEvolution` on
   Windows and in `~/.local/share/rEvolution` on Linux - or in the folder given with
-  `--data-dir`. Inside: `saves/`, `habitats/`, `settings.json`, `achievements.json`. The load
+  `--data-dir`. Inside: `saves/`, `habitats/`, `settings.revo`, `achievements.revo`. The load
   screen names the folder.
-- `--headless N --save file.json` writes the same kind of file (compressed when the name ends
-  in `.gz`); it can be loaded in the game.
+- `--headless N --save file.revo` writes the same kind of file; it can be loaded in the game.
 
-Planned [M4]: migrating old formats instead of refusing them, settings presets, personal bests.
+Planned [M4]: migrating old formats instead of removing them, settings presets, personal bests.

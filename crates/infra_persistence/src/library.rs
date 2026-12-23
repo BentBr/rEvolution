@@ -1,6 +1,6 @@
 //! The library: the folder that holds saved experiments, saved habitats and the settings.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::fs;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
@@ -10,8 +10,9 @@ use domain_habitat::Habitat;
 use domain_i18n::{DateTime, Locale};
 use serde::{Deserialize, Serialize};
 
+use crate::binary::{self, BINARY};
 use crate::{
-    COMPRESSED, PersistenceError, SAVE_FORMAT, SaveGame, SaveSummary, read, save, summary, write,
+    HABITAT_FORMAT, PersistenceError, SaveGame, SaveSummary, read_json, save, summary, write_json,
 };
 
 const APP_FOLDER: &str = "rEvolution";
@@ -19,9 +20,9 @@ const APP_FOLDER: &str = "rEvolution";
 const WINDOWS_GAMES_FOLDER: &str = "Saved Games";
 const SAVES: &str = "saves";
 const HABITATS: &str = "habitats";
-const SETTINGS: &str = "settings.json";
-const ACHIEVEMENTS: &str = "achievements.json";
-const EXTENSION: &str = "json";
+const SETTINGS: &str = "settings";
+const ACHIEVEMENTS: &str = "achievements";
+const JSON: &str = "json";
 
 /// What the player set once and expects to find again.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -29,36 +30,9 @@ pub struct Settings {
     pub locale: Locale,
 }
 
-#[derive(Debug, Serialize, Deserialize)]
-struct SettingsFile {
-    format: u32,
-    #[serde(flatten)]
-    settings: Settings,
-}
-
 /// The achievements unlocked on this machine, over all experiments, each with the
-/// moment it was unlocked. `None` for one unlocked before moments were recorded.
+/// moment it was unlocked.
 pub type Unlocked = BTreeMap<AchievementId, Option<DateTime>>;
-
-/// How the unlocked achievements are written: with their moments, or - by the
-/// first version that stored them - as a plain list.
-#[derive(Debug, Deserialize)]
-#[serde(untagged)]
-enum StoredAchievements {
-    Dated(Unlocked),
-    Plain(BTreeSet<AchievementId>),
-}
-
-#[derive(Debug, Deserialize)]
-struct AchievementsFile {
-    achievements: StoredAchievements,
-}
-
-#[derive(Debug, Serialize)]
-struct AchievementsOut<'a> {
-    format: u32,
-    achievements: &'a Unlocked,
-}
 
 /// A habitat made in the habitat creator, as stored on disk.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -86,18 +60,20 @@ pub fn file_stem(name: &str) -> String {
     if stem.is_empty() { "unnamed".to_owned() } else { stem.to_owned() }
 }
 
-/// Whether `path` is one of ours: `name.json`, or `name.json.gz` where `packed` files count.
-fn is_json(path: &Path, packed: bool) -> bool {
-    let plain = |file: &Path| file.extension().is_some_and(|extension| extension == EXTENSION);
-    plain(path)
-        || (packed
-            && path.extension().is_some_and(|extension| extension == COMPRESSED)
-            && plain(&path.with_extension("")))
+/// Whether the name of `path` ends in `.extension`.
+fn has_extension(path: &Path, extension: &str) -> bool {
+    path.extension().is_some_and(|found| found == extension)
 }
 
-/// The `.json` files directly in `folder` (with `packed`, the `.json.gz` ones as
-/// well), sorted by name. A missing folder is empty.
-fn json_files(folder: &Path, packed: bool) -> Result<Vec<PathBuf>, PersistenceError> {
+/// A save as versions before the binary format wrote it: `name.json` or `name.json.gz`.
+fn is_legacy_save(path: &Path) -> bool {
+    has_extension(path, JSON)
+        || (has_extension(path, "gz") && has_extension(&path.with_extension(""), JSON))
+}
+
+/// The files directly in `folder` that `wanted` accepts, sorted by name. A missing
+/// folder is empty.
+fn files(folder: &Path, wanted: impl Fn(&Path) -> bool) -> Result<Vec<PathBuf>, PersistenceError> {
     let entries = match fs::read_dir(folder) {
         Ok(entries) => entries,
         Err(error) if error.kind() == ErrorKind::NotFound => return Ok(Vec::new()),
@@ -106,7 +82,7 @@ fn json_files(folder: &Path, packed: bool) -> Result<Vec<PathBuf>, PersistenceEr
     let mut files = Vec::new();
     for entry in entries {
         let path = entry?.path();
-        if is_json(&path, packed) {
+        if wanted(&path) {
             files.push(path);
         }
     }
@@ -153,28 +129,47 @@ impl Library {
         &self.root
     }
 
-    fn file(&self, folder: &str, name: &str) -> Result<PathBuf, PersistenceError> {
+    fn file(&self, folder: &str, name: &str, extension: &str) -> Result<PathBuf, PersistenceError> {
         let folder = self.root.join(folder);
         fs::create_dir_all(&folder)?;
-        Ok(folder.join(file_stem(name)).with_extension(EXTENSION))
+        Ok(folder.join(file_stem(name)).with_extension(extension))
     }
 
-    /// Saves an experiment under its name, compressed, replacing an earlier save of
-    /// the same name - also one that an earlier version wrote uncompressed.
+    /// The binary file of this name directly in the data folder.
+    fn own(&self, name: &str) -> PathBuf {
+        self.root.join(name).with_extension(BINARY)
+    }
+
+    /// Removes what this version can never read: saves, settings and achievements
+    /// written in another format, the JSON files of the versions before the binary
+    /// format among them. Custom habitats are never touched. Returns what was removed.
+    ///
+    /// # Errors
+    /// [`PersistenceError::Io`] when a folder cannot be read or a file not removed.
+    pub fn discard_outdated(&self) -> Result<Vec<PathBuf>, PersistenceError> {
+        let mut outdated: Vec<PathBuf> = [SETTINGS, ACHIEVEMENTS]
+            .into_iter()
+            .flat_map(|name| [self.root.join(name).with_extension(JSON), self.own(name)])
+            .filter(|path| has_extension(path, JSON) || binary::is_outdated(path))
+            .filter(|path| path.is_file())
+            .collect();
+        outdated.extend(files(&self.root.join(SAVES), |path| {
+            is_legacy_save(path) || (has_extension(path, BINARY) && binary::is_outdated(path))
+        })?);
+        for path in &outdated {
+            fs::remove_file(path)?;
+        }
+        Ok(outdated)
+    }
+
+    /// Saves an experiment under its name, replacing an earlier save of the same name.
     ///
     /// # Errors
     /// [`PersistenceError::Io`] when the folder or file cannot be written.
     pub fn save_game(&self, game: &SaveGame) -> Result<PathBuf, PersistenceError> {
-        let plain = self.file(SAVES, &game.name)?;
-        let mut name = plain.clone().into_os_string();
-        name.push(".");
-        name.push(COMPRESSED);
-        let path = PathBuf::from(name);
+        let path = self.file(SAVES, &game.name, BINARY)?;
         save(&path, game)?;
-        match fs::remove_file(&plain) {
-            Err(error) if error.kind() != ErrorKind::NotFound => Err(PersistenceError::Io(error)),
-            _ => Ok(path),
-        }
+        Ok(path)
     }
 
     /// Every readable save with its path, sorted by file name. Files that are
@@ -183,8 +178,8 @@ impl Library {
     /// # Errors
     /// [`PersistenceError::Io`] when the folder itself cannot be read.
     pub fn games(&self) -> Result<Vec<(PathBuf, SaveSummary)>, PersistenceError> {
-        let files = json_files(&self.root.join(SAVES), true)?;
-        Ok(files
+        let saves = files(&self.root.join(SAVES), |path| has_extension(path, BINARY))?;
+        Ok(saves
             .into_iter()
             .filter_map(|path| summary(&path).ok().flatten().map(|found| (path, found)))
             .collect())
@@ -195,10 +190,13 @@ impl Library {
     /// # Errors
     /// [`PersistenceError::Io`] when the folder or file cannot be written.
     pub fn save_habitat(&self, name: &str, habitat: &Habitat) -> Result<PathBuf, PersistenceError> {
-        let path = self.file(HABITATS, name)?;
-        let saved =
-            SavedHabitat { format: SAVE_FORMAT, name: name.to_owned(), habitat: habitat.clone() };
-        write(&path, &saved)?;
+        let path = self.file(HABITATS, name, JSON)?;
+        let saved = SavedHabitat {
+            format: HABITAT_FORMAT,
+            name: name.to_owned(),
+            habitat: habitat.clone(),
+        };
+        write_json(&path, &saved)?;
         Ok(path)
     }
 
@@ -207,10 +205,10 @@ impl Library {
     /// # Errors
     /// [`PersistenceError::Io`] when the folder itself cannot be read.
     pub fn habitats(&self) -> Result<Vec<SavedHabitat>, PersistenceError> {
-        let files = json_files(&self.root.join(HABITATS), false)?;
-        Ok(files
+        let stored = files(&self.root.join(HABITATS), |path| has_extension(path, JSON))?;
+        Ok(stored
             .into_iter()
-            .filter_map(|path| read::<SavedHabitat>(&path).ok().flatten())
+            .filter_map(|path| read_json::<SavedHabitat>(&path).ok().flatten())
             .filter(|saved| saved.habitat.validate().is_ok())
             .collect())
     }
@@ -218,10 +216,10 @@ impl Library {
     /// The stored settings; the defaults when none were stored or the file is unreadable.
     #[must_use]
     pub fn settings(&self) -> Settings {
-        read::<SettingsFile>(&self.root.join(SETTINGS))
+        binary::read::<Settings>(&self.own(SETTINGS))
             .ok()
             .flatten()
-            .map_or_else(Settings::default, |file| file.settings)
+            .map_or_else(Settings::default, |(settings, _)| settings)
     }
 
     /// Stores the settings.
@@ -230,22 +228,17 @@ impl Library {
     /// [`PersistenceError::Io`] when the folder or file cannot be written.
     pub fn save_settings(&self, settings: Settings) -> Result<(), PersistenceError> {
         fs::create_dir_all(&self.root)?;
-        write(&self.root.join(SETTINGS), &SettingsFile { format: SAVE_FORMAT, settings })
+        binary::write(&self.own(SETTINGS), &settings, false)
     }
 
     /// The achievements unlocked so far, over all experiments; none when nothing
     /// was stored or the file is unreadable.
     #[must_use]
     pub fn achievements(&self) -> Unlocked {
-        match read::<AchievementsFile>(&self.root.join(ACHIEVEMENTS)).ok().flatten() {
-            Some(AchievementsFile { achievements: StoredAchievements::Dated(unlocked) }) => {
-                unlocked
-            }
-            Some(AchievementsFile { achievements: StoredAchievements::Plain(list) }) => {
-                list.into_iter().map(|id| (id, None)).collect()
-            }
-            None => Unlocked::new(),
-        }
+        binary::read::<Unlocked>(&self.own(ACHIEVEMENTS))
+            .ok()
+            .flatten()
+            .map_or_else(Unlocked::new, |(unlocked, _)| unlocked)
     }
 
     /// Stores the unlocked achievements; an empty set removes them all.
@@ -254,8 +247,7 @@ impl Library {
     /// [`PersistenceError::Io`] when the folder or file cannot be written.
     pub fn save_achievements(&self, achievements: &Unlocked) -> Result<(), PersistenceError> {
         fs::create_dir_all(&self.root)?;
-        let file = AchievementsOut { format: SAVE_FORMAT, achievements };
-        write(&self.root.join(ACHIEVEMENTS), &file)
+        binary::write(&self.own(ACHIEVEMENTS), achievements, false)
     }
 }
 

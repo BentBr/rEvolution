@@ -5,7 +5,7 @@
 achievements_count = "{0} von {1} freigeschaltet"
 achievement_entry = "{0} - {1}"
 achievement_entry_dated = "{0} - {1} ({2})"
-achievement_hidden = "??? - noch nicht freigeschaltet"
+achievement_hidden = "{0} - noch nicht freigeschaltet"
 achievement_unlocked = "Erfolg freigeschaltet: {0}"
 achievements_reset = "Erfolge zurücksetzen"
 achievements_reset_confirm = "Das entfernt alle freigeschalteten Erfolge. Es kann nicht rückgängig gemacht werden."

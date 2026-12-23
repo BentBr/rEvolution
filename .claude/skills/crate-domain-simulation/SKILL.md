@@ -33,7 +33,7 @@ habitat.pace_factor(position)` (impediments slow) -> `habitat.travel` -> inside 
 - `step` moves by `Evoly::action`; the inspector shows the same `Action`. Never compute the
   displayed action a second way.
 - `Lifecycle`, `Evoly` and `Generation` are serialized into saves (a save can be taken
-  mid-lifespan). Add fields with `#[serde(default)]`.
+  mid-lifespan). Any change to its fields changes the binary save layout: raise `SAVE_FORMAT` (`crate-infra-persistence` skill).
 - **Survival means being in the refuge at the cull**, not having touched it: leaving clears
   `arrival_tick`.
 - The survivor sort is stable; ties keep birth order.

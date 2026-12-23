@@ -1,8 +1,9 @@
 //! What the heads-up display says: pure functions from the lab to translated text.
 
 use domain_census::{Census, Spread};
+use domain_experiment::TICKS_PER_SECOND;
 use domain_i18n::{Locale, Msg};
-use domain_math::Vec2;
+use domain_math::{Vec2, ratio};
 
 use crate::lab::{Lab, Playback};
 use crate::lineage;
@@ -11,6 +12,11 @@ use crate::lineage;
 const REST: f32 = 0.05;
 /// tan(22.5 degrees): below this ratio the smaller axis does not make a diagonal.
 const DIAGONAL: f32 = 0.414;
+
+/// `ticks` as seconds of simulated time with one decimal, in the way `locale` writes numbers.
+pub(crate) fn seconds(ticks: u32, locale: Locale) -> String {
+    format!("{:.1}", ratio(ticks, TICKS_PER_SECOND)).replace('.', Msg::DecimalPoint.text(locale))
+}
 
 pub(crate) fn number(value: f32) -> String {
     format!("{value:.2}")
@@ -84,8 +90,8 @@ pub(crate) fn stats(lab: &Lab, playback: Playback, locale: Locale) -> String {
         locale,
         &[
             &lab.generation_number().to_string(),
-            &generation.tick().to_string(),
-            &generation.lifecycle().lifespan_ticks.to_string(),
+            &seconds(generation.tick(), locale),
+            &seconds(generation.lifecycle().lifespan_ticks, locale),
             &pace,
         ],
     );
@@ -201,7 +207,7 @@ pub(crate) fn inspector(lab: &Lab, locale: Locale) -> String {
         evoly.action(generation.tick(), generation.lifecycle(), lab.experiment().habitat());
     let status = evoly.arrival_tick().map_or_else(
         || Msg::StatusRoaming.text(locale).to_owned(),
-        |tick| Msg::StatusSheltered.with(locale, &[&tick.to_string()]),
+        |tick| Msg::StatusSheltered.with(locale, &[&seconds(tick, locale)]),
     );
     let mut lines = vec![
         Msg::InspectTitle.with(locale, &[&index.saturating_add(1).to_string()]),
@@ -220,7 +226,8 @@ pub(crate) fn inspector(lab: &Lab, locale: Locale) -> String {
                     arrow(action.thrust).trim_end(),
                     heading(action.thrust).text(locale)
                 ),
-                &number(action.pace),
+                // Shown per second, like every other time in the window.
+                &format!("{:.0}", action.pace * ratio(TICKS_PER_SECOND, 1)),
             ],
         ),
     ];
@@ -266,7 +273,7 @@ mod tests {
     fn a_fresh_lab_shows_generation_one_and_no_history() {
         let text = stats(&lab(), Playback::default(), Locale::En);
         let lines: Vec<&str> = text.lines().collect();
-        assert_eq!(lines[0], "generation 1 | tick 0/30 | 1x", "header line");
+        assert_eq!(lines[0], "generation 1 | 0.0 of 1.0 s | 1x", "header line");
         assert_eq!(lines[1], "population 10 | in refuge 0", "population line");
         assert_eq!(lines[2], "last generation: -", "no finished generation yet");
         assert_eq!(lines[3], "most survivors: -", "no best yet");
@@ -516,5 +523,20 @@ mod tests {
         assert!(lines[4].ends_with("% of life (1 of 3 have it)"), "gene 2: {}", lines[4]);
         let german = census_lines(&census, Locale::De);
         assert!(german[4].ends_with("(1 von 3 haben es)"), "in German: {}", german[4]);
+    }
+
+    #[test]
+    fn time_is_shown_in_seconds_not_ticks() {
+        assert_eq!(seconds(0, Locale::En), "0.0", "the start");
+        assert_eq!(seconds(45, Locale::En), "1.5", "thirty ticks are one second");
+        assert_eq!(seconds(600, Locale::En), "20.0", "a whole lifespan");
+        assert_eq!(seconds(45, Locale::De), "1,5", "German writes a decimal comma");
+        let mut lab = lab();
+        for _ in 0..15 {
+            lab.tick();
+        }
+        let header = stats(&lab, Playback::default(), Locale::De);
+        assert!(header.starts_with("Generation 1 | 0,5 von "), "half a second in: {header}");
+        assert!(!header.to_lowercase().contains("tick"), "no ticks on screen: {header}");
     }
 }

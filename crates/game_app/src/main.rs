@@ -53,6 +53,9 @@ fn run_window(options: &Options) {
         .map(Library::new)
         .or_else(Library::in_platform_folder)
         .unwrap_or_else(|| Library::new(FALLBACK_DATA_DIR));
+    // Files of another version cannot be read: they go, before anything is listed.
+    // If that fails they simply stay unlisted.
+    drop(library.discard_outdated());
     let (shell, pending) = opening(options, &library);
     let window = Window {
         title: "rEvolution".to_owned(),

@@ -113,7 +113,7 @@ mod tests {
         let library = Library::new(&scratch.0);
         let mut original = lab();
         let saved = save_lab(&library, "Plain run", &original);
-        let on_disk = fs::metadata(scratch.0.join("saves/plain-run.json.gz")).unwrap().len();
+        let on_disk = fs::metadata(scratch.0.join("saves/plain-run.revo")).unwrap().len();
         assert!(on_disk > 0, "a compressed file was written");
         assert_eq!(saved, Notice::Saved("Plain run".to_owned(), on_disk), "saved, with its size");
         let (path, summary) = library.games().unwrap().into_iter().next().expect("one save listed");
