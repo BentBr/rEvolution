@@ -8,6 +8,7 @@
 use bevy::prelude::*;
 use domain_i18n::Msg;
 
+use super::playback::Forward;
 use crate::lab::{Lab, Playback};
 use crate::shell::{Screen, Shell};
 use crate::texts;
@@ -36,18 +37,23 @@ pub(crate) fn slot_text(
     shell: &Shell,
     lab: Option<&Lab>,
     playback: Playback,
+    forward: Option<&str>,
 ) -> String {
-    let Some(lab) = lab.filter(|_| shell.screen == Screen::Lab) else {
+    if shell.screen != Screen::Lab || (lab.is_none() && forward.is_none()) {
         return String::new();
-    };
+    }
     let locale = shell.locale;
-    match slot {
-        Slot::Overview if !playback.fast => {
+    match (slot, lab) {
+        (Slot::Overview, Some(lab)) if !playback.fast => {
             format!("{}\n\n{}", texts::stats(lab, playback, locale), texts::census(lab, locale))
         }
-        Slot::Inspector if !playback.fast => texts::inspector(lab, locale),
-        Slot::Fast if playback.fast => texts::fast(lab, playback, locale),
-        Slot::Hints => {
+        (Slot::Inspector, Some(lab)) if !playback.fast => texts::inspector(lab, locale),
+        // The lab is with the worker thread: show the counters it reports.
+        (Slot::Fast, _) if playback.fast => forward.map_or_else(
+            || lab.map_or_default(|lab| texts::fast(lab, playback, locale)),
+            str::to_owned,
+        ),
+        (Slot::Hints, _) => {
             let hint = playback
                 .entry
                 .map_or_else(|| Msg::KeysHint.text(locale).to_owned(), |n| texts::entry(n, locale));
@@ -56,7 +62,7 @@ pub(crate) fn slot_text(
                 .as_ref()
                 .map_or_else(|| hint.clone(), |notice| format!("{}\n{hint}", notice.text(locale)))
         }
-        Slot::Overview | Slot::Inspector | Slot::Fast => String::new(),
+        (Slot::Overview | Slot::Inspector | Slot::Fast, _) => String::new(),
     }
 }
 
@@ -81,10 +87,12 @@ pub(crate) fn refresh(
     shell: Res<Shell>,
     lab: Option<Res<Lab>>,
     playback: Res<Playback>,
+    forward: Option<Res<Forward>>,
     mut blocks: Query<(&Slot, &mut Text, &mut Visibility)>,
 ) {
+    let reported = forward.as_deref().map(|forward| forward.text.as_str());
     for (slot, mut text, mut visibility) in &mut blocks {
-        let wanted = slot_text(*slot, &shell, lab.as_deref(), *playback);
+        let wanted = slot_text(*slot, &shell, lab.as_deref(), *playback, reported);
         let visible = if wanted.is_empty() { Visibility::Hidden } else { Visibility::Inherited };
         if *visibility != visible {
             *visibility = visible;
@@ -120,17 +128,17 @@ mod tests {
         let lab = lab();
         for slot in SLOTS {
             assert_eq!(
-                slot_text(slot, &shell(Screen::MainMenu), Some(&lab), Playback::default()),
+                slot_text(slot, &shell(Screen::MainMenu), Some(&lab), Playback::default(), None),
                 "",
                 "{slot:?} in the menu"
             );
             assert_eq!(
-                slot_text(slot, &shell(Screen::Pause), Some(&lab), Playback::default()),
+                slot_text(slot, &shell(Screen::Pause), Some(&lab), Playback::default(), None),
                 "",
                 "{slot:?} when paused"
             );
             assert_eq!(
-                slot_text(slot, &shell(Screen::Lab), None, Playback::default()),
+                slot_text(slot, &shell(Screen::Lab), None, Playback::default(), None),
                 "",
                 "{slot:?} without a lab"
             );
@@ -140,7 +148,7 @@ mod tests {
     #[test]
     fn watching_shows_overview_inspector_and_hints() {
         let (shell, lab) = (shell(Screen::Lab), lab());
-        let text = |slot| slot_text(slot, &shell, Some(&lab), Playback::default());
+        let text = |slot| slot_text(slot, &shell, Some(&lab), Playback::default(), None);
         assert!(text(Slot::Overview).starts_with("generation 1 |"), "counters first");
         assert!(text(Slot::Overview).contains("Population now"), "then the census");
         assert_eq!(text(Slot::Inspector), "Click an Evoly to inspect it", "inspector hint");
@@ -152,7 +160,7 @@ mod tests {
     fn fast_forward_shows_only_its_counters_and_the_hints() {
         let (shell, lab) = (shell(Screen::Lab), lab());
         let fast = Playback { fast: true, ..Playback::default() };
-        let text = |slot| slot_text(slot, &shell, Some(&lab), fast);
+        let text = |slot| slot_text(slot, &shell, Some(&lab), fast, None);
         assert!(text(Slot::Fast).starts_with("Fast-forward"), "the counters");
         assert_eq!(text(Slot::Overview), "", "no overview");
         assert_eq!(text(Slot::Inspector), "", "no inspector");
@@ -164,10 +172,27 @@ mod tests {
         let mut shell = shell(Screen::Lab);
         shell.locale = Locale::De;
         shell.notice = Some(Notice::AllSurvived(42));
-        let text = slot_text(Slot::Hints, &shell, Some(&lab()), Playback::default());
+        let text = slot_text(Slot::Hints, &shell, Some(&lab()), Playback::default(), None);
         assert!(
             text.starts_with("Jedes Evoly hat Generation 42 überlebt\nLeertaste Pause"),
             "notice, then hints: {text}"
+        );
+    }
+
+    #[test]
+    fn while_the_lab_is_with_the_worker_its_counters_and_the_hints_are_shown() {
+        let shell = shell(Screen::Lab);
+        let fast = Playback { fast: true, ..Playback::default() };
+        let text = |slot| slot_text(slot, &shell, None, fast, Some("generation 812"));
+        assert_eq!(text(Slot::Fast), "generation 812", "what the worker reported");
+        assert!(!text(Slot::Hints).is_empty(), "the keys still work, so they are still named");
+        assert_eq!(text(Slot::Overview), "", "nothing to count or inspect without the lab");
+        assert_eq!(text(Slot::Inspector), "", "no Evoly to inspect");
+        let menu = self::shell(Screen::Pause);
+        assert_eq!(
+            slot_text(Slot::Fast, &menu, None, fast, Some("generation 812")),
+            "",
+            "and nothing outside the lab screen"
         );
     }
 }

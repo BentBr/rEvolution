@@ -181,6 +181,7 @@ What the numbers show:
 - Total adaptation is **not permanent**. Chicane seed 1 was back at 958 of 1 000 in generation
   1 000: a genome that got home from one birth place can fail from another.
 
-Speed: 10 000 generations on The Wall took 30 s single-threaded on the development machine.
+Speed: 10 000 generations on The Wall took 30 s single-threaded on the development machine
+(measured before generations used several cores, see [06](06-experiment-and-playback.md)).
 
 Reproduce any cell with `game_app --headless 1000 --habitat <name> --seed <n>`.

@@ -13,6 +13,7 @@ use domain_habitat::{Habitat, PieceKind, STANDARD_HEIGHT, STANDARD_WIDTH};
 use domain_math::{Rect as Area, Vec2 as Point};
 
 use super::menu::MenuRoot;
+use super::playback::Forward;
 use super::pointer::Pointer;
 use crate::lab::{Lab, Playback};
 use crate::shell::{Screen, Shell};
@@ -40,7 +41,7 @@ pub(crate) enum Layer {
 }
 
 impl Layer {
-    const fn color(self) -> Color {
+    pub(crate) const fn color(self) -> Color {
         match self {
             Self::Ground => Color::srgb(0.10, 0.12, 0.10),
             Self::Impediment => Color::srgb(0.30, 0.22, 0.12),
@@ -98,6 +99,27 @@ fn habitat_stage(habitat: &Habitat) -> Vec<(Layer, Area)> {
     stage
 }
 
+/// One rectangle of a small picture: left, top, width and height in pixels.
+pub(crate) type Patch = (Layer, [f32; 4]);
+
+/// `habitat` as a picture `width` pixels wide: its rectangles back to front, and the
+/// height of the picture. The top of the picture is the north of the habitat.
+pub(crate) fn miniature(habitat: &Habitat, width: f32) -> (Vec<Patch>, f32) {
+    let bounds = habitat.bounds();
+    let scale = width / bounds.width();
+    let (west, north) =
+        (bounds.center().x - bounds.width() / 2.0, bounds.center().y + bounds.height() / 2.0);
+    let patches = habitat_stage(habitat)
+        .into_iter()
+        .map(|(layer, area)| {
+            let left = area.center().x - area.width() / 2.0 - west;
+            let top = north - (area.center().y + area.height() / 2.0);
+            (layer, [left * scale, top * scale, area.width() * scale, area.height() * scale])
+        })
+        .collect();
+    (patches, bounds.height() * scale)
+}
+
 /// Every rectangle to draw for the current screen, back to front.
 pub(crate) fn stage(shell: &Shell, lab: Option<&Lab>) -> Vec<(Layer, Area)> {
     match shell.screen {
@@ -116,6 +138,7 @@ pub(crate) fn stage(shell: &Shell, lab: Option<&Lab>) -> Vec<(Layer, Area)> {
         Screen::MainMenu
         | Screen::Setup
         | Screen::Load
+        | Screen::HabitatPicker
         | Screen::Achievements
         | Screen::AchievementsReset => Vec::new(),
     }
@@ -192,9 +215,14 @@ pub(crate) fn draw_stage(
     mut commands: Commands,
     shell: Res<Shell>,
     lab: Option<Res<Lab>>,
+    forward: Option<Res<Forward>>,
     mut drawn: Local<Vec<(Layer, Area)>>,
     sprites: Query<Entity, With<StageSprite>>,
 ) {
+    // While the lab is away fast-forwarding, its habitat stays on screen.
+    if forward.is_some() {
+        return;
+    }
     let wanted = stage(&shell, lab.as_deref());
     if *drawn == wanted {
         return;
@@ -270,9 +298,10 @@ pub(crate) fn sync(
 pub(crate) fn select(
     mouse: Res<ButtonInput<MouseButton>>,
     pointer: Res<Pointer>,
-    mut lab: ResMut<Lab>,
+    lab: Option<ResMut<Lab>>,
 ) {
-    if mouse.just_pressed(MouseButton::Left)
+    if let Some(mut lab) = lab
+        && mouse.just_pressed(MouseButton::Left)
         && !pointer.over_ui
         && let Some(point) = pointer.habitat
     {
@@ -281,7 +310,8 @@ pub(crate) fn select(
 }
 
 /// Arrow up and down step through the ancestors of the selected Evoly.
-pub(crate) fn trace(keys: Res<ButtonInput<KeyCode>>, mut lab: ResMut<Lab>) {
+pub(crate) fn trace(keys: Res<ButtonInput<KeyCode>>, lab: Option<ResMut<Lab>>) {
+    let Some(mut lab) = lab else { return };
     for (key, older) in [(KeyCode::ArrowUp, true), (KeyCode::ArrowDown, false)] {
         if keys.just_pressed(key) {
             lab.step_ancestor(older);
@@ -428,5 +458,41 @@ mod tests {
             "fast-forward shows counters only"
         );
         assert!(!evolies_visible(Screen::MainMenu, watching), "main menu");
+    }
+
+    #[test]
+    fn a_miniature_is_the_habitat_scaled_down_with_north_at_the_top() {
+        let habitat = HabitatId::TheWall.build();
+        let (patches, height) = miniature(&habitat, 320.0);
+        assert!((height - 180.0).abs() < 1e-3, "a fifth of 1600 x 900, got {height}");
+        let (first, ground) = patches[0];
+        assert_eq!(first, Layer::Ground, "the ground is drawn first");
+        assert!(
+            ground
+                .iter()
+                .zip([0.0, 0.0, 320.0, 180.0])
+                .all(|(got, want)| (got - want).abs() < 1e-3),
+            "and fills the picture: {ground:?}"
+        );
+        assert_eq!(patches.len(), habitat_stage(&habitat).len(), "every rectangle is there");
+        let scale = 0.2;
+        let refuge = habitat.refuge();
+        let drawn = patches.iter().find(|(layer, _)| *layer == Layer::Refuge).expect("a refuge").1;
+        let expected = [
+            (refuge.center().x - refuge.width() / 2.0) * scale,
+            (900.0 - refuge.center().y - refuge.height() / 2.0) * scale,
+            refuge.width() * scale,
+            refuge.height() * scale,
+        ];
+        assert!(
+            drawn.iter().zip(expected).all(|(got, want)| (got - want).abs() < 1e-3),
+            "the refuge sits where it is in the habitat, y flipped: {drawn:?} vs {expected:?}"
+        );
+        for (layer, [left, top, width, tall]) in &patches {
+            assert!(
+                *left >= -1e-3 && *top >= -1e-3 && left + width <= 320.001 && top + tall <= 180.001,
+                "{layer:?} stays inside the picture"
+            );
+        }
     }
 }

@@ -13,6 +13,7 @@ mod plugins;
 mod session;
 mod shell;
 mod texts;
+mod worker;
 
 use std::io::{self, Write};
 use std::process::ExitCode;

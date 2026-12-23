@@ -19,12 +19,13 @@ it. It contains **no rules of evolution**.
 | `crates/game_app/src/lab.rs` | `Lab` (experiment + generation on screen + census + selection), `Playback`, `Speed`; `tick`, `fast_forward`, `restore`, `select_at`. |
 | `crates/game_app/src/shell/mod.rs` | `Shell`: which `Screen` is open. `UiAction` in, `Effect`s out (`Shell::apply`). `Notice`. |
 | `crates/game_app/src/shell/form.rs` | `SetupForm`: the new-experiment settings in whole steps, limits, `config()`. |
-| `crates/game_app/src/shell/rows.rs` | `Shell::panel()`: what each screen shows as `Row`s (title, text, button, stepper). |
+| `crates/game_app/src/shell/rows.rs` | `Shell::panel()`: what each screen shows as `Row`s (title, text, button, stepper with its tooltip `hint`, habitat `Preview` picture). |
 | `crates/game_app/src/shell/creator.rs` | `Creator`: draft, `Tool`, the name being edited, press / drag / release, `load`. |
 | `crates/game_app/src/shell/notice.rs` | `Notice` (one-line messages), `flaw_text`, the reserved built-in habitat names. |
 | `crates/game_app/src/shell/awards.rs` | The achievements screen with dates, the reset question; achievement -> title and text. |
 | `crates/game_app/src/texts.rs` | HUD texts: counters, census, inspector, fast-forward, compass heading. |
 | `crates/game_app/src/lineage.rs` | The inspector's lines about descent: the note, the genome lines, one ancestor of the family tree. |
+| `crates/game_app/src/worker.rs` | `Worker`: fast-forward on its own thread towards a `Goal` (all survive / n generations); `status`, `is_done`, `finish`. No Bevy. |
 | `crates/game_app/src/session.rs` | Save / load of the lab and of habitats through the library; `unlock` for achievements (stamped with a passed-in moment). |
 
 ## Bevy side (thin)
@@ -41,6 +42,7 @@ it. It contains **no rules of evolution**.
 | `crates/game_app/src/plugins/awards.rs` | Checks the chronicle once per generation, announces unlocks; the only place that reads the wall clock (`now`). |
 | `crates/game_app/src/plugins/view.rs` | Camera and its `framing` (the creator canvas sits below the tool bar), the stage (habitat or draft), Evoly sprites, selection by click. |
 | `crates/game_app/src/plugins/hud.rs` | Four text blocks (`Slot`) fed by `texts.rs`. |
+| `crates/game_app/src/plugins/tooltip.rs` | The tooltip next to the pointer: shows the `Hint` of the menu row under it. |
 | `crates/game_app/src/plugins/screenshot.rs` | `--screenshot FILE`: capture the window, then exit. |
 
 ## How a click travels
@@ -74,8 +76,13 @@ drags cannot be scripted yet: the systems feeding them are checked by hand.
 - **The `Lab` resource exists only while an experiment is loaded.** Systems take
   `Option<Res<Lab>>` or run under `playback::playing`.
 - **Simulation runs in `FixedUpdate`** at `TICKS_PER_SECOND`; speed = ticks per fixed step.
-  Fast-forward runs whole generations per frame in `Update`. Both must produce the chronicle
-  the headless runner produces (`fast_forward_matches_ticking_and_headless`).
+  Fast-forward runs on its own thread (`worker.rs`): `playback::fast_forward` (an exclusive
+  system, every frame, also outside the lab screen) takes the `Lab` out of the world, shows
+  the worker's counters from the `Forward` resource and puts the `Lab` back when the worker
+  is done, stopped, or the screen is left. Ticking, fast-forward and headless must produce
+  the same chronicle (`fast_forward_matches_ticking_and_headless`, the worker tests).
+- **While `Forward` exists there is no `Lab`.** `playback::playing` is still true then: a
+  system in that group takes `Option<ResMut<Lab>>`, never `ResMut<Lab>`.
 - **Mutate `Shell` only when something happened.** `menu::render` skips work by comparing
   panels, but every `ResMut<Shell>` write still costs a panel rebuild.
 - Everything is `pub(crate)` at most: this is a binary, `unreachable_pub` is denied.

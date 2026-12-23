@@ -34,6 +34,7 @@ In a running experiment:
 | 6 | fast-forward without drawing: counters only, stops when every Evoly survives |
 | 7 | fast-forward a number of generations: type it, Enter starts |
 | click an Evoly | its state, current action and whole genome |
+| setup screen | rest the pointer on a line for an explanation; click the habitat name for pictures of all habitats |
 | Esc | pause menu: resume, save under a name, main menu |
 
 In the habitat creator: pick a tool (nursery, refuge, barrier, impediment, move, erase) and

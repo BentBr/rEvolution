@@ -39,6 +39,22 @@ With option C:
   first. No random draw is spent on it, so the random stream stays as it is.
 - 1600 x 900 units give 200 x 112 cells = 22 400 cells for 100 to 2 000 Evolies.
 
+### Several cores
+
+Without crowding every Evoly lives out its whole lifespan on its own, on whichever core picks
+it up (built, see [06](06-experiment-and-playback.md)). With crowding that is no longer
+possible: who gets a cell depends on the others. The tick then has **two steps**:
+
+1. **Intend** - on all cores. From the positions at the start of the tick every Evoly works
+   out the move it wants (gene, pace, barriers): the expensive part, and it reads only.
+2. **Resolve** - on one core, in the rotating turn order. Each wanted move is checked against
+   the grid and accepted, slid or refused. A grid lookup per Evoly: cheap.
+
+The result depends only on the turn order, never on the number of cores or on which thread
+finished first. The gain is smaller than without crowding, because step 2 is not shared out.
+The crowding-off path must keep its whole-lifespan run; a test compares both paths against
+stepping tick by tick on one core.
+
 ## Births
 
 Birth places are drawn as today. If the cell is taken, further points are drawn until a free

@@ -1,6 +1,6 @@
 //! What each screen shows: a list of rows the UI draws without knowing what they mean.
 
-use domain_habitat::HabitatId;
+use domain_habitat::{Habitat, HabitatId};
 use domain_i18n::{Msg, size};
 use infra_persistence::GAME_VERSION;
 
@@ -11,7 +11,7 @@ use super::{Field, Screen, Shell, Step, Tool, UiAction, flaw_text};
 const MAX_LISTED_SAVES: usize = 12;
 
 /// One line of a menu.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub(crate) enum Row {
     Title(String),
     Text(String),
@@ -22,6 +22,17 @@ pub(crate) enum Row {
         value: String,
         down: UiAction,
         up: UiAction,
+        /// What the tooltip says about this line.
+        hint: String,
+        /// What a click on the value itself does, if anything.
+        open: Option<UiAction>,
+    },
+    /// A small picture of a habitat with its name; a click chooses it. Pictures that
+    /// follow each other are laid out side by side.
+    Preview {
+        caption: String,
+        action: UiAction,
+        habitat: Box<Habitat>,
     },
 }
 
@@ -34,7 +45,7 @@ pub(crate) enum Layout {
     TopBar,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, PartialEq, Default)]
 pub(crate) struct Panel {
     pub(crate) layout: Layout,
     pub(crate) rows: Vec<Row>,
@@ -77,6 +88,8 @@ impl Shell {
             value: self.form.value(field, self.locale, &self.customs),
             down: UiAction::Adjust(field, Step::Down),
             up: UiAction::Adjust(field, Step::Up),
+            hint: self.label(field.hint()),
+            open: (field == Field::Habitat).then_some(UiAction::Open(Screen::HabitatPicker)),
         }));
         rows.push(self.button(Msg::StartExperiment, UiAction::Start));
         rows.push(self.back());
@@ -100,6 +113,30 @@ impl Shell {
             },
         ));
         rows.push(Row::Text(Msg::DataFolder.with(self.locale, &[&self.folder])));
+        rows.push(self.back());
+        rows
+    }
+
+    /// Every habitat an experiment can run in, as pictures: the built-in ones, then
+    /// the saved ones. The one chosen in the form is marked.
+    fn habitat_picker(&self) -> Vec<Row> {
+        let chosen = self.form.habitat_index();
+        let presets = HabitatId::ALL
+            .into_iter()
+            .map(|id| (preset_name(id).text(self.locale).to_owned(), id.build()));
+        let customs = self
+            .customs
+            .iter()
+            .take(MAX_LISTED_SAVES)
+            .map(|saved| (saved.name.clone(), saved.habitat.clone()));
+        let mut rows = vec![Row::Title(self.label(Msg::HabitatPickTitle))];
+        rows.extend(presets.chain(customs).enumerate().map(|(index, (name, habitat))| {
+            Row::Preview {
+                caption: if index == chosen { format!("> {name} <") } else { name },
+                action: UiAction::PickHabitat(index),
+                habitat: Box::new(habitat),
+            }
+        }));
         rows.push(self.back());
         rows
     }
@@ -179,6 +216,7 @@ impl Shell {
             Screen::Creator => (Layout::TopBar, self.creator()),
             Screen::HabitatNameDialog => (Layout::Center, self.name_dialog(Msg::CreatorSave)),
             Screen::HabitatList => (Layout::Center, self.habitat_list()),
+            Screen::HabitatPicker => (Layout::Center, self.habitat_picker()),
             Screen::Achievements => (Layout::Center, self.achievement_rows()),
             Screen::AchievementsReset => (Layout::Center, self.achievement_reset_rows()),
         };
@@ -408,5 +446,69 @@ mod tests {
             "the name of the loaded habitat: {:?}",
             texts(&shell.panel())
         );
+    }
+
+    #[test]
+    fn every_setup_line_explains_itself_and_only_the_habitat_opens_a_list() {
+        for locale in Locale::ALL {
+            let mut shell = shell(Screen::Setup);
+            shell.locale = locale;
+            let lines: Vec<(String, String, Option<UiAction>)> = shell
+                .panel()
+                .rows
+                .into_iter()
+                .filter_map(|row| match row {
+                    Row::Stepper { label, hint, open, .. } => Some((label, hint, open)),
+                    _ => None,
+                })
+                .collect();
+            assert_eq!(lines.len(), Field::ALL.len(), "one line per setting");
+            for (label, hint, _) in &lines {
+                assert!(hint.len() > 40, "{locale:?} {label}: a real explanation, got {hint:?}");
+                assert!(hint != label, "{locale:?} {label}: more than the label again");
+            }
+            let mut hints: Vec<&String> = lines.iter().map(|(_, hint, _)| hint).collect();
+            hints.sort();
+            hints.dedup();
+            assert_eq!(hints.len(), Field::ALL.len(), "{locale:?}: every line has its own text");
+            let opening: Vec<UiAction> = lines.iter().filter_map(|(_, _, open)| *open).collect();
+            assert_eq!(
+                opening,
+                [UiAction::Open(Screen::HabitatPicker)],
+                "only the habitat's value is a button: it opens the pictures"
+            );
+        }
+    }
+
+    #[test]
+    fn the_habitat_picker_shows_every_habitat_as_a_picture_and_marks_the_chosen_one() {
+        let mut shell = shell(Screen::HabitatPicker);
+        shell.customs = vec![infra_persistence::SavedHabitat {
+            format: 1,
+            name: "Bog".to_owned(),
+            habitat: HabitatId::TheMire.build(),
+        }];
+        shell.form.pick_habitat(4, 1);
+        let pictures: Vec<(String, UiAction, Habitat)> = shell
+            .panel()
+            .rows
+            .into_iter()
+            .filter_map(|row| match row {
+                Row::Preview { caption, action, habitat } => Some((caption, action, *habitat)),
+                _ => None,
+            })
+            .collect();
+        let captions: Vec<&str> = pictures.iter().map(|(caption, ..)| caption.as_str()).collect();
+        assert_eq!(
+            captions,
+            ["Open Plain", "The Mire", "The Wall", "Chicane", "> Bog <"],
+            "the built-in habitats, then the saved ones; the chosen one is marked"
+        );
+        for (index, (caption, action, _)) in pictures.iter().enumerate() {
+            assert_eq!(*action, UiAction::PickHabitat(index), "{caption} chooses itself");
+        }
+        assert_eq!(pictures[2].2, HabitatId::TheWall.build(), "the picture is of that habitat");
+        assert_eq!(pictures[4].2, HabitatId::TheMire.build(), "also for a saved one");
+        assert_eq!(buttons(&shell.panel()), ["Back"], "and a way back");
     }
 }

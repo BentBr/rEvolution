@@ -8,10 +8,8 @@
 use bevy::prelude::*;
 
 use crate::lab::{Lab, Playback, Speed};
-use crate::shell::{Notice, Screen, Shell};
-
-/// Whole generations simulated per frame while fast-forwarding.
-const GENERATIONS_PER_FRAME: u32 = 4;
+use crate::shell::{Screen, Shell};
+use crate::worker::{Finished, Goal, Worker};
 
 /// The speed a number key selects, if any.
 const fn speed_for(key: KeyCode) -> Option<Speed> {
@@ -101,35 +99,28 @@ fn after_keys(mut playback: Playback, pressed: &[KeyCode]) -> Playback {
     playback
 }
 
-/// One frame of fast-forward: a few generations, and what to tell the player if that
-/// was the end of it - every Evoly survived, or the asked-for generations are done.
-fn forward(lab: &mut Lab, playback: &mut Playback) -> Option<Notice> {
-    let notice = match playback.left {
-        None => Notice::AllSurvived(lab.fast_forward(GENERATIONS_PER_FRAME)?.generation),
-        Some(left) => {
-            let now = left.min(GENERATIONS_PER_FRAME);
-            let last = lab.skip(now);
-            let rest = left.saturating_sub(now);
-            if rest > 0 {
-                playback.left = Some(rest);
-                return None;
-            }
-            Notice::FastDone(last.map_or(0, |record| record.generation))
-        }
-    };
-    playback.fast = false;
-    playback.left = None;
-    playback.paused = true;
-    Some(notice)
+/// The fast-forward running on its own thread, and the counters it last reported.
+/// While it exists the [`Lab`] is with the worker, not in the world.
+#[derive(Debug, Resource)]
+pub(crate) struct Forward {
+    worker: Worker,
+    pub(crate) text: String,
 }
 
-/// Run condition: an experiment exists and its screen is open.
-pub(crate) fn playing(shell: Res<Shell>, lab: Option<Res<Lab>>) -> bool {
-    shell.screen == Screen::Lab && lab.is_some()
+/// Run condition: an experiment is on screen - here, or away fast-forwarding.
+pub(crate) fn playing(
+    shell: Res<Shell>,
+    lab: Option<Res<Lab>>,
+    forward: Option<Res<Forward>>,
+) -> bool {
+    shell.screen == Screen::Lab && (lab.is_some() || forward.is_some())
 }
 
-pub(crate) fn advance(mut lab: ResMut<Lab>, playback: Res<Playback>) {
-    if !playback.paused && !playback.fast {
+pub(crate) fn advance(lab: Option<ResMut<Lab>>, playback: Res<Playback>) {
+    if let Some(mut lab) = lab
+        && !playback.paused
+        && !playback.fast
+    {
         lab.advance(*playback);
     }
 }
@@ -142,16 +133,93 @@ pub(crate) fn controls(keys: Res<ButtonInput<KeyCode>>, mut playback: ResMut<Pla
     }
 }
 
-pub(crate) fn fast_forward(
-    mut lab: ResMut<Lab>,
-    mut playback: ResMut<Playback>,
-    mut shell: ResMut<Shell>,
-) {
-    if !playback.fast {
-        return;
+/// What fast-forward needs this frame.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Step {
+    Nothing,
+    /// Hand the lab to a worker thread.
+    Start,
+    /// Show the worker's latest counters.
+    Watch,
+    /// Take the lab back: the goal is reached, the player stopped it or left the screen.
+    Finish,
+}
+
+const fn step(wanted: bool, running: bool, done: bool) -> Step {
+    match (wanted, running) {
+        (true, true) if !done => Step::Watch,
+        (_, true) => Step::Finish,
+        (true, false) => Step::Start,
+        (false, false) => Step::Nothing,
     }
-    if let Some(notice) = forward(&mut lab, &mut playback) {
-        shell.notice = Some(notice);
+}
+
+/// Keeps the fast-forward worker in step with what the player asked for. Runs every
+/// frame, also outside the lab screen: leaving it has to bring the lab back.
+pub(crate) fn fast_forward(world: &mut World) {
+    let playback = *world.resource::<Playback>();
+    let on_screen = world.resource::<Shell>().screen == Screen::Lab;
+    let done = world.get_resource::<Forward>().map(|forward| forward.worker.is_done());
+    match step(playback.fast && on_screen, done.is_some(), done.unwrap_or(false)) {
+        Step::Nothing => {}
+        Step::Start => start(world, playback),
+        Step::Watch => watch(world),
+        Step::Finish => finish(world),
+    }
+}
+
+fn start(world: &mut World, playback: Playback) {
+    let locale = world.resource::<Shell>().locale;
+    let Some(lab) = world.remove_resource::<Lab>() else {
+        world.resource_mut::<Playback>().fast = false;
+        return;
+    };
+    match Worker::start(lab, Goal::of(playback), locale) {
+        Ok(worker) => {
+            let text = worker.status().text;
+            world.insert_resource(Forward { worker, text });
+        }
+        Err(lab) => {
+            // No thread to be had: the lab stays here and nothing is fast-forwarded.
+            world.insert_resource(*lab);
+            let mut stopped = world.resource_mut::<Playback>();
+            stopped.fast = false;
+            stopped.left = None;
+        }
+    }
+}
+
+fn watch(world: &mut World) {
+    let Some(status) = world.get_resource::<Forward>().map(|forward| forward.worker.status())
+    else {
+        return;
+    };
+    if world.resource::<Playback>().left != status.left {
+        world.resource_mut::<Playback>().left = status.left;
+    }
+    if let Some(mut forward) = world.get_resource_mut::<Forward>()
+        && forward.text != status.text
+    {
+        forward.text = status.text;
+    }
+}
+
+fn finish(world: &mut World) {
+    let Some(forward) = world.remove_resource::<Forward>() else { return };
+    let finished = forward.worker.finish();
+    let mut playback = world.resource_mut::<Playback>();
+    playback.fast = false;
+    playback.left = None;
+    playback.paused |= finished.as_ref().is_some_and(|finished| finished.notice.is_some());
+    match finished {
+        Some(Finished { lab, notice }) => {
+            world.insert_resource(lab);
+            if notice.is_some() {
+                world.resource_mut::<Shell>().notice = notice;
+            }
+        }
+        // The worker thread died and took the experiment with it: back to the menu.
+        None => world.resource_mut::<Shell>().screen = Screen::MainMenu,
     }
 }
 
@@ -238,41 +306,85 @@ mod tests {
         );
     }
 
-    fn lab() -> Lab {
+    #[test]
+    fn the_worker_is_started_watched_and_called_back_as_the_player_asks() {
+        assert_eq!(step(false, false, false), Step::Nothing, "watching: no worker needed");
+        assert_eq!(step(true, false, false), Step::Start, "fast-forward asked for");
+        assert_eq!(step(true, true, false), Step::Watch, "running: show its counters");
+        assert_eq!(step(true, true, true), Step::Finish, "its goal is reached");
+        assert_eq!(step(false, true, false), Step::Finish, "stopped, or the screen was left");
+        assert_eq!(step(false, true, true), Step::Finish, "both at once");
+    }
+
+    fn world(playback: Playback) -> World {
         let config = domain_experiment::ExperimentConfig {
             habitat: domain_habitat::HabitatId::OpenPlain.into(),
             ..domain_experiment::ExperimentConfig::default()
         };
-        Lab::new(1, config)
+        let mut shell = Shell::new(domain_i18n::Locale::En, &config);
+        shell.screen = Screen::Lab;
+        let mut world = World::new();
+        world.insert_resource(shell);
+        world.insert_resource(playback);
+        world.insert_resource(Lab::new(1, config));
+        world
     }
 
     #[test]
-    fn a_counted_fast_forward_runs_its_generations_then_pauses_and_says_so() {
-        let mut lab = lab();
-        let mut playback = Playback { fast: true, left: Some(10), ..Playback::default() };
-        assert_eq!(forward(&mut lab, &mut playback), None, "four of ten done: still running");
-        assert_eq!(playback.left, Some(6), "six to go");
-        assert_eq!(forward(&mut lab, &mut playback), None, "eight of ten");
-        let notice = forward(&mut lab, &mut playback);
-        assert_eq!(notice, Some(Notice::FastDone(10)), "the tenth generation ends it");
+    fn a_counted_fast_forward_takes_the_lab_away_and_brings_it_back_paused() {
+        let mut world = world(Playback { fast: true, left: Some(30), ..Playback::default() });
+        fast_forward(&mut world);
+        assert!(!world.contains_resource::<Lab>(), "the lab is with the worker");
+        assert!(
+            world.resource::<Forward>().text.starts_with("Fast-forward: "),
+            "counters to show from the first frame"
+        );
+        while world.contains_resource::<Forward>() {
+            fast_forward(&mut world);
+            std::thread::yield_now();
+        }
+        let generations = world.resource::<Lab>().experiment().chronicle().generations();
+        assert_eq!(generations, 30, "exactly the generations asked for");
+        let playback = *world.resource::<Playback>();
         assert_eq!(
             (playback.fast, playback.left, playback.paused),
             (false, None, true),
             "stopped and paused"
         );
-        assert_eq!(lab.experiment().chronicle().generations(), 10, "exactly ten were simulated");
+        assert_eq!(
+            world.resource::<Shell>().notice,
+            Some(crate::shell::Notice::FastDone(30)),
+            "and the player is told"
+        );
     }
 
     #[test]
-    fn fast_forward_without_a_count_stops_when_all_survive() {
-        let mut lab = lab();
-        let mut playback = Playback { fast: true, ..Playback::default() };
-        let notice = (0..200).find_map(|_| forward(&mut lab, &mut playback));
-        assert!(
-            matches!(notice, Some(Notice::AllSurvived(_))),
-            "the open plain is adapted to: {notice:?}"
-        );
-        assert!(!playback.fast && playback.paused, "stopped and paused: {playback:?}");
+    fn stopping_or_leaving_the_screen_brings_the_lab_back_at_once() {
+        let endless = Playback { fast: true, left: Some(u32::MAX), ..Playback::default() };
+        let mut stopped = world(endless);
+        fast_forward(&mut stopped);
+        stopped.resource_mut::<Playback>().fast = false;
+        fast_forward(&mut stopped);
+        assert!(stopped.contains_resource::<Lab>(), "Space or 6: the lab is back");
+        assert!(!stopped.resource::<Playback>().paused, "stopping does not pause");
+        assert_eq!(stopped.resource::<Shell>().notice, None, "and announces nothing");
+
+        let mut left = world(endless);
+        fast_forward(&mut left);
+        left.resource_mut::<Shell>().screen = Screen::Pause;
+        fast_forward(&mut left);
+        assert!(left.contains_resource::<Lab>(), "Esc: the lab is back before the menu needs it");
+        assert!(!left.contains_resource::<Forward>(), "no worker keeps running");
+        assert!(!left.resource::<Playback>().fast, "fast-forward is over");
+    }
+
+    #[test]
+    fn without_a_lab_fast_forward_switches_itself_off() {
+        let mut world = world(Playback { fast: true, ..Playback::default() });
+        world.remove_resource::<Lab>();
+        fast_forward(&mut world);
+        assert!(!world.resource::<Playback>().fast, "nothing to fast-forward");
+        assert!(!world.contains_resource::<Forward>(), "no worker started");
     }
 
     #[test]

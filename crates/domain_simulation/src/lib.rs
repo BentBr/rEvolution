@@ -9,7 +9,15 @@ use domain_genetics::Genome;
 use domain_habitat::Habitat;
 use domain_math::{Vec2, count, ratio};
 use domain_prng::Prng;
+use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
+
+/// The fewest Evolies one thread takes on: below this, handing work over costs more
+/// than doing it.
+const PARALLEL_GRAIN: usize = 16;
+/// How many Evoly-ticks a generation must still have for more than one core to pay
+/// off (measured: waking the other cores costs about as much as this much work).
+const PARALLEL_FROM: u64 = 250_000;
 
 /// How much of its pace a maximally vigorous Evoly gives up: strength is heavy.
 const VIGOR_DRAG: f32 = 0.5;
@@ -173,11 +181,28 @@ impl Generation {
         self.tick = self.tick.saturating_add(1);
     }
 
-    /// Fast-forwards to the end of the lifespan.
+    /// Fast-forwards to the end of the lifespan - on every core the machine has
+    /// when there is enough left to do.
+    ///
+    /// Evolies do not affect each other within a lifespan, so each one lives out
+    /// its remaining ticks on whichever thread picks it up. The result is the same
+    /// as stepping tick by tick, whatever the number of threads. (Once Evolies take
+    /// up space this no longer holds: see the crowding plan for the two-step tick.)
     pub fn run_to_end(&mut self, habitat: &Habitat) {
-        while !self.is_finished() {
-            self.step(habitat);
+        let (from, lifecycle) = (self.tick, self.lifecycle);
+        let live = |evoly: &mut Evoly| {
+            for tick in from..lifecycle.lifespan_ticks {
+                evoly.live_one_tick(tick, lifecycle, habitat);
+            }
+        };
+        let remaining = u64::from(lifecycle.lifespan_ticks.saturating_sub(from));
+        let work = remaining.saturating_mul(u64::from(count(self.evolies.len())));
+        if work >= PARALLEL_FROM {
+            self.evolies.par_iter_mut().with_min_len(PARALLEL_GRAIN).for_each(live);
+        } else {
+            self.evolies.iter_mut().for_each(live);
         }
+        self.tick = self.tick.max(lifecycle.lifespan_ticks);
     }
 
     /// The cull: everyone outside the refuge dies. Call once the lifespan is over;
@@ -417,5 +442,33 @@ mod tests {
                 "index and genome belong together"
             );
         }
+    }
+
+    #[test]
+    fn running_to_the_end_on_all_cores_equals_stepping_tick_by_tick() {
+        // 2 000 Evolies x 300 ticks: enough work for every core. The other tests of
+        // this file run small generations, on one core.
+        let mut prng = Prng::from_seed(21);
+        let genomes: Vec<Genome> = (0..2_000)
+            .map(|_| Genome::random(domain_genetics::LocusCount::new(6), &mut prng))
+            .collect();
+        let habitat = HabitatId::Chicane.build();
+        let spawn =
+            || Generation::spawn(genomes.clone(), &habitat, LIFECYCLE, &mut Prng::from_seed(3));
+        let (mut stepped, mut parallel, mut resumed) = (spawn(), spawn(), spawn());
+        while !stepped.is_finished() {
+            stepped.step(&habitat);
+        }
+        parallel.run_to_end(&habitat);
+        assert_eq!(parallel, stepped, "every position and arrival tick is identical");
+        assert_eq!(parallel.tick(), LIFECYCLE.lifespan_ticks, "the lifespan is over");
+        // Started mid-lifespan, as fast-forward does with the generation on screen.
+        for _ in 0..7 {
+            resumed.step(&habitat);
+        }
+        resumed.run_to_end(&habitat);
+        assert_eq!(resumed, stepped, "also when it takes over mid-lifespan");
+        resumed.run_to_end(&habitat);
+        assert_eq!(resumed, stepped, "and running a finished generation changes nothing");
     }
 }

@@ -45,9 +45,14 @@ habitat.pace_factor(position)` (impediments slow) -> `habitat.travel` -> inside 
 The plans are `docs/concept/13-predation-plan.md` and `docs/concept/14-crowding-plan.md`.
 
 - Per-Evoly state goes on `Evoly` (private fields + getters); it is never inherited.
-- Evolies currently update independently, in order. Interaction makes order matter: decide
-  the order explicitly (e.g. two-phase: everyone decides, then everyone resolves) and write
-  it down - "whatever the loop does" is not a rule.
+- Evolies currently update independently. `Generation::run_to_end` relies on that: above
+  `PARALLEL_FROM` Evoly-ticks it runs each Evoly's whole remaining lifespan on any core
+  (`rayon`), below it on one. `step` (watching) is always one tick on one core. The test
+  `running_to_the_end_on_all_cores_equals_stepping_tick_by_tick` pins the equality.
+- Interaction makes order matter and breaks the whole-lifespan run. The decided shape is the
+  two-step tick in `docs/concept/14-crowding-plan.md` ("Several cores"): everyone intends on
+  all cores, then moves are resolved on one core in a fixed turn order. Keep the
+  independent path for experiments without interaction.
 - Contact search must stay near-linear (spatial grid); 1 000 Evolies x 600 ticks x 10 000
   generations is the budget in `docs/concept/06-experiment-and-playback.md`.
 - Each rule gets a minimal test with hand-built genomes (see the `walker` helper).

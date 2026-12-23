@@ -42,6 +42,8 @@ pub(crate) enum Screen {
     HabitatNameDialog,
     /// The habitats that can be put on the creator's canvas.
     HabitatList,
+    /// Every habitat with a small picture, to choose one for the new experiment.
+    HabitatPicker,
     Achievements,
     /// Asks whether every unlocked achievement should really be removed.
     AchievementsReset,
@@ -56,6 +58,8 @@ pub(crate) enum UiAction {
     Load(usize),
     /// Put a habitat on the creator's canvas: built-in ones first, then the saved ones.
     LoadHabitat(usize),
+    /// Choose habitat number n of the picker for the new experiment.
+    PickHabitat(usize),
     SwitchLocale,
     Quit,
     /// Escape, or a "Back" button.
@@ -131,7 +135,9 @@ impl Shell {
         let leaving_lab = matches!(self.screen, Screen::Pause) && screen == Screen::MainMenu;
         let effects = match screen {
             Screen::MainMenu if leaving_lab => vec![Effect::LeaveLab],
-            Screen::Setup | Screen::Load | Screen::HabitatList => vec![Effect::RefreshLibrary],
+            Screen::Setup | Screen::Load | Screen::HabitatList | Screen::HabitatPicker => {
+                vec![Effect::RefreshLibrary]
+            }
             Screen::HabitatNameDialog => {
                 // Only a habitat that can be used gets a name.
                 if let Err(flaw) = self.creator.draft.build() {
@@ -157,6 +163,7 @@ impl Shell {
             Screen::Pause => Screen::Lab,
             Screen::HabitatNameDialog | Screen::HabitatList => Screen::Creator,
             Screen::AchievementsReset => Screen::Achievements,
+            Screen::HabitatPicker => Screen::Setup,
         };
         self.screen = back;
         Vec::new()
@@ -224,6 +231,11 @@ impl Shell {
                 .map_or_else(Vec::new, |(path, _)| vec![Effect::Load(path.clone())]),
             UiAction::LoadHabitat(index) => {
                 self.load_habitat(index);
+                Vec::new()
+            }
+            UiAction::PickHabitat(index) => {
+                self.form.pick_habitat(index, self.customs.len());
+                self.screen = Screen::Setup;
                 Vec::new()
             }
             UiAction::SwitchLocale => {
@@ -319,6 +331,7 @@ mod tests {
             (Screen::HabitatList, Screen::Creator),
             (Screen::Achievements, Screen::MainMenu),
             (Screen::AchievementsReset, Screen::Achievements),
+            (Screen::HabitatPicker, Screen::Setup),
             (Screen::MainMenu, Screen::MainMenu),
         ] {
             shell.screen = from;
@@ -610,5 +623,33 @@ mod tests {
         assert!(shell.achievements.is_empty(), "nothing is unlocked any more");
         assert_eq!(shell.screen, Screen::Achievements, "back on the list");
         assert_eq!(shell.notice, Some(Notice::AchievementsReset), "and it says so");
+    }
+
+    #[test]
+    fn choosing_a_picture_sets_the_habitat_of_the_new_experiment() {
+        let mut shell = shell();
+        shell.apply(UiAction::Open(Screen::Setup));
+        assert_eq!(
+            shell.apply(UiAction::Open(Screen::HabitatPicker)),
+            vec![Effect::RefreshLibrary],
+            "saved habitats are re-read for the pictures"
+        );
+        assert_eq!(shell.screen, Screen::HabitatPicker, "the pictures are open");
+        assert_eq!(shell.apply(UiAction::PickHabitat(3)), Vec::new(), "nothing from outside");
+        assert_eq!(shell.screen, Screen::Setup, "back in the form");
+        let effects = shell.apply(UiAction::Start);
+        let Some(Effect::Start(config)) = effects.first() else {
+            panic!("expected a start, got {effects:?}");
+        };
+        assert_eq!(config.habitat.name(), "Chicane", "the fourth habitat was chosen");
+
+        shell.screen = Screen::HabitatPicker;
+        shell.apply(UiAction::PickHabitat(99));
+        assert_eq!(
+            shell.screen,
+            Screen::Setup,
+            "a picture that is not there still closes the list"
+        );
+        assert_eq!(shell.form.habitat_index(), 3, "but changes nothing");
     }
 }

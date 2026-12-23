@@ -75,9 +75,8 @@ the extinction counter tell the story. Alternative: a reachability check with a 
 ## Technical
 
 ### 12. Fast-forward on a worker thread
-Fast-forward runs on the main thread, four generations per frame. Fine at 100 Evolies; at
-2 000 the window will stutter. A worker thread owning the experiment and reporting progress
-over a channel is the straightforward next step.
+Decided and built (2026-12-23): fast-forward runs on its own thread, and a generation uses
+several cores. See [06](06-experiment-and-playback.md).
 
 ### 13. Migrating old saves
 A save in another format is refused. Once a format change actually happens, decide whether to

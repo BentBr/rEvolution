@@ -62,6 +62,27 @@ impl Field {
     }
 }
 
+impl Field {
+    /// What the tooltip of this line explains.
+    pub(crate) const fn hint(self) -> Msg {
+        match self {
+            Self::Habitat => Msg::HintHabitat,
+            Self::Seed => Msg::HintSeed,
+            Self::Founders => Msg::HintFounders,
+            Self::Capacity => Msg::HintCapacity,
+            Self::Brood => Msg::HintBrood,
+            Self::Loci => Msg::HintLoci,
+            Self::LociLimit => Msg::HintLociLimit,
+            Self::GrowthChance => Msg::HintGrowthChance,
+            Self::GrowthBurst => Msg::HintGrowthBurst,
+            Self::Lifespan => Msg::HintLifespan,
+            Self::MutationRate => Msg::HintMutationRate,
+            Self::MutationStep => Msg::HintMutationStep,
+            Self::Ancestry => Msg::HintAncestry,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Step {
     Down,
@@ -133,6 +154,20 @@ impl SetupForm {
             step_percent: 5,
             ancestry: config.ancestry,
         }
+    }
+
+    /// Chooses habitat number `index` of the built-in ones followed by the `customs`
+    /// saved ones. An index beyond them changes nothing.
+    pub(crate) const fn pick_habitat(&mut self, index: usize, customs: usize) {
+        if index < HabitatId::ALL.len().saturating_add(customs) {
+            self.habitat = index;
+        }
+    }
+
+    /// The habitat chosen right now, as an index into the built-in ones followed by
+    /// the saved ones.
+    pub(crate) const fn habitat_index(&self) -> usize {
+        self.habitat
     }
 
     /// Steps one field. `customs` is the number of saved custom habitats on offer.

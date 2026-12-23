@@ -11,14 +11,23 @@ use bevy::input::keyboard::{Key, KeyboardInput};
 use bevy::prelude::*;
 use bevy::ui::{ComputedNode, UiGlobalTransform};
 use bevy::window::PrimaryWindow;
+use domain_habitat::Habitat;
 
 use super::pointer::Pointer;
+use super::tooltip::Hint;
+use super::view::miniature;
 use crate::shell::{Effect, Layout, Panel, Row, Shell, UiAction};
 
 const TITLE_SIZE: f32 = 40.0;
 const TEXT_SIZE: f32 = 20.0;
 const STEPPER_LABEL_WIDTH: f32 = 400.0;
 const STEPPER_VALUE_WIDTH: f32 = 220.0;
+/// How wide the small picture of a habitat is.
+const PREVIEW_WIDTH: f32 = 272.0;
+/// How many pictures fit side by side.
+const PREVIEWS_PER_LINE: f32 = 4.0;
+const PREVIEW_GAP: f32 = 14.0;
+const PREVIEW_PADDING: f32 = 8.0;
 
 const PANEL: Color = Color::srgba(0.05, 0.06, 0.08, 0.88);
 const BUTTON: Color = Color::srgb(0.20, 0.24, 0.32);
@@ -65,15 +74,87 @@ fn row(parent: &mut ChildSpawnerCommands, row: &Row) {
             parent.spawn(label(text, TEXT_SIZE, DIM));
         }
         Row::Button(caption, action) => button(parent, caption, *action),
-        Row::Stepper { label: name, value, down, up } => {
+        Row::Stepper { label: name, value, down, up, hint, open } => {
             let line =
                 Node { align_items: AlignItems::Center, column_gap: Val::Px(10.0), ..default() };
-            parent.spawn(line).with_children(|line| {
+            parent.spawn((line, Hint(hint.clone()))).with_children(|line| {
                 fixed_width(line, name, STEPPER_LABEL_WIDTH, false);
                 button(line, "<", *down);
-                fixed_width(line, value, STEPPER_VALUE_WIDTH, true);
+                match open {
+                    Some(action) => wide_button(line, value, *action),
+                    None => fixed_width(line, value, STEPPER_VALUE_WIDTH, true),
+                }
                 button(line, ">", *up);
             });
+        }
+        Row::Preview { caption, action, habitat } => preview(parent, caption, *action, habitat),
+    }
+}
+
+/// A button as wide as a stepper's value, so the line keeps its shape.
+fn wide_button(parent: &mut ChildSpawnerCommands, caption: &str, action: UiAction) {
+    let node = Node {
+        width: Val::Px(STEPPER_VALUE_WIDTH),
+        justify_content: JustifyContent::Center,
+        padding: UiRect::axes(Val::Px(0.0), Val::Px(7.0)),
+        ..default()
+    };
+    parent.spawn((Clickable(action), node, BackgroundColor(BUTTON))).with_children(|inside| {
+        inside.spawn(label(caption, TEXT_SIZE, INK));
+    });
+}
+
+/// A habitat as a small picture with its name below; the whole card is the button.
+fn preview(parent: &mut ChildSpawnerCommands, caption: &str, action: UiAction, habitat: &Habitat) {
+    let (patches, height) = miniature(habitat, PREVIEW_WIDTH);
+    let card = Node { padding: UiRect::all(Val::Px(PREVIEW_PADDING)), ..column(6.0) };
+    parent.spawn((Clickable(action), card, BackgroundColor(BUTTON))).with_children(|card| {
+        let canvas = Node {
+            width: Val::Px(PREVIEW_WIDTH),
+            height: Val::Px(height),
+            overflow: Overflow::clip(),
+            ..default()
+        };
+        card.spawn(canvas).with_children(|canvas| {
+            for (layer, [left, top, width, tall]) in patches {
+                let patch = Node {
+                    position_type: PositionType::Absolute,
+                    left: Val::Px(left),
+                    top: Val::Px(top),
+                    width: Val::Px(width),
+                    height: Val::Px(tall),
+                    ..default()
+                };
+                canvas.spawn((patch, BackgroundColor(layer.color())));
+            }
+        });
+        card.spawn(label(caption, TEXT_SIZE, INK));
+    });
+}
+
+/// The rows of a panel: pictures that follow each other side by side, the rest one per line.
+fn rows(parent: &mut ChildSpawnerCommands, entries: &[Row]) {
+    let is_picture = |entry: &Row| matches!(entry, Row::Preview { .. });
+    for group in entries.chunk_by(|left, right| is_picture(left) && is_picture(right)) {
+        if group.first().is_some_and(is_picture) {
+            let card = PREVIEW_PADDING.mul_add(2.0, PREVIEW_WIDTH);
+            let gallery = Node {
+                flex_wrap: FlexWrap::Wrap,
+                justify_content: JustifyContent::Center,
+                column_gap: Val::Px(PREVIEW_GAP),
+                row_gap: Val::Px(PREVIEW_GAP),
+                max_width: Val::Px((card + PREVIEW_GAP) * PREVIEWS_PER_LINE),
+                ..default()
+            };
+            parent.spawn(gallery).with_children(|gallery| {
+                for entry in group {
+                    row(gallery, entry);
+                }
+            });
+        } else {
+            for entry in group {
+                row(parent, entry);
+            }
         }
     }
 }
@@ -98,9 +179,7 @@ fn spawn_center(commands: &mut Commands, panel: &Panel) {
     commands.spawn((MenuRoot, screen)).with_children(|screen| {
         let card = Node { padding: UiRect::all(Val::Px(28.0)), ..column(10.0) };
         screen.spawn((card, BackgroundColor(PANEL))).with_children(|card| {
-            for entry in &panel.rows {
-                row(card, entry);
-            }
+            rows(card, &panel.rows);
         });
     });
 }

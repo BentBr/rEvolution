@@ -71,6 +71,9 @@ messages! {
         FieldLifespan, FieldMutationRate, FieldMutationStep, FieldAncestry,
         AncestryOff, AncestryNote, AncestryTree,
         HabitatOpenPlain, HabitatTheMire, HabitatTheWall, HabitatChicane,
+        HabitatPickTitle, HintHabitat, HintSeed, HintFounders, HintCapacity, HintBrood, HintLoci,
+        HintLociLimit, HintGrowthChance, HintGrowthBurst, HintLifespan, HintMutationRate,
+        HintMutationStep, HintAncestry,
     ];
     "saves" => [
         NoSaves, SaveEntry, PausedTitle, Resume, SaveExperiment, MainMenu, NameLabel, NameHint,

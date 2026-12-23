@@ -9,6 +9,7 @@ pub(crate) mod menu;
 pub(crate) mod playback;
 pub(crate) mod pointer;
 pub(crate) mod screenshot;
+pub(crate) mod tooltip;
 pub(crate) mod view;
 
 use bevy::prelude::*;
@@ -28,7 +29,7 @@ pub(crate) fn font(size: f32) -> TextFont {
 /// read the pointer, turn input into actions, carry out their effects, then draw.
 pub(crate) fn plugin(app: &mut App) {
     app.insert_resource(Time::<Fixed>::from_hz(f64::from(TICKS_PER_SECOND)))
-        .add_systems(Startup, (view::setup, hud::setup))
+        .add_systems(Startup, (view::setup, hud::setup, tooltip::setup))
         .add_systems(FixedUpdate, playback::advance.run_if(playback::playing))
         .add_systems(
             Update,
@@ -37,12 +38,12 @@ pub(crate) fn plugin(app: &mut App) {
                 menu::clicks,
                 menu::keys,
                 creator::input,
-                (playback::controls, playback::fast_forward, view::select, view::trace)
-                    .chain()
-                    .run_if(playback::playing),
+                (playback::controls, view::select, view::trace).chain().run_if(playback::playing),
+                playback::fast_forward,
                 effects::perform,
                 awards::record,
                 menu::render,
+                tooltip::follow,
                 view::frame,
                 view::draw_stage,
                 view::sync,

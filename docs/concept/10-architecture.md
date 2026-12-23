@@ -52,7 +52,9 @@ machine. Concretely:
 - Randomness: only through `domain_prng::Prng`, passed in explicitly. Its output is pinned by
   a golden-value test and by the published xoshiro256++ reference vector.
 - No wall clock, no environment variables, no thread-dependent ordering, no `HashMap`
-  iteration order in anything that affects results.
+  iteration order in anything that affects results. Threads are allowed where the result
+  cannot depend on them: `domain_simulation` runs independent Evolies on several cores
+  (`rayon`), and a test compares that with stepping on one.
 - Integer ↔ float conversion goes through `domain_math::ratio` / `count` — the one place an
   `as` cast is allowed.
 

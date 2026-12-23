@@ -48,8 +48,6 @@ Not in M0: predation, energy, background fast-forward, any menu or chart.
 
 ## M2 — Long runs
 
-- Fast-forward by a fixed amount: next 100 / 1 000 / 10 000 generations, with progress.
-- A worker thread, so large populations do not stutter the window.
 - Restart with the same seed; restart with a new seed.
 - Autosave.
 

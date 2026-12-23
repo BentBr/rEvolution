@@ -28,6 +28,9 @@ An experiment is fully defined by these values. Same values → same history.
 By default the population starts at its ceiling: 100 founders, never more than 100.
 
 Every setting is chosen in the **setup screen** when a new experiment is started [built].
+Each line explains itself in a **tooltip** while the pointer rests on it [built]. A click on
+the habitat's name opens **all habitats as small pictures** - the built-in ones, then the
+saved ones, the chosen one marked; a click on a picture chooses it [built].
 The command-line flags (`game_app --help`) preset that screen, and define the experiment for
 headless runs; fecundity and mutation have no flags.
 
@@ -100,8 +103,11 @@ number is typed (Backspace corrects, at most 1 000 000), Enter starts, Esc, Spac
 empty answer cancel. The display counts the remaining generations down; when they are done
 it pauses and names the generation reached, whoever survived.
 
-It runs on the main thread, four generations per frame, so the window stays responsive at the
-default population. Planned [M2]: a worker thread for large populations.
+Fast-forward runs **on its own thread** [built]: the window hands the experiment over, keeps
+drawing, and only shows the counters the worker reports. Stopping (6, Space, a speed key, or
+leaving the screen with Esc) waits for the generation being simulated to end and takes the
+experiment back - always at a generation boundary. Achievements earned on the way are
+announced when it returns.
 
 ### 3. Headless on the command line [built]
 
@@ -120,10 +126,19 @@ integration tests exercise the whole stack.
 | 1 000 generations | 6 × 10⁸ | a few seconds |
 | 10 000 generations | 6 × 10⁹ | under a minute |
 
-Predation [M3] adds neighbour lookups. The budget stays; a spatial grid keeps contact checks
-near-linear. If one thread stops being enough, generations cannot be parallelised (each needs
-the previous), but *replicate experiments* with different seeds can — see
-[measurement](07-measurement.md).
+**Several cores** [built]: generations cannot be parallelised (each needs the previous), but
+the Evolies of one generation can - they do not affect each other within a lifespan, so each
+lives out its lifespan on whichever core picks it up, and the result is identical to the
+single-thread run on every machine. A generation with fewer than 250 000 Evoly-ticks left
+(about 400 Evolies at 20 s) stays on one core: handing the work over would cost more than
+doing it. Measured on the development machine (10 cores), 300 generations on The Wall:
+100 Evolies 0.08 s (one core), 1 000 Evolies 1.10 s -> 0.21 s, 5 000 Evolies 6.05 s -> 0.79 s.
+This applies to fast-forward and to headless runs; watching at 1x-20x steps tick by tick.
+
+Predation and crowding [M3] make Evolies affect each other. The budget stays; a spatial grid
+keeps contact checks near-linear, and the tick becomes two steps so several cores can still
+be used - see the [crowding plan](14-crowding-plan.md). *Replicate experiments* with different
+seeds can always run side by side — see [measurement](07-measurement.md).
 
 ## Saving [built]
 
