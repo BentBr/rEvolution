@@ -23,19 +23,29 @@ use std::path::Path;
 
 pub use binary::BINARY;
 use domain_achievements::AchievementId;
-use domain_experiment::Experiment;
+use domain_experiment::{Experiment, ExperimentConfig};
 use domain_simulation::Generation;
 pub use library::{Library, SavedHabitat, Unlocked, file_stem};
 use serde::{Deserialize, Serialize};
-pub use settings::{DisplayMode, Level, RESOLUTIONS, Settings, UI_SCALE_MAX, UI_SCALE_MIN};
+pub use settings::{
+    DisplayMode, Level, RESOLUTIONS, Settings, UI_SCALE_MAX, UI_SCALE_MIN, WINDOW_MAX, WINDOW_MIN,
+};
 use thiserror::Error;
 
-/// Layout version of the binary files.
+/// Layout version of the saved experiments.
 ///
 /// **Raise it with every change to a stored type** - a field added, removed,
-/// reordered or retyped anywhere inside a saved experiment or the achievements. Files of another format are refused and removed. A test pins
-/// the layout and fails when this was forgotten.
-pub const SAVE_FORMAT: u32 = 2;
+/// reordered or retyped anywhere inside a saved experiment. Files of another format
+/// are refused and removed. A test pins the layout and fails when this was forgotten.
+pub const SAVE_FORMAT: u32 = 3;
+/// Layout version of the achievements file.
+///
+/// It has its own number so that a new layout of the saves does not cost the player
+/// what they unlocked. An achievement is stored as its position in `AchievementId`:
+/// appending one changes nothing here.
+pub const ACHIEVEMENTS_FORMAT: u32 = 2;
+/// Layout version of the career file: what the player did over all experiments.
+pub const CAREER_FORMAT: u32 = 1;
 /// Layout version of the custom habitat files (JSON).
 pub const HABITAT_FORMAT: u32 = 1;
 /// Layout version of the settings file (JSON).
@@ -80,6 +90,31 @@ impl SaveGame {
             achievements,
         }
     }
+}
+
+/// What the player did over all experiments, beyond the achievements themselves.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct Career {
+    /// The [`fingerprint`] of every experiment that reached total adaptation.
+    pub adapted: BTreeSet<u64>,
+}
+
+/// A number that stands for an experiment's seed and settings.
+///
+/// The same for the same experiment, different (for all practical purposes) for any
+/// other. FNV-1a over the stored form of the settings, so it does not depend on the
+/// machine.
+///
+/// A release that changes what the settings hold changes the numbers: an experiment
+/// adapted before and again after it then counts twice.
+#[must_use]
+pub fn fingerprint(config: &ExperimentConfig) -> u64 {
+    postcard::to_allocvec(config)
+        .unwrap_or_default()
+        .iter()
+        .fold(0xcbf2_9ce4_8422_2325, |hash, byte| {
+            (hash ^ u64::from(*byte)).wrapping_mul(0x0000_0100_0000_01b3)
+        })
 }
 
 /// What a listing shows of a save file, read without loading the whole experiment.
@@ -144,7 +179,7 @@ fn write_json<T: Serialize>(path: &Path, value: &T) -> Result<(), PersistenceErr
 /// # Errors
 /// [`PersistenceError::Io`] when the file cannot be written.
 pub fn save(path: &Path, game: &SaveGame) -> Result<(), PersistenceError> {
-    binary::write(path, game, true)
+    binary::write(path, game, SAVE_FORMAT)
 }
 
 /// Reads a save file. A missing file is not an error: it yields `None`.
@@ -155,7 +190,7 @@ pub fn save(path: &Path, game: &SaveGame) -> Result<(), PersistenceError> {
 /// [`PersistenceError::Encoding`] when its content is not a valid save,
 /// [`PersistenceError::Incompatible`] when it was written in another format.
 pub fn load(path: &Path) -> Result<Option<SaveGame>, PersistenceError> {
-    Ok(binary::read(path)?.map(|(game, _)| game))
+    Ok(binary::read(path, SAVE_FORMAT)?.map(|(game, _)| game))
 }
 
 /// Reads only the summary of a save file.
@@ -163,5 +198,6 @@ pub fn load(path: &Path) -> Result<Option<SaveGame>, PersistenceError> {
 /// # Errors
 /// As [`load`].
 pub fn summary(path: &Path) -> Result<Option<SaveSummary>, PersistenceError> {
-    Ok(binary::read::<SaveSummary>(path)?.map(|(found, bytes)| SaveSummary { bytes, ..found }))
+    Ok(binary::read::<SaveSummary>(path, SAVE_FORMAT)?
+        .map(|(found, bytes)| SaveSummary { bytes, ..found }))
 }

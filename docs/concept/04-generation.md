@@ -19,6 +19,12 @@ A habitat is 1600 × 900 units; `+x` is east, `+y` is north. It consists of:
 - **barriers** — solid rectangles,
 - **impediments** — rectangles that can be crossed, but slowly: inside one an Evoly keeps
   35 % of its pace. Going around can be faster than going through.
+- **tar pits** — impediments that also kill. They slow exactly like an impediment, and an
+  Evoly that has spent **2 seconds of its life** inside tar pits (60 ticks, added up over
+  all visits and all pits) dies on the spot: it is **mired**. A mired Evoly stays where it
+  died and does not count as a survivor, even if the tar lies inside the refuge. This is a
+  plain rule of the habitat that every Evoly meets alike - no score, no closeness. None of
+  the built-in habitats has a tar pit; they are drawn in the habitat creator.
 
 ### Built-in habitats
 
@@ -40,7 +46,9 @@ out the far side — are a deliberate later difficulty step [planned M5].
 3. **Pace** = stride × (1 − 0.5 × vigor). Stride is 6 units per tick.
 4. **Move** by `thrust × pace`, **sliding** along anything in the way: try the full step;
    if blocked, try the east–west part alone; then the north–south part alone; else stay.
-5. **Shelter check**: inside the refuge → keep (or set) `arrival_tick`; outside → clear it.
+5. **Tar**: inside a tar pit → one more tick in tar; with the 60th the Evoly is mired: it
+   stops for good and is dead at the cull wherever it lies.
+6. **Shelter check**: inside the refuge → keep (or set) `arrival_tick`; outside → clear it.
 
 Evolies do not collide with each other; many can share a spot. (Contact matters only for
 predation.)
@@ -56,9 +64,9 @@ the canvas.
 | Tool | Drag does |
 |---|---|
 | Nursery, Refuge | draws the zone; the previous one is replaced |
-| Barrier, Impediment | adds one |
+| Barrier, Impediment, Tar pit | adds one |
 | Move | drags the piece under the pointer; it stops at the habitat edge |
-| Erase | a click removes a barrier or impediment |
+| Erase | a click removes a barrier, impediment or tar pit |
 
 **Load habitat** puts a habitat on the canvas to be changed: any saved one, or a built-in
 one as a starting point. A saved habitat is saved again under its own name, which replaces

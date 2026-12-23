@@ -1,0 +1,25 @@
+# Українська (uk) - hud.
+# The keys are the `Msg` variants of this area in snake_case (`messages.rs`).
+# {0}, {1}, ... are filled in by the game; every language uses the same ones.
+
+paused = "пауза"
+hud_last = "останнє покоління: вижило {0} з {1}"
+hud_last_none = "останнє покоління: -"
+hud_best = "найбільше вцілілих: {0} з {1} (покоління {2} загалом)"
+hud_best_none = "найбільше вцілілих: -"
+hud_adaptation = "повна адаптація: покоління {0} загалом, смертей до того: {1}"
+hud_adaptation_none = "повна адаптація: ще ні"
+top_seed = "Зерно {0}"
+top_generation = "Покоління {0}"
+top_overall = "{0} загалом"
+top_life = "{0} з {1} с"
+top_refuge = "{0} з {1}"
+top_refuge_label = "у прихистку"
+top_extinctions = "вимирання"
+top_deaths = "смерті"
+chart_caption = "Вцілілі, усі покоління ({0})"
+chart_last = "востаннє {0} з {1}"
+control_until = "Доки всі не виживуть"
+control_skip = "Пропустити покоління"
+control_stop = "Стоп"
+control_settings = "Усі налаштування"

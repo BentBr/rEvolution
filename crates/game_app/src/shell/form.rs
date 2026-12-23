@@ -1,6 +1,6 @@
 //! The new-experiment form: whole numbers the player steps up and down.
 
-use domain_experiment::{AncestryRecord, ExperimentConfig, HabitatChoice};
+use domain_experiment::{AncestryRecord, ExperimentConfig, HabitatChoice, seed_text};
 use domain_genetics::{Burst, Growth, LocusCount, MutationConfig};
 use domain_habitat::HabitatId;
 use domain_i18n::{Locale, Msg};
@@ -13,25 +13,54 @@ use super::field::{Field, Step, preset_name};
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct SetupForm {
     /// Index into the built-in habitats followed by the saved custom ones.
-    habitat: usize,
-    seed: u64,
-    founders: u32,
-    capacity: u32,
-    brood: u32,
-    loci: u8,
+    pub(super) habitat: usize,
+    pub(super) seed: u64,
+    pub(super) founders: u32,
+    pub(super) capacity: u32,
+    pub(super) brood: u32,
+    pub(super) loci: u8,
     /// The most motor genes a genome may grow to; growth is off while it equals `loci`.
-    loci_limit: u8,
-    growth_percent: u32,
+    pub(super) loci_limit: u8,
+    pub(super) growth_percent: u32,
     /// Index into [`BURSTS`].
-    burst: usize,
-    lifespan: u32,
-    rate_percent: u32,
-    step_percent: u32,
-    ancestry: AncestryRecord,
+    pub(super) burst: usize,
+    pub(super) lifespan: u32,
+    pub(super) rate_percent: u32,
+    pub(super) step_percent: u32,
+    pub(super) ancestry: AncestryRecord,
 }
 
 /// The choices for how many genes are gained at once.
-const BURSTS: [Burst; 4] = [Burst::One, Burst::Several(2), Burst::Several(3), Burst::UpTo(3)];
+pub(super) const BURSTS: [Burst; 4] =
+    [Burst::One, Burst::Several(2), Burst::Several(3), Burst::UpTo(3)];
+
+/// Why a typed value was not taken over.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Refused {
+    /// Not a whole number between these two, both included.
+    OutOfRange(u32, u32),
+    /// Not a seed: one to ten letters and digits.
+    NoSeed,
+}
+
+/// How many genes are gained at once, as the form writes it.
+pub(super) fn burst_text(burst: Burst, locale: Locale) -> String {
+    match burst {
+        Burst::One => 1.to_string(),
+        Burst::Several(count) => count.to_string(),
+        Burst::UpTo(most) => Msg::GrowthRandom.with(locale, &[&most.to_string()]),
+    }
+}
+
+/// What is recorded about where an Evoly comes from, as the form writes it.
+pub(super) fn ancestry_text(ancestry: AncestryRecord, locale: Locale) -> String {
+    let msg = match ancestry {
+        AncestryRecord::Off => Msg::AncestryOff,
+        AncestryRecord::Note => Msg::AncestryNote,
+        AncestryRecord::Tree => Msg::AncestryTree,
+    };
+    msg.text(locale).to_owned()
+}
 
 fn stepped(value: u32, step: Step, by: u32, min: u32, max: u32) -> u32 {
     match step {
@@ -94,37 +123,23 @@ impl SetupForm {
                 };
                 self.habitat = if moved >= choices { 0 } else { moved };
             }
-            Field::Seed => {
-                self.seed = match step {
-                    Step::Down => self.seed.saturating_sub(1),
-                    Step::Up => self.seed.saturating_add(1),
+            Field::Founders
+            | Field::Capacity
+            | Field::Brood
+            | Field::Loci
+            | Field::LociLimit
+            | Field::GrowthChance
+            | Field::Lifespan
+            | Field::MutationRate
+            | Field::MutationStep => {
+                let by = match field {
+                    Field::Founders | Field::Capacity => 10,
+                    Field::Lifespan => 5,
+                    _ => 1,
                 };
-            }
-            Field::Founders => {
-                self.founders = stepped(self.founders, step, 10, 10, 1000);
-                // The population can never exceed the carrying capacity, founders included.
-                self.capacity = self.capacity.max(self.founders);
-            }
-            Field::Capacity => {
-                self.capacity = stepped(self.capacity, step, 10, 10, 2000);
-                self.founders = self.founders.min(self.capacity);
-            }
-            Field::Brood => self.brood = stepped(self.brood, step, 1, 1, 8),
-            Field::Loci => {
-                let loci =
-                    stepped(u32::from(self.loci), step, 1, 1, u32::from(LocusCount::MAX.get()));
-                self.loci = u8::try_from(loci).unwrap_or(self.loci);
-                // A genome cannot start longer than it may ever get.
-                self.loci_limit = self.loci_limit.max(self.loci);
-            }
-            Field::LociLimit => {
-                let most = u32::from(LocusCount::MAX.get());
-                let limit =
-                    stepped(u32::from(self.loci_limit), step, 1, u32::from(self.loci), most);
-                self.loci_limit = u8::try_from(limit).unwrap_or(self.loci_limit);
-            }
-            Field::GrowthChance => {
-                self.growth_percent = stepped(self.growth_percent, step, 1, 0, 100);
+                if let (Some(now), Some((min, max))) = (self.number(field), self.range(field)) {
+                    self.set_number(field, stepped(now, step, by, min, max));
+                }
             }
             Field::GrowthBurst => {
                 let moved = match step {
@@ -135,9 +150,8 @@ impl SetupForm {
                 };
                 self.burst = if moved >= BURSTS.len() { 0 } else { moved };
             }
-            Field::Lifespan => self.lifespan = stepped(self.lifespan, step, 5, 5, 120),
-            Field::MutationRate => self.rate_percent = stepped(self.rate_percent, step, 1, 0, 100),
-            Field::MutationStep => self.step_percent = stepped(self.step_percent, step, 1, 0, 50),
+            // A seed is typed or rolled.
+            Field::Seed => {}
             Field::Ancestry => {
                 self.ancestry = match (self.ancestry, step) {
                     (AncestryRecord::Off, Step::Up) | (AncestryRecord::Tree, Step::Down) => {
@@ -190,26 +204,18 @@ impl SetupForm {
                 HabitatChoice::Preset(id) => preset_name(id).text(locale).to_owned(),
                 HabitatChoice::Custom { name, .. } => name,
             },
-            Field::Seed => self.seed.to_string(),
+            Field::Seed => seed_text(self.seed),
             Field::Founders => self.founders.to_string(),
             Field::Capacity => self.capacity.to_string(),
             Field::Brood => self.brood.to_string(),
             Field::Loci => self.loci.to_string(),
             Field::LociLimit => self.loci_limit.to_string(),
             Field::GrowthChance => self.growth_percent.to_string(),
-            Field::GrowthBurst => match self.burst() {
-                Burst::One => 1.to_string(),
-                Burst::Several(count) => count.to_string(),
-                Burst::UpTo(most) => Msg::GrowthRandom.with(locale, &[&most.to_string()]),
-            },
+            Field::GrowthBurst => burst_text(self.burst(), locale),
             Field::Lifespan => self.lifespan.to_string(),
             Field::MutationRate => self.rate_percent.to_string(),
             Field::MutationStep => self.step_percent.to_string(),
-            Field::Ancestry => match self.ancestry {
-                AncestryRecord::Off => Msg::AncestryOff.text(locale).to_owned(),
-                AncestryRecord::Note => Msg::AncestryNote.text(locale).to_owned(),
-                AncestryRecord::Tree => Msg::AncestryTree.text(locale).to_owned(),
-            },
+            Field::Ancestry => ancestry_text(self.ancestry, locale),
         }
     }
 
@@ -284,13 +290,13 @@ mod tests {
             form.adjust(Field::Lifespan, Step::Down, 0);
             form.adjust(Field::Brood, Step::Up, 0);
             form.adjust(Field::Loci, Step::Up, 0);
-            form.adjust(Field::Seed, Step::Down, 0);
         }
         let config = form.config(&[]);
         assert_eq!(config.lifespan_seconds, 5, "lower limit");
         assert_eq!(config.reproduction.max_brood, 8, "upper limit");
-        assert_eq!(config.loci, LocusCount::MAX, "sixteen loci at most");
-        assert_eq!(config.seed, 0, "the seed stops at zero");
+        assert_eq!(config.loci, LocusCount::MAX, "a hundred loci at most");
+        form.adjust(Field::Seed, Step::Up, 0);
+        assert_eq!(form.config(&[]).seed, config.seed, "a seed is typed or rolled, not stepped");
     }
 
     #[test]
@@ -384,10 +390,10 @@ mod tests {
             Growth { chance: 0.06, limit: LocusCount::new(7), burst: Burst::One },
             "limit 7, six percent, one gene at a time"
         );
-        for _ in 0..20 {
+        for _ in 0..120 {
             form.adjust(Field::LociLimit, Step::Up, 0);
         }
-        assert_eq!(form.value(Field::LociLimit, Locale::En, &[]), "16", "sixteen is the most");
+        assert_eq!(form.value(Field::LociLimit, Locale::En, &[]), "100", "a hundred is the most");
     }
 
     #[test]

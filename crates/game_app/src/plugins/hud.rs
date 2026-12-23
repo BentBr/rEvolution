@@ -17,7 +17,6 @@ use super::theme::Icon;
 use crate::lab::{Lab, Playback, Speed};
 use crate::readout::{self, Summary, Tile};
 use crate::shell::{Screen, Shell};
-use crate::texts;
 
 /// Height of the bar on top, width of the sidebar and height of the controls, at the
 /// designed window size.
@@ -42,7 +41,7 @@ pub(crate) enum Slot {
     TileLabel(usize),
     /// Beside the lifespan bar: time and pace.
     Life,
-    /// Above the chart: what it shows - or a notice, or the question for a number.
+    /// Above the chart: what it shows - or a notice.
     Caption,
     /// Above the chart, right: how the last generation went.
     Last,
@@ -50,6 +49,7 @@ pub(crate) enum Slot {
     Until,
     Skip,
     Stop,
+    Settings,
     FastTitle,
     FastGeneration,
     FastLines,
@@ -76,7 +76,7 @@ pub(crate) struct Shown {
     life: String,
     caption: String,
     last: String,
-    buttons: [String; 3],
+    buttons: [String; 4],
     fast: Option<Summary>,
 }
 
@@ -94,7 +94,7 @@ impl Shown {
         }
         let locale = shell.locale;
         let notice = shell.notice.as_ref().map(|notice| notice.text(locale));
-        let buttons = [Msg::ControlUntil, Msg::ControlSkip, Msg::ControlStop]
+        let buttons = [Msg::ControlUntil, Msg::ControlSkip, Msg::ControlStop, Msg::ControlSettings]
             .map(|caption| caption.text(locale).to_owned());
         let fast = playback.fast.then(|| {
             forward.cloned().or_else(|| lab.map(|lab| readout::summary(lab, playback.left, locale)))
@@ -105,9 +105,8 @@ impl Shown {
         }
         let Some(lab) = lab else { return Self::default() };
         let (caption, last) = readout::captions(lab, locale);
-        // A question or a notice takes the place of the chart's caption.
-        let said = playback.entry.map(|typed| texts::entry(typed, locale)).or(notice);
-        let (caption, last) = said.map_or((caption, last), |said| (said, String::new()));
+        // A notice takes the place of the chart's caption.
+        let (caption, last) = notice.map_or((caption, last), |said| (said, String::new()));
         Self {
             tiles: readout::tiles(lab, locale).into(),
             life: readout::life(lab, playback, locale),
@@ -131,6 +130,7 @@ impl Shown {
             Slot::Until => self.buttons[0].clone(),
             Slot::Skip => self.buttons[1].clone(),
             Slot::Stop => self.buttons[2].clone(),
+            Slot::Settings => self.buttons[3].clone(),
             Slot::FastTitle => fast.map_or_default(|summary| summary.title.clone()),
             Slot::FastGeneration => fast.map_or_default(|summary| summary.generation.clone()),
             Slot::FastLines => fast.map_or_default(fast_lines),
@@ -223,7 +223,7 @@ mod tests {
         Lab::new(1, ExperimentConfig { habitat: HabitatId::OpenPlain.into(), ..Default::default() })
     }
 
-    const SLOTS: [Slot; 11] = [
+    const SLOTS: [Slot; 12] = [
         Slot::TileValue(0),
         Slot::TileLabel(0),
         Slot::Life,
@@ -232,6 +232,7 @@ mod tests {
         Slot::Until,
         Slot::Skip,
         Slot::Stop,
+        Slot::Settings,
         Slot::FastTitle,
         Slot::FastGeneration,
         Slot::FastLines,
@@ -266,7 +267,7 @@ mod tests {
     }
 
     #[test]
-    fn a_notice_or_the_question_for_a_number_takes_the_caption() {
+    fn a_notice_takes_the_caption_and_the_question_for_a_number_leaves_it_alone() {
         let lab = lab();
         let mut shell = shell(Screen::Lab);
         shell.locale = Locale::De;
@@ -277,7 +278,7 @@ mod tests {
         assert!(noted.text(Slot::Last).is_empty(), "and nothing beside it");
         let asking = Playback { entry: Some(25), ..Playback::default() };
         let asked = Shown::of(&shell, Some(&lab), asking, None);
-        assert!(asked.text(Slot::Caption).contains("25_"), "what was typed so far");
+        assert_eq!(asked, noted, "the question has a dialog of its own: the bars stay as they are");
     }
 
     #[test]

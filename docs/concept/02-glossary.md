@@ -12,7 +12,7 @@ are used identically in code, UI and docs. The middle column maps the original w
 | **Generation** | run | One lifespan of one population: birth → life → cull. Numbered from 1. |
 | **Lifespan** | timespan (seconds) | How long a generation lives before the cull. Configured in seconds. |
 | **Experiment** | simulation / set of runs | One population evolving through consecutive generations, fully defined by its settings and seed. |
-| **Seed** | — | The number all randomness derives from. Same seed + settings = same history. |
+| **Seed** | — | The number all randomness derives from, written as ten characters (digits and A-Z). Same seed + settings = same history. |
 | **Chronicle** | measurement | The record of every generation of an experiment. |
 | **Lineage** | — | The generations between two extinctions. The generation count starts at 1 with every lineage. |
 | **Census** | average / overall state | Average, lowest and highest value of every trait in a group of Evolies. |
@@ -26,6 +26,7 @@ are used identically in code, UI and docs. The middle column maps the original w
 | **Refuge** | finishing zone | The only place that survives the cull. (Biology: *refugium* — an area where a population survives a period of hostile conditions.) |
 | **Barrier** | obstacle | Solid ground Evolies cannot cross. |
 | **Impediment** | slow zone | Ground Evolies can cross, but only slowly. |
+| **Tar pit** | — | An impediment that also kills: an Evoly that has spent 2 seconds of its life in tar pits dies there. It is **mired**. |
 | **Habitat creator** | — | The editor in which habitats are drawn with the mouse. |
 | **Cull** | time runs out | The moment the lifespan ends: everyone outside the refuge dies. This is the *selection event*. |
 
@@ -88,9 +89,10 @@ are used identically in code, UI and docs. The middle column maps the original w
 - Compass words (west/east/north/south), never left/right/up/down: the habitat has a map, not a screen.
 - One term, one meaning. "Run" is retired; it is a *generation*.
 
-## German
+## Languages
 
-The window is available in German. The fixed terms:
+The window is available in English, German, French, Spanish, Italian, Portuguese, Dutch, Swedish, Polish and Ukrainian.
+The fixed German terms:
 
 | English | German |
 |---|---|
@@ -99,10 +101,12 @@ The window is available in German. The fixed terms:
 | refuge | Zuflucht |
 | barrier | Barriere |
 | impediment | Bremszone |
+| tar pit | Teergrube |
 | founders | Gründer |
 | carrying capacity | Kapazität |
 | vigor / aggression / altruism | Vitalität / Aggression / Altruismus |
 | extinction | Aussterben |
 | total adaptation | vollständige Anpassung |
 
-All texts live in `crates/domain_i18n/i18n/`: one folder per area, `en.toml` and `de.toml` in each.
+All texts live in `crates/domain_i18n/i18n/`: one folder per area, one file per language
+(`en.toml`, `de.toml`, `fr.toml`, ...) in each.

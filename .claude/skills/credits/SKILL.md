@@ -15,7 +15,10 @@ in the same commit as the thing they credit.
 |---|---|---|
 | A crate in `[workspace.dependencies]` | a row under "Built with": `` `name` ``, licence, link | its name in the "Built with" list |
 | A font | "Fonts": name, author, licence; the licence file goes beside the font in `assets/fonts/` | "Fonts" |
+| A flag for a new language (`assets/flags`) | already covered by the "Flags of the languages" line; drawn for the game, simplified | - |
 | Pictures, icons, a new folder under `assets/` | "Design and graphics": `` `assets/<folder>` ``, who made it, licence | "Graphics", if it is a new maker |
+| Pictures outside `assets/` (`packaging/icon`, `packaging/steam`) | the same table, with their folder | "Graphics", if it is a new maker |
+| A build-time crate (`winresource` in `crates/game_app/build.rs`) | "Built with", like any crate, saying it is build time only | "Built with" |
 | Music or sound | "Music and sound": title, author, licence, source | a new group with its own `Msg` heading |
 | A tool that wrote code or made content | "Made by" | "Made by" |
 

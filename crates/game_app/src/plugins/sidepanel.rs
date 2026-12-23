@@ -14,6 +14,7 @@ use super::art::facing;
 use super::bars::RunPanel;
 use super::hud::SIDE;
 use super::press::{Control, Press};
+use super::scroll::{GeneList, GeneScroll};
 use super::theme::{
     ABYSS, EVOLY, EVOLY_BRIGHT, Fonts, HULL, INK, Icon, KELP, LIFT, MIST, SHELL, WATER,
 };
@@ -228,7 +229,7 @@ fn temperament(parent: &mut ChildSpawnerCommands, kit: &Kit, rows: &[TraitRow]) 
     });
 }
 
-fn fill(parent: &mut ChildSpawnerCommands, kit: &Kit, model: &Sidebar) {
+fn fill(parent: &mut ChildSpawnerCommands, kit: &Kit, model: &Sidebar, scrolled: f32) {
     header(parent, kit, model);
     if let Some(shown) = &model.portrait {
         portrait(parent, kit, shown);
@@ -237,8 +238,18 @@ fn fill(parent: &mut ChildSpawnerCommands, kit: &Kit, model: &Sidebar) {
         parent.spawn(words(line, kit.fonts.text(12.0), MIST));
     }
     let height = if model.genes.len() > ROOMY { 28.0 } else { 38.0 };
-    let genes = Node { flex_direction: FlexDirection::Column, row_gap: Val::Px(4.0), ..default() };
-    parent.spawn(genes).with_children(|genes| {
+    // The list gives way when the genome is longer than the sidebar: it scrolls, and
+    // what stands below it stays in sight.
+    let genes = Node {
+        flex_direction: FlexDirection::Column,
+        row_gap: Val::Px(4.0),
+        flex_shrink: 1.0,
+        min_height: Val::Px(0.0),
+        overflow: Overflow::scroll_y(),
+        ..default()
+    };
+    let position = ScrollPosition(Vec2::new(0.0, scrolled));
+    parent.spawn((GeneList, genes, position)).with_children(|genes| {
         for row in &model.genes {
             gene(genes, kit, row, &model.compass, height);
         }
@@ -264,6 +275,7 @@ pub(crate) fn draw(
     fonts: Res<Fonts>,
     server: Res<AssetServer>,
     panels: Query<Entity, With<SidePanel>>,
+    scroll: Res<GeneScroll>,
     mut drawn: Local<Option<Sidebar>>,
 ) {
     let wanted = scene.lab().map(|lab| sidebar(lab, scene.locale()));
@@ -275,7 +287,7 @@ pub(crate) fn draw(
         let mut entity = commands.entity(panel);
         entity.despawn_related::<Children>();
         if let Some(model) = &wanted {
-            entity.with_children(|inside| fill(inside, &kit, model));
+            entity.with_children(|inside| fill(inside, &kit, model, scroll.0));
         }
     }
     *drawn = wanted;

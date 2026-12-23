@@ -13,7 +13,7 @@ Heredity: what an Evoly inherits and how copies differ. Depends on `domain_math`
 | File | Responsibility |
 |---|---|
 | `crates/domain_genetics/src/allele.rs` | `Allele`: a value clamped to `0..=1`; `NaN` becomes `0.5`. |
-| `crates/domain_genetics/src/genome.rs` | `MotorGene` (4 drives + span), `Temperament` (vigor, aggression, altruism), `Genome`, `LocusCount` (1..=16). |
+| `crates/domain_genetics/src/genome.rs` | `MotorGene` (4 drives + span), `Temperament` (vigor, aggression, altruism), `Genome`, `LocusCount` (1..=100, `LocusCount::MAX`). |
 | `crates/domain_genetics/src/mutation.rs` | `MutationConfig { rate, step }` and the per-allele copy operator. |
 | `crates/domain_genetics/src/lib.rs` | Re-exports. |
 

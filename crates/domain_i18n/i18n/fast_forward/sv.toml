@@ -1,0 +1,13 @@
+# Svenska (sv) - fast_forward.
+# The keys are the `Msg` variants of this area in snake_case (`messages.rs`).
+# {0}, {1}, ... are filled in by the game; every language uses the same ones.
+
+fast_title = "Snabbspolning: stannar nästa gång varje Evoly överlever (6 eller mellanslag stoppar)"
+fast_generation = "generation {0}"
+fast_reached = "Varje Evoly överlevde generation {0}"
+fast_title_counted = "Snabbspolning: {0} generationer kvar (6 eller mellanslag stoppar)"
+fast_done = "Snabbspolningen klar: generation {0} totalt"
+fast_entry = "Hur många generationer ska simuleras utan att visas?"
+fast_entry_hint = "Skriv ett tal. Enter startar, Esc avbryter."
+fast_entry_start = "Starta"
+fast_entry_cancel = "Avbryt"

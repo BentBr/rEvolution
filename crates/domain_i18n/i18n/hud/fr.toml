@@ -1,0 +1,25 @@
+# Français (fr) - hud.
+# The keys are the `Msg` variants of this area in snake_case (`messages.rs`).
+# {0}, {1}, ... are filled in by the game; every language uses the same ones.
+
+paused = "en pause"
+hud_last = "dernière génération : {0} sur {1} ont survécu"
+hud_last_none = "dernière génération : -"
+hud_best = "record de survivants : {0} sur {1} (génération {2} au total)"
+hud_best_none = "record de survivants : -"
+hud_adaptation = "adaptation totale : génération {0} au total, après {1} morts"
+hud_adaptation_none = "adaptation totale : pas encore"
+top_seed = "Graine {0}"
+top_generation = "Génération {0}"
+top_overall = "{0} au total"
+top_life = "{0} sur {1} s"
+top_refuge = "{0} sur {1}"
+top_refuge_label = "dans le refuge"
+top_extinctions = "extinctions"
+top_deaths = "morts"
+chart_caption = "Survivants, les {0} générations"
+chart_last = "{0} sur {1} la dernière fois"
+control_until = "Jusqu'à survie totale"
+control_skip = "Passer des générations"
+control_stop = "Arrêter"
+control_settings = "Tous les paramètres"

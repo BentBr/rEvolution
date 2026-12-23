@@ -13,7 +13,7 @@ Concept: `docs/concept/07-measurement.md`.
 
 | Type | Role |
 |---|---|
-| `GenerationRecord` | `generation`, `population`, `capacity`, `survivors`, `perished`, `eaten`. Derives `deaths`, `survival_rate`, `is_extinction`, `is_flawless`, `is_total_adaptation`. |
+| `GenerationRecord` | `generation`, `population`, `capacity`, `survivors`, `perished`, `eaten`, `mired` (died in a tar pit), `longest_genome` (most motor genes among the survivors, 0 without any). Derives `deaths` (perished + eaten + mired), `survival_rate`, `is_extinction`, `is_flawless`, `is_total_adaptation`. |
 | `Chronicle` | Ordered records. `generations`, `lineage_generations`, `total_deaths`, `extinctions`, `total_adaptation`, `current_stasis`, `latest`, `best`. |
 | `Adaptation` | First total-adaptation generation + deaths before it: the game's two headline numbers. |
 
@@ -31,15 +31,20 @@ Concept: `docs/concept/07-measurement.md`.
 ## Invariants
 
 - **Records are a save format.** `GenerationRecord` and `Chronicle` are serialized by
-  `infra_persistence`. Renaming or removing a field breaks existing saves: add fields with
-  `#[serde(default)]`, or raise the save format (`crate-infra-persistence` skill).
-- Records are plain counts; everything else is derived on demand. Do not store a derived value.
+  `infra_persistence` in a binary layout without field names: any field added, removed,
+  moved or retyped changes it. Raise `SAVE_FORMAT` (`crate-infra-persistence` skill).
+- Records are plain counts. Do not store a derived value: the chronicle keeps running
+  totals (`Totals`: deaths, extinctions, best, first total adaptation, stasis, lineage) that
+  `record` updates, so every query is O(1) however long the history is - but only the
+  records are serialized (`Stored`), and the totals are rebuilt from them on loading. The
+  test `the_totals_are_the_same_whether_recorded_or_read_from_the_records` pins that.
 - Totals use `u64`, per-generation counts `u32`, all arithmetic saturating.
 - 10 000 records must stay cheap: no per-Evoly data in a record. Gene-pool statistics
   (roadmap M4) are a fixed-size summary per generation, not a population dump.
 
 ## Adding a measurement
 
-Add the method on `Chronicle` (pure, over `records()`), test it on a hand-built chronicle
+Add the method on `Chronicle` (pure; if it would walk all `records()`, keep it as a running
+total in `Totals` instead), test it on a hand-built chronicle
 including the empty one, then surface it in `crates/game_app/src/texts.rs` (with its text in `domain_i18n`) and/or
 `crates/game_app/src/headless.rs`.

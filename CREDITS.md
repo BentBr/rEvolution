@@ -23,7 +23,10 @@ means adding it here in the same commit - see the `credits` skill.
 | Gene arrows, beads and compass | `assets/genes` | Claude Design (Anthropic), made for rEvolution | part of rEvolution |
 | Ground, nursery, refuge, barrier and impediment | `assets/habitat` | Claude Design (Anthropic), made for rEvolution | part of rEvolution |
 | Icons | `assets/icons` | Claude Design (Anthropic), made for rEvolution | part of rEvolution |
-| Wordmark and application icon | `assets/logo` | Claude Design (Anthropic), made for rEvolution | part of rEvolution |
+| Wordmark | `assets/logo` | Claude Design (Anthropic), made for rEvolution | part of rEvolution |
+| Flags of the languages (simplified: Spain without its arms, Portugal with a plain emblem) | `assets/flags` | Drawn with Claude Code (Anthropic) for rEvolution; the flags themselves are in the public domain | part of rEvolution |
+| Window icon | `assets/icon` | Claude Design (Anthropic), made for rEvolution | part of rEvolution |
+| Application icons for Windows, macOS and Steam | `packaging/icon`, `packaging/steam` | Claude Design (Anthropic), made for rEvolution | part of rEvolution |
 | The look as a whole: colours, type, layout | `docs/design` | Claude Design (Anthropic), made for rEvolution | part of rEvolution |
 
 The vector sources of every picture are in `docs/design/svg`.
@@ -34,6 +37,7 @@ The vector sources of every picture are in `docs/design/svg`.
 |---|---|---|---|
 | [Fredoka](https://github.com/hafontia/Fredoka-One) | `assets/fonts` | The Fredoka Project Authors | SIL Open Font License 1.1 (`assets/fonts/Fredoka-OFL.txt`) |
 | [Atkinson Hyperlegible Next](https://github.com/googlefonts/atkinson-hyperlegible-next) | `assets/fonts` | The Atkinson Hyperlegible Next Project Authors | SIL Open Font License 1.1 (`assets/fonts/AtkinsonHyperlegibleNext-OFL.txt`) |
+| [Nunito](https://github.com/googlefonts/nunito) - four weights cut from the variable font, for Ukrainian and Polish and for the names of the languages | `assets/fonts` | The Nunito Project Authors | SIL Open Font License 1.1 (`assets/fonts/Nunito-OFL.txt`) |
 
 ## Music and sound
 
@@ -57,6 +61,9 @@ gets its line here, with link and licence, in the commit that adds its file. One
 | `thiserror` | error types | MIT or Apache-2.0 |
 | `toml` | the translation files | MIT or Apache-2.0 |
 | [`bevy_embedded_assets`](https://github.com/vleue/bevy_embedded_assets) | compiles pictures and fonts into the binary | MIT or Apache-2.0 |
+| [`arboard`](https://github.com/1Password/arboard) | pasting a seed from the clipboard | MIT OR Apache-2.0 |
+| [`winit`](https://github.com/rust-windowing/winit) | the window's icon (Bevy opens its windows with it) | Apache-2.0 |
+| [`winresource`](https://github.com/BenjaminRi/winresource) | the icon of the Windows executable (build time only) | MIT |
 | `cargo_metadata` | the repository's architecture tests (not part of the game) | MIT |
 
 These crates bring further crates with them; `cargo tree` lists them all, and each keeps

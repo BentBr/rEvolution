@@ -15,7 +15,7 @@ domain_simulation   one generation, tick by tick                      │
 domain_selection    survivors → next generation                       │ pure:
 domain_census       average and range of traits in a group            │
 domain_ancestry     where an Evoly comes from: note, family tree      │
-domain_i18n         every text, in English and German                 │
+domain_i18n         every text, in ten languages                      │
 domain_achievements unlock rules                                      │ no engine,
 domain_chronicle    records and long-run measurements                 │ no I/O,
 domain_habitat      bounds, nursery, refuge, barriers                 │ deterministic
@@ -113,6 +113,11 @@ Windows runners — Windows especially, since that build is otherwise only check
 - **macOS** (development) and **Windows** (built from a checkout). Nothing in the code is
   platform-specific; `.gitattributes` forces LF so formatting and hooks agree on both.
 - The toolchain is pinned in `rust-toolchain.toml`; `rustup` installs it automatically.
+- **Icon** [built]: the Windows `.exe` gets `packaging/icon/revolution.ico` from the build
+  script of `game_app`; the running window gets `assets/icon/window.png` (Windows and Linux;
+  macOS ignores a window icon). On macOS the icon belongs to the application bundle:
+  `scripts/bundle-macos.sh` builds `target/bundle/rEvolution.app` with
+  `packaging/icon/revolution.icns`. `cargo run` has no bundle and shows the default icon.
 - Docker (`compose.yaml`) can run the gate on a machine without a local Rust toolchain. The
   game window itself needs a native build.
 

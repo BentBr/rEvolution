@@ -7,34 +7,58 @@ paths:
 
 # crate-domain-achievements (`domain_achievements`)
 
-Milestones and when they unlock. Depends on `domain_chronicle` and `serde`. All in
-`crates/domain_achievements/src/lib.rs`. Full list, built and planned:
+Milestones and when they unlock. Depends on `domain_chronicle` and `serde`. The rules are
+in `crates/domain_achievements/src/lib.rs`, `AchievementId` with its titles in
+`crates/domain_achievements/src/id.rs` (re-exported from the crate root). Full list, built and planned:
 `docs/concept/09-achievements.md`.
 
-`earned(&Chronicle) -> BTreeSet<AchievementId>` returns everything the chronicle has earned.
+23 achievements of two kinds (`AchievementId::is_of_the_player` tells them apart):
+
+- **Of an experiment**: `earned(&Chronicle) -> BTreeSet<AchievementId>` returns everything the
+  chronicle has earned. `Progress` is the same, kept up to date: `Progress::of(chronicle)`,
+  then `observe(record)` for every further generation and `earned()` - so a long experiment
+  is not read again from the start after each generation. `is_adapted()` says whether a
+  total adaptation was seen.
+- **Of the player**: `earned_by_player(&Player, &unlocked)`. `Player { habitats, adapted,
+  unpaused_seconds }` is what the window knows beyond one experiment: saved custom habitats,
+  experiments that reached total adaptation, seconds of simulating without a pause.
+  *Tree of Life* is earned when every other variant of `ALL` is unlocked or earned now.
+
+Not built, so without a variant: *Red in Tooth and Claw* (waits for predation) and
+*Panspermia* (waits for Steam).
 
 ## Design rule
 
-**Every achievement is a pure function of recorded data.** Nothing depends on wall-clock time,
-input, or session state. Consequences: unlocking is deterministic and unit-testable, and
-loading an old chronicle awards everything it earned - nothing can be missed.
+**An achievement of an experiment is a pure function of its chronicle.** Nothing depends on
+wall-clock time, input, or session state. Consequences: unlocking is deterministic and
+unit-testable, and loading an old chronicle awards everything it earned - nothing can be missed.
+An achievement of the player is a pure function of `Player` and the unlocked set; this crate
+never reads a clock - `unpaused_seconds` is handed in by `game_app`.
 
 If an idea needs data the chronicle does not have (gene frequencies, kills, settings), the
 data goes into `crate-domain-chronicle` first. Do not add side channels.
 
 ## Invariants
 
-- **Variant names are save-file keys.** `AchievementId` is serialized by name. Never rename or
-  remove a variant; an unknown name makes a save fail to load (there is a test for that in
-  `crates/infra_persistence/tests/save_load.rs`).
-- `AchievementId::ALL` lists every variant exactly once (tested). The `match` in `is_earned`
-  and `title` is exhaustive - no `_` arm, so a new variant cannot be forgotten.
+- **The position of a variant is the file format.** `achievements.revo` and the saves are
+  binary and store which variant it is as its position in the enum. **Append new variants at
+  the end; never reorder, rename or remove one** - a moved variant would turn one unlocked
+  achievement into another (`an_achievement_is_stored_as_its_position_which_never_changes`
+  in `crates/infra_persistence/tests/player_files.rs`). Appending changes neither format.
+- `AchievementId::ALL` lists every variant exactly once (tested); its order is the order on
+  the screen and is free. The `match` in `Progress::has` and `title` is exhaustive - no `_`
+  arm, so a new variant cannot be forgotten.
 - Titles are unique (tested).
 - Thresholds are named constants at the top of the file.
 
 ## Adding one
 
-1. Add the variant to the enum **and** to `ALL` (bump the array length).
-2. Fill in `title` and `is_earned`; the compiler points at both.
-3. Test **both sides of the threshold** with the `has(&[(population, survivors), ..], id)` helper.
-4. Move its row from *Planned* to *Built* in `docs/concept/09-achievements.md`.
+1. Append the variant to the enum, and add it to `ALL` (bump the array length).
+2. Fill in `title` and `Progress::has`; the compiler points at both. If the rule needs more
+   than the latest record, `Progress::observe` collects it. An achievement of the player
+   is `false` in `has`, listed in `is_of_the_player`, and gets its rule in `earned_by_player`.
+3. Test **both sides of the threshold** with the `has(&[(population, survivors), ..], id)`
+   helper, or `with(record, id)` for one hand-built record.
+4. Its title and text in `domain_i18n`, its badge in `assets/badges` and its card in
+   `crates/game_app/src/shell/awards.rs`.
+5. Move its row from *Planned* to *Built* in `docs/concept/09-achievements.md`.

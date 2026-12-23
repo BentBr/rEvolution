@@ -15,6 +15,7 @@ use super::pointer::Pointer;
 use super::screens;
 use super::theme::Fonts;
 use super::widgets::Kit;
+use crate::lab::Playback;
 use crate::shell::{Effect, Panel, Screen, Shell, UiAction};
 
 /// Effects the shell asked for, waiting to be carried out.
@@ -101,8 +102,12 @@ pub(crate) fn clicks(
     }
 }
 
-/// What a key press means: Escape goes back; in a name dialog keys are text.
-fn key_actions(key: &Key, typing: bool) -> Vec<UiAction> {
+/// What a key press means: Escape goes back; in a name dialog keys are text. While the
+/// run `asks` for a number the keys belong to that question, Escape included.
+fn key_actions(key: &Key, typing: bool, asks: bool) -> Vec<UiAction> {
+    if asks {
+        return Vec::new();
+    }
     match key {
         Key::Escape => vec![UiAction::Cancel],
         Key::Enter if typing => vec![UiAction::Confirm],
@@ -113,16 +118,49 @@ fn key_actions(key: &Key, typing: bool) -> Vec<UiAction> {
     }
 }
 
+/// Whether a key press pastes: V with Command or Control held, while text is typed.
+fn pastes(key: &Key, command: bool, typing: bool) -> bool {
+    typing && command && matches!(key, Key::Character(text) if text.eq_ignore_ascii_case("v"))
+}
+
+/// The text on the clipboard as typing: one action per character. What a field does
+/// not take, it leaves out itself.
+fn pasted(text: &str) -> Vec<UiAction> {
+    text.chars().filter(|character| !character.is_control()).map(UiAction::Type).collect()
+}
+
+/// The text the clipboard holds, if it holds text and can be read.
+fn clipboard() -> String {
+    arboard::Clipboard::new().and_then(|mut board| board.get_text()).unwrap_or_default()
+}
+
 pub(crate) fn keys(
     mut events: MessageReader<KeyboardInput>,
+    held: Res<ButtonInput<KeyCode>>,
     mut shell: ResMut<Shell>,
     mut pending: ResMut<Pending>,
+    playback: Res<Playback>,
 ) {
+    let asks = shell.screen == Screen::Lab && playback.entry.is_some();
+    let command = held.any_pressed([
+        KeyCode::SuperLeft,
+        KeyCode::SuperRight,
+        KeyCode::ControlLeft,
+        KeyCode::ControlRight,
+    ]);
     for event in events.read() {
         if event.state != ButtonState::Pressed {
             continue;
         }
-        for action in key_actions(&event.logical_key, shell.is_typing()) {
+        let actions = if pastes(&event.logical_key, command, shell.is_typing()) {
+            pasted(&clipboard())
+        } else if command {
+            // A shortcut is not text.
+            Vec::new()
+        } else {
+            key_actions(&event.logical_key, shell.is_typing(), asks)
+        };
+        for action in actions {
             let effects = shell.apply(action);
             pending.0.extend(effects);
         }
@@ -134,25 +172,57 @@ mod tests {
     use super::*;
 
     #[test]
+    fn command_v_pastes_the_clipboard_as_typing() {
+        let v = Key::Character("v".into());
+        assert!(pastes(&v, true, true), "Command or Control with V, while typing");
+        assert!(pastes(&Key::Character("V".into()), true, true), "capital or not");
+        assert!(!pastes(&v, false, true), "a plain v is a letter");
+        assert!(!pastes(&v, true, false), "nothing to paste into");
+        assert!(!pastes(&Key::Character("c".into()), true, true), "another shortcut");
+        assert_eq!(
+            pasted("K3\nx9\t"),
+            vec![
+                UiAction::Type('K'),
+                UiAction::Type('3'),
+                UiAction::Type('x'),
+                UiAction::Type('9')
+            ],
+            "character by character, without line ends"
+        );
+        assert_eq!(pasted(""), Vec::new(), "an empty clipboard types nothing");
+    }
+
+    #[test]
     fn escape_always_goes_back() {
-        assert_eq!(key_actions(&Key::Escape, false), vec![UiAction::Cancel], "in a menu");
-        assert_eq!(key_actions(&Key::Escape, true), vec![UiAction::Cancel], "in a name dialog");
+        assert_eq!(key_actions(&Key::Escape, false, false), vec![UiAction::Cancel], "in a menu");
+        assert_eq!(
+            key_actions(&Key::Escape, true, false),
+            vec![UiAction::Cancel],
+            "in a name dialog"
+        );
+        // Bug: Escape in the question for a number also opened the pause menu, and the
+        // question was still there after it.
+        assert_eq!(key_actions(&Key::Escape, false, true), Vec::new(), "the question's own");
     }
 
     #[test]
     fn keys_are_text_only_while_typing() {
         let letter = Key::Character("ä".into());
         assert_eq!(
-            key_actions(&letter, true),
+            key_actions(&letter, true, false),
             vec![UiAction::Type('ä')],
             "a letter of the keyboard layout"
         );
-        assert_eq!(key_actions(&Key::Space, true), vec![UiAction::Type(' ')], "space");
-        assert_eq!(key_actions(&Key::Backspace, true), vec![UiAction::Erase], "backspace");
-        assert_eq!(key_actions(&Key::Enter, true), vec![UiAction::Confirm], "enter confirms");
+        assert_eq!(key_actions(&Key::Space, true, false), vec![UiAction::Type(' ')], "space");
+        assert_eq!(key_actions(&Key::Backspace, true, false), vec![UiAction::Erase], "backspace");
+        assert_eq!(
+            key_actions(&Key::Enter, true, false),
+            vec![UiAction::Confirm],
+            "enter confirms"
+        );
         for key in [letter, Key::Space, Key::Backspace, Key::Enter] {
             assert_eq!(
-                key_actions(&key, false),
+                key_actions(&key, false, false),
                 Vec::new(),
                 "{key:?} is not text outside a dialog"
             );

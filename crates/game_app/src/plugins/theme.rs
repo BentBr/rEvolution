@@ -12,6 +12,7 @@
 use bevy::prelude::*;
 use bevy::text::FontSource;
 use bevy::window::PrimaryWindow;
+use domain_i18n::Locale;
 
 use super::hud;
 use crate::shell::Shell;
@@ -61,10 +62,22 @@ pub(crate) const DESIGN_HEIGHT: f32 = 720.0;
 /// direction is drawn as a picture (`sidepanel::arrow_picture`), never written.
 #[derive(Debug, Resource)]
 pub(crate) struct Fonts {
-    display: Handle<Font>,
-    medium: Handle<Font>,
-    text: Handle<Font>,
-    strong: Handle<Font>,
+    /// Fredoka and Hyperlegible Next: the look of the game.
+    latin: [Handle<Font>; 4],
+    /// Nunito, for the languages the other two have no letters for.
+    wide: [Handle<Font>; 4],
+    /// Which of the two is in use.
+    use_wide: bool,
+}
+
+/// A text that keeps its font whatever the language: the names of the languages.
+#[derive(Debug, Component)]
+pub(crate) struct KeepFont;
+
+/// Whether `locale` is written with letters only the wide fonts have: Cyrillic, and
+/// the Polish letters Fredoka lacks.
+pub(crate) const fn is_wide(locale: Locale) -> bool {
+    matches!(locale, Locale::Uk | Locale::Pl)
 }
 
 fn sized(font: &Handle<Font>, size: f32) -> TextFont {
@@ -74,32 +87,79 @@ fn sized(font: &Handle<Font>, size: f32) -> TextFont {
 impl Fonts {
     /// Titles, counters and the one main action.
     pub(crate) fn display(&self, size: f32) -> TextFont {
-        sized(&self.display, size)
+        self.role(0, size)
+    }
+
+    fn role(&self, role: usize, size: f32) -> TextFont {
+        let set = if self.use_wide { &self.wide } else { &self.latin };
+        set.get(role).map_or_else(|| TextFont::from_font_size(size), |font| sized(font, size))
+    }
+
+    /// The names of the languages: a font that has every alphabet the game is in.
+    pub(crate) fn names(&self, size: f32) -> TextFont {
+        self.wide.get(1).map_or_else(|| TextFont::from_font_size(size), |font| sized(font, size))
+    }
+
+    /// The font that stands in for `font` in the other set, when `font` is one of ours.
+    fn counterpart(&self, font: &Handle<Font>) -> Option<Handle<Font>> {
+        let (from, to) =
+            if self.use_wide { (&self.latin, &self.wide) } else { (&self.wide, &self.latin) };
+        from.iter().position(|ours| ours == font).and_then(|role| to.get(role)).cloned()
     }
 
     /// Buttons and menu entries.
     pub(crate) fn medium(&self, size: f32) -> TextFont {
-        sized(&self.medium, size)
+        self.role(1, size)
     }
 
     /// Everything read closely.
     pub(crate) fn text(&self, size: f32) -> TextFont {
-        sized(&self.text, size)
+        self.role(2, size)
     }
 
     /// Values and emphasis within running text.
     pub(crate) fn strong(&self, size: f32) -> TextFont {
-        sized(&self.strong, size)
+        self.role(3, size)
     }
 }
 
 pub(crate) fn load(mut commands: Commands, server: Res<AssetServer>) {
+    // In the order of the roles: display, medium, text, strong.
     commands.insert_resource(Fonts {
-        display: server.load("fonts/Fredoka-SemiBold.ttf"),
-        medium: server.load("fonts/Fredoka-Medium.ttf"),
-        text: server.load("fonts/AtkinsonHyperlegibleNext-Regular.ttf"),
-        strong: server.load("fonts/AtkinsonHyperlegibleNext-Bold.ttf"),
+        latin: [
+            server.load("fonts/Fredoka-SemiBold.ttf"),
+            server.load("fonts/Fredoka-Medium.ttf"),
+            server.load("fonts/AtkinsonHyperlegibleNext-Regular.ttf"),
+            server.load("fonts/AtkinsonHyperlegibleNext-Bold.ttf"),
+        ],
+        wide: [
+            server.load("fonts/Nunito-ExtraBold.ttf"),
+            server.load("fonts/Nunito-Bold.ttf"),
+            server.load("fonts/Nunito-Regular.ttf"),
+            server.load("fonts/Nunito-SemiBold.ttf"),
+        ],
+        use_wide: false,
     });
+}
+
+/// Changes the fonts when the language needs other letters: of every text there is,
+/// and of every text made from now on.
+pub(crate) fn follow_language(
+    shell: Res<Shell>,
+    mut fonts: ResMut<Fonts>,
+    mut texts: Query<&mut TextFont, Without<KeepFont>>,
+) {
+    let wanted = is_wide(shell.locale);
+    if fonts.use_wide == wanted {
+        return;
+    }
+    fonts.use_wide = wanted;
+    for mut text in &mut texts {
+        let FontSource::Handle(now) = &text.font else { continue };
+        if let Some(other) = fonts.counterpart(now) {
+            text.font = FontSource::Handle(other);
+        }
+    }
 }
 
 /// The pictures of `assets/icons`: white, 24 px, tinted by whoever shows them.
@@ -110,6 +170,7 @@ pub(crate) enum Icon {
     Check,
     Erase,
     Impediment,
+    TarPit,
     Language,
     Move,
     Nursery,
@@ -132,6 +193,7 @@ pub(crate) enum Icon {
     Until,
     Sound,
     Muted,
+    Dice,
 }
 
 impl Icon {
@@ -143,6 +205,7 @@ impl Icon {
             Self::Check => "icons/check.png",
             Self::Erase => "icons/erase.png",
             Self::Impediment => "icons/impediment.png",
+            Self::TarPit => "icons/warning.png",
             Self::Language => "icons/language.png",
             Self::Move => "icons/move.png",
             Self::Nursery => "icons/nursery.png",
@@ -165,6 +228,7 @@ impl Icon {
             Self::Until => "icons/until.png",
             Self::Sound => "icons/sound.png",
             Self::Muted => "icons/muted.png",
+            Self::Dice => "icons/dice.png",
         }
     }
 }
@@ -234,6 +298,7 @@ mod tests {
             Icon::Check,
             Icon::Erase,
             Icon::Impediment,
+            Icon::TarPit,
             Icon::Language,
             Icon::Move,
             Icon::Nursery,

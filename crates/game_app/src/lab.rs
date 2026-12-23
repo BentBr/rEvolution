@@ -97,7 +97,7 @@ impl Lab {
     }
 
     /// 1-based number of the generation on screen within its lineage (restarts after an extinction).
-    pub(crate) fn generation_number(&self) -> u32 {
+    pub(crate) const fn generation_number(&self) -> u32 {
         self.experiment.lineage_generation()
     }
 
@@ -129,25 +129,13 @@ impl Lab {
 
     /// Advances by as many ticks as the playback speed asks for.
     pub(crate) fn advance(&mut self, playback: Playback) {
-        if playback.paused || playback.fast {
+        // A question in front of the experiment holds it still, like a pause.
+        if playback.paused || playback.fast || playback.entry.is_some() {
             return;
         }
         for _ in 0..playback.speed.ticks() {
             self.tick();
         }
-    }
-
-    /// Simulates up to `generations` whole generations. Stops early at the first
-    /// generation in which the full population survived, and returns its record.
-    pub(crate) fn fast_forward(&mut self, generations: u32) -> Option<GenerationRecord> {
-        for _ in 0..generations {
-            self.generation.run_to_end(self.experiment.habitat());
-            let record = self.roll_over();
-            if record.is_total_adaptation() {
-                return Some(record);
-            }
-        }
-        None
     }
 
     /// Simulates exactly `generations` whole generations, whoever survives, and returns
@@ -255,6 +243,8 @@ mod tests {
         assert_eq!(lab.generation().tick(), 0, "paused");
         lab.advance(Playback { speed: Speed::X20, fast: true, ..Playback::default() });
         assert_eq!(lab.generation().tick(), 0, "fast-forward is driven per frame, not per tick");
+        lab.advance(Playback { entry: Some(0), ..Playback::default() });
+        assert_eq!(lab.generation().tick(), 0, "a question in front of it holds it still");
     }
 
     #[test]
@@ -286,7 +276,7 @@ mod tests {
     }
 
     #[test]
-    fn fast_forward_matches_ticking_and_headless() {
+    fn skipping_matches_ticking_and_headless() {
         let mut fast = lab();
         let mut ticked = lab();
         let mut headless = Experiment::new(config());
@@ -294,7 +284,7 @@ mod tests {
         for _ in 0..7 {
             fast.tick();
         }
-        fast.fast_forward(4);
+        fast.skip(4);
         for _ in 0..(31 * 4) {
             ticked.tick();
         }
@@ -308,20 +298,6 @@ mod tests {
         );
         assert_eq!(fast.experiment().chronicle(), headless.chronicle(), "same as the command line");
         assert_eq!(fast.generation().tick(), 0, "a fresh generation is on screen afterwards");
-    }
-
-    #[test]
-    fn fast_forward_stops_when_the_whole_population_survives() {
-        // Founders already at capacity on the open plain: total adaptation comes quickly.
-        let reproduction = Reproduction { carrying_capacity: 20, ..Reproduction::default() };
-        let config =
-            ExperimentConfig { founders: 20, lifespan_seconds: 20, reproduction, ..config() };
-        let mut lab = Lab::new(1, config);
-        let record =
-            lab.fast_forward(500).expect("the open plain is adapted to within 500 generations");
-        assert_eq!(record.survivors, record.population, "everybody survived");
-        assert_eq!(record.population, 20, "and the population was at capacity");
-        assert_eq!(lab.experiment().chronicle().latest(), Some(&record), "it stopped right there");
     }
 
     #[test]
@@ -389,7 +365,10 @@ mod tests {
         let config =
             ExperimentConfig { founders: 20, lifespan_seconds: 20, reproduction, ..config() };
         let mut lab = Lab::new(1, config);
-        let reached = lab.fast_forward(500).expect("the open plain is adapted to").generation;
+        let reached = (0..500)
+            .find_map(|_| lab.skip(1).filter(GenerationRecord::is_total_adaptation))
+            .expect("the open plain is adapted to")
+            .generation;
         let last = lab.skip(25).expect("a record of the last generation");
         assert_eq!(last.generation, reached + 25, "all 25 ran, although everyone survives");
         assert_eq!(lab.generation().tick(), 0, "left at a generation boundary");

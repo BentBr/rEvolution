@@ -12,7 +12,7 @@ Kept here so the reasoning is not lost; the rules themselves are in the files na
 | Names | The vocabulary of the glossary stands: generation, lifespan, habitat, nursery, refuge, cull, locus, vigor, aggression, altruism, chronicle. | [02](02-glossary.md) |
 | Founders and capacity | 100 founders, and 100 is also the ceiling. Founders, capacity and growth (offspring per survivor) are chosen when an experiment is started. | [06](06-experiment-and-playback.md) |
 | Extinction | Recolonise with fresh founders; the generation count starts again at 1 and an extinction counter goes up. | [05](05-selection-and-reproduction.md) |
-| Languages | Everything in the window in English and German, switched in the settings. | [06](06-experiment-and-playback.md) |
+| Languages | Everything in the window in ten languages, chosen from a list in the settings. | [06](06-experiment-and-playback.md) |
 | Licence | Business Source License 1.1: free for personal, non-commercial use; each release becomes Apache 2.0 four years later. Everything used is credited in `CREDITS.md` and in the game. | `LICENSE` |
 | Delivery | One file: pictures and fonts are compiled into the binary (decided 2026-12-23). | `crates/game_app/src/main.rs` |
 | Save versioning | Every file carries a format number and the game version maintained by release-please; other formats are refused. | [06](06-experiment-and-playback.md) |

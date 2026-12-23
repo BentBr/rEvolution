@@ -13,8 +13,8 @@ use serde::{Deserialize, Serialize};
 use crate::binary::{self, BINARY};
 use crate::settings::Settings;
 use crate::{
-    HABITAT_FORMAT, PersistenceError, SETTINGS_FORMAT, SaveGame, SaveSummary, read_json, save,
-    summary, write_json,
+    ACHIEVEMENTS_FORMAT, CAREER_FORMAT, Career, HABITAT_FORMAT, PersistenceError, SAVE_FORMAT,
+    SETTINGS_FORMAT, SaveGame, SaveSummary, read_json, save, summary, write_json,
 };
 
 const APP_FOLDER: &str = "rEvolution";
@@ -24,6 +24,7 @@ const SAVES: &str = "saves";
 const HABITATS: &str = "habitats";
 const SETTINGS: &str = "settings";
 const ACHIEVEMENTS: &str = "achievements";
+const CAREER: &str = "career";
 const JSON: &str = "json";
 
 /// The settings as stored: JSON, with the format they are in.
@@ -144,21 +145,28 @@ impl Library {
         self.root.join(name).with_extension(extension)
     }
 
-    /// Removes what this version can never read: saves and achievements written in
-    /// another format, the JSON files of the versions before the binary format among
-    /// them. Custom habitats and the settings are never touched. Returns what was removed.
+    /// Removes what this version can never read: saves, achievements and the career
+    /// written in another format (each kind has its own), the JSON files of the versions
+    /// before the binary format among them. Custom habitats and the settings are never
+    /// touched. Returns what was removed.
     ///
     /// # Errors
     /// [`PersistenceError::Io`] when a folder cannot be read or a file not removed.
     pub fn discard_outdated(&self) -> Result<Vec<PathBuf>, PersistenceError> {
-        let mut outdated: Vec<PathBuf> =
-            [self.own(ACHIEVEMENTS, JSON), self.own(ACHIEVEMENTS, BINARY)]
-                .into_iter()
-                .filter(|path| has_extension(path, JSON) || binary::is_outdated(path))
-                .filter(|path| path.is_file())
-                .collect();
+        let own = [
+            (self.own(ACHIEVEMENTS, JSON), None),
+            (self.own(ACHIEVEMENTS, BINARY), Some(ACHIEVEMENTS_FORMAT)),
+            (self.own(CAREER, BINARY), Some(CAREER_FORMAT)),
+        ];
+        let mut outdated: Vec<PathBuf> = own
+            .into_iter()
+            .filter(|(path, format)| format.is_none_or(|format| binary::is_outdated(path, format)))
+            .map(|(path, _)| path)
+            .filter(|path| path.is_file())
+            .collect();
         outdated.extend(files(&self.root.join(SAVES), |path| {
-            is_legacy_save(path) || (has_extension(path, BINARY) && binary::is_outdated(path))
+            is_legacy_save(path)
+                || (has_extension(path, BINARY) && binary::is_outdated(path, SAVE_FORMAT))
         })?);
         for path in &outdated {
             fs::remove_file(path)?;
@@ -240,7 +248,7 @@ impl Library {
     /// was stored or the file is unreadable.
     #[must_use]
     pub fn achievements(&self) -> Unlocked {
-        binary::read::<Unlocked>(&self.own(ACHIEVEMENTS, BINARY))
+        binary::read::<Unlocked>(&self.own(ACHIEVEMENTS, BINARY), ACHIEVEMENTS_FORMAT)
             .ok()
             .flatten()
             .map_or_else(Unlocked::new, |(unlocked, _)| unlocked)
@@ -252,7 +260,26 @@ impl Library {
     /// [`PersistenceError::Io`] when the folder or file cannot be written.
     pub fn save_achievements(&self, achievements: &Unlocked) -> Result<(), PersistenceError> {
         fs::create_dir_all(&self.root)?;
-        binary::write(&self.own(ACHIEVEMENTS, BINARY), achievements, true)
+        binary::write(&self.own(ACHIEVEMENTS, BINARY), achievements, ACHIEVEMENTS_FORMAT)
+    }
+
+    /// What the player did over all experiments; nothing when nothing was stored or
+    /// the file is unreadable.
+    #[must_use]
+    pub fn career(&self) -> Career {
+        binary::read::<Career>(&self.own(CAREER, BINARY), CAREER_FORMAT)
+            .ok()
+            .flatten()
+            .map_or_else(Career::default, |(career, _)| career)
+    }
+
+    /// Stores the career.
+    ///
+    /// # Errors
+    /// [`PersistenceError::Io`] when the folder or file cannot be written.
+    pub fn save_career(&self, career: &Career) -> Result<(), PersistenceError> {
+        fs::create_dir_all(&self.root)?;
+        binary::write(&self.own(CAREER, BINARY), career, CAREER_FORMAT)
     }
 }
 

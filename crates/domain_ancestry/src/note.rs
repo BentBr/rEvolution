@@ -18,7 +18,7 @@ pub struct Ancestry {
     /// How many of those births changed the genome.
     mutations: u32,
     /// Motor genes that differ from the parent's: bit `n` stands for gene `n`.
-    changed_genes: u16,
+    changed_genes: u128,
     /// Whether the temperament differs from the parent's.
     changed_temperament: bool,
     /// How many more motor genes than the parent it has (gene duplication). The
@@ -57,7 +57,7 @@ impl Ancestry {
             .enumerate()
             .filter(|(_, (before, after))| before != after)
             .filter_map(|(locus, _)| u32::try_from(locus).ok())
-            .filter_map(|locus| 1_u16.checked_shl(locus))
+            .filter_map(|locus| 1_u128.checked_shl(locus))
             .fold(0, |mask, bit| mask | bit);
         let changed_temperament = parent.temperament() != child.temperament();
         let mutated = u32::from(changed_genes != 0 || changed_temperament || gained != 0);
@@ -97,9 +97,9 @@ impl Ancestry {
 
     /// 0-based loci of the motor genes that differ from the parent's, in order.
     pub fn changed_genes(self) -> impl Iterator<Item = usize> {
-        (0..u16::BITS)
+        (0..u128::BITS)
             .filter(move |locus| {
-                1_u16.checked_shl(*locus).is_some_and(|bit| self.changed_genes & bit != 0)
+                1_u128.checked_shl(*locus).is_some_and(|bit| self.changed_genes & bit != 0)
             })
             .filter_map(|locus| usize::try_from(locus).ok())
     }
@@ -205,9 +205,9 @@ mod tests {
         assert_eq!(
             note.changed_genes().collect::<Vec<_>>(),
             (0..usize::from(LocusCount::MAX.get())).collect::<Vec<_>>(),
-            "all sixteen loci can be marked"
+            "every locus of the longest genome can be marked"
         );
-        assert!(size_of::<Ancestry>() <= 16, "the note stays small: {}", size_of::<Ancestry>());
+        assert!(size_of::<Ancestry>() <= 48, "the note stays small: {}", size_of::<Ancestry>());
     }
 
     #[test]

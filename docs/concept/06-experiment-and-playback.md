@@ -9,11 +9,11 @@ An experiment is fully defined by these values. Same values → same history.
 
 | Setting | Default | Range | Status |
 |---|---|---|---|
-| **Seed** | 1 | any number | [built] |
+| **Seed** | a random one for every new experiment (headless: `0000000001`) | 10 characters, digits and the letters A-Z | [built] |
 | **Habitat** | The Wall | Open Plain, The Mire, The Wall, Chicane, any saved custom habitat | [built] |
 | **Lifespan** | 20 s | 5–120 s in the setup screen | [built] |
-| **Locus count at start** (degrees of freedom) | 4 | 1–16 | [built] |
-| **Locus count at most** | same as at start (no growth) | start–16 | [built] |
+| **Locus count at start** (degrees of freedom) | 4 | 1–100 | [built] |
+| **Locus count at most** | same as at start (no growth) | start–100 | [built] |
 | **Chance of a new gene per birth** | 5 % | 0–100 %; only matters when genomes may grow | [built] |
 | **Genes gained at once** | 1 | 1, 2, 3, or a random number from 1 to 3 | [built] |
 | **Founders** | 100 | 10–1000 in the setup screen | [built] |
@@ -31,16 +31,35 @@ Every setting is chosen in the **setup screen** when a new experiment is started
 Each line explains itself in a **tooltip** while the pointer rests on it [built]. A click on
 the habitat's name opens **all habitats as small pictures** - the built-in ones, then the
 saved ones, the chosen one marked; a click on a picture chooses it [built].
+A **number can be typed** [built]: a click on the value starts it, Enter takes it over, Esc
+drops it; whatever is done next takes it over first. A number outside its range is refused
+with a message that names the range - it is not silently corrected. The **seed** is written
+as ten characters (digits and A-Z, the number in base 36); it can be typed in any case or
+pasted (Cmd/Ctrl+V). Opening the setup from the main menu draws a new random seed from the
+clock - the only thing the clock decides; a seed given with `--seed` is kept. The seed has
+no "less" and "more": one button with a die beside it draws another random seed.
+
+A **settings code** [built] is every line of the form as one base64 string. A box below the
+habitat takes it: click, paste (Cmd/Ctrl+V), Enter - and all settings are taken over at
+once. Each value passes the same check as a typed one; what is no code, or holds a value no
+experiment can have, is refused with a message and changes nothing. A habitat of the
+player's own travels by its name only: the code works where a habitat of that name is
+saved, and says which one is missing where it is not.
 The command-line flags (`game_app --help`) preset that screen, and define the experiment for
 headless runs; fecundity and mutation have no flags.
 
 ## Menus [built]
 
-- **Main menu**: new experiment, load experiment, habitat creator, achievements, settings,
-  quit; in a corner the version of the game. Behind it lies the open plain with a few
+- **Main menu**: new experiment, load experiment, habitat creator, achievements (with how
+  many are unlocked of how many there are, e.g. "3/23"), settings, quit; in a corner the
+  version of the game. Behind it lies the open plain with a few
   Evolies drifting east: decoration, not an experiment.
-- **Settings** [built]: the language; **graphics** - the display (window, borderless, full
-  screen), the window size (one of four) and the interface scale (70 to 120 %); **sound** -
+- **Settings** [built]: the language - a button with flag and name that opens the list of
+  all ten; **graphics** - the display (window, borderless, full
+  screen), the window size and the interface scale (70 to 120 %); the window size is one of
+  four, or - when the window was resized by hand - its own size as a fifth, which is stored
+  like the others (640 x 360 at least); borderless and full screen show the size of the
+  screen instead; **sound** -
   three levels (overall, music, effects), each with a button that silences it without
   losing the level. Everything is stored the moment it changes. The interface always fits
   the window; the scale is a share of that size. A menu fills the window at 100 %, so
@@ -52,11 +71,19 @@ headless runs; fecundity and mutation have no flags.
 - **Achievements**: every achievement in a fixed order as a card with its badge. Unlocked
   ones show what they were given for and when; the others show their name and a padlock.
   A bar shows how many are unlocked.
-- **Language**: English and German, switched in the settings and remembered. Every text of
+- **Language**: English, German, French, Spanish, Italian, Portuguese, Dutch, Swedish, Polish and Ukrainian,
+  chosen in the settings and remembered. The translations other than English and German are
+  machine-made and not yet read by native speakers. Polish and Ukrainian are set in another
+  font (Nunito), because the design's fonts lack their letters. Every text of
   the window comes from the translation files (`crates/domain_i18n/i18n/`, one folder per
   area, one TOML file per language); the
   command-line output is English only.
-- **Esc** in a running experiment opens the pause menu: resume, save, main menu.
+- **Esc** in a running experiment opens the pause menu: resume, save, the settings of this
+  experiment, main menu.
+- **Settings of this experiment** [built]: every line of the setup form with the value the
+  running experiment was started with, to read only. Opened from the pause menu or with
+  "All settings" below the habitat; leaving the experiment's screen counts as a pause.
+  Two buttons copy to the clipboard: the seed, and all settings as a settings code.
 
 ## The life of an experiment [built]
 
@@ -116,21 +143,24 @@ a trait.
 
 Key **6** simulates whole generations without drawing them. The window then shows only
 counters and the survival chart: the generation being calculated, the survivor count of the
-latest one, the best so far, the totals, and a Stop button. It **stops by itself when every Evoly of a full population survives** (total
-adaptation), pauses, and says in which generation that was. 6, Space or a speed key stop it
-earlier; the experiment is always left at a generation boundary.
+latest one, the best so far, the totals, and a Stop button. It **stops by itself at the next total adaptation** (every Evoly of a full population survives),
+pauses, and says in which generation that was. A population that is adapted already runs on:
+it stops at the first total adaptation that follows a generation which was not one. 6, Space
+or a speed key stop it earlier; the experiment is always left at a generation boundary.
 
-Key **7** fast-forwards **a number of generations** instead - for a population that is
-already adapted, where key 6 would stop after one generation. The game asks how many; the
-number is typed (Backspace corrects, at most 1 000 000), Enter starts, Esc, Space or 7 on an
-empty answer cancel. The display counts the remaining generations down; when they are done
-it pauses and names the generation reached, whoever survived.
+Key **7** fast-forwards **a number of generations** instead. A small window over the habitat
+asks how many; the simulation holds still while it is open. The number is typed (Backspace
+corrects, at most 1 000 000); Enter or its Start button starts, Esc or Cancel closes it. The
+display counts the remaining generations down; when they are done it pauses and names the
+generation reached, whoever survived.
 
 Fast-forward runs **on its own thread** [built]: the window hands the experiment over, keeps
 drawing, and only shows the counters the worker reports. Stopping (6, Space, a speed key, or
 leaving the screen with Esc) waits for the generation being simulated to end and takes the
 experiment back - always at a generation boundary. Achievements earned on the way are
-announced when it returns.
+announced when it returns. The worker sums the history up for the screen only when the
+window has shown the previous summary, and less often the longer the history is, so a
+million generations run at the speed of a headless run.
 
 ### 3. Headless on the command line [built]
 
@@ -152,10 +182,11 @@ integration tests exercise the whole stack.
 **Several cores** [built]: generations cannot be parallelised (each needs the previous), but
 the Evolies of one generation can - they do not affect each other within a lifespan, so each
 lives out its lifespan on whichever core picks it up, and the result is identical to the
-single-thread run on every machine. A generation with fewer than 250 000 Evoly-ticks left
-(about 400 Evolies at 20 s) stays on one core: handing the work over would cost more than
+single-thread run on every machine. A generation with fewer than 40 000 Evoly-ticks left
+(about 65 Evolies at 20 s) stays on one core: handing the work over would cost more than
 doing it. Measured on the development machine (10 cores), 300 generations on The Wall:
-100 Evolies 0.08 s (one core), 1 000 Evolies 1.10 s -> 0.21 s, 5 000 Evolies 6.05 s -> 0.79 s.
+100 Evolies 0.08 s (one core, measured with the earlier threshold of 250 000; with 40 000
+200 Evolies at 20 s run 2.7 times as fast on all cores, 100 Evolies 1.6 times), 1 000 Evolies 1.10 s -> 0.21 s, 5 000 Evolies 6.05 s -> 0.79 s.
 This applies to fast-forward and to headless runs; watching at 1x-20x steps tick by tick.
 
 Predation and crowding [M3] make Evolies affect each other. The budget stays; a spatial grid
@@ -171,18 +202,24 @@ seeds can always run side by side — see [measurement](07-measurement.md).
   exactly as the unsaved one would have.
 - **Load** from the main menu: the list shows name, generations, the game version that
   wrote the save and the size of the file on disk. Saving reports the size as well.
-- **Format**: saved experiments and achievements are binary files (`.revo`): a short
-  header (kind of file, format number), then the data, compressed.
+- **Format**: saved experiments, achievements and the career are binary files (`.revo`): a
+  short header (kind of file, format number), then the data, compressed. Each kind has its
+  own format number.
   Compact and fast, but tied to the exact layout of what is stored: any change to it makes
   older files unreadable.
-- **Versioning**: the format number is raised with every such change. A file in another
-  format is not migrated but **removed** when the game starts - saves and achievements
-  alike. Losing them on an update is accepted for now.
+- **Versioning**: the format number of a kind is raised with every such change to it. A file
+  in another format is not migrated but **removed** when the game starts. Losing them on an
+  update is accepted for now. Because the kinds count separately, a change to what a save
+  holds does not remove the unlocked achievements.
+- **Career** (`career.revo`): which experiments reached total adaptation, each remembered as
+  a fingerprint of its seed and settings - what *Adaptive Radiation* and *Cambrian Explosion*
+  count. Resetting the achievements empties it.
 - Custom habitats and the settings are the exception: they are JSON (`habitats/name.json`,
   `settings.json`) for simplicity, with their own format numbers, and are never removed.
 - Files live in `~/.rEvolution` on macOS, in `C:\Users\<name>\Saved Games\rEvolution` on
   Windows and in `~/.local/share/rEvolution` on Linux - or in the folder given with
-  `--data-dir`. Inside: `saves/`, `habitats/`, `settings.json`, `achievements.revo`. The load
+  `--data-dir`. Inside: `saves/`, `habitats/`, `settings.json`, `achievements.revo`,
+  `career.revo`. The load
   screen names the folder.
 - `--headless N --save file.revo` writes the same kind of file; it can be loaded in the game.
 

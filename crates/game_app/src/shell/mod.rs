@@ -6,106 +6,40 @@
 //! the [`Effect`]s (start, save, load, ...) that need the outside world. What a
 //! screen shows comes from [`Shell::panel`].
 
+mod action;
 mod awards;
+mod code;
 mod creator;
 mod credits;
+mod entry;
 mod field;
 mod form;
+mod moves;
 mod notice;
+mod overview;
 mod panel;
 mod prefs;
 mod rows;
+mod typing;
 
 use std::path::PathBuf;
 
+pub(crate) use action::{Copied, Effect, Screen, UiAction};
 pub(crate) use awards::texts as achievement_texts;
 use bevy::prelude::Resource;
 pub(crate) use creator::{Creator, Tool};
 use domain_experiment::ExperimentConfig;
-use domain_habitat::Habitat;
 use domain_i18n::Locale;
 pub(crate) use field::{Field, Step, preset_name};
 pub(crate) use form::SetupForm;
-use infra_persistence::{DisplayMode, SaveSummary, SavedHabitat, Settings, Unlocked};
-use notice::is_reserved;
+use infra_persistence::{Career, SaveSummary, SavedHabitat, Settings, Unlocked};
 pub(crate) use notice::{Notice, flaw_text};
 pub(crate) use panel::{Card, Layout, Panel, Picture, Row};
 pub(crate) use prefs::Dial;
+pub(crate) use typing::Editing;
 
 /// Longest name a save or habitat can be given.
 const MAX_NAME_LENGTH: usize = 32;
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub(crate) enum Screen {
-    #[default]
-    MainMenu,
-    Setup,
-    Load,
-    /// The experiment is running; the HUD is shown instead of a menu.
-    Lab,
-    Pause,
-    SaveDialog,
-    Creator,
-    HabitatNameDialog,
-    /// The habitats that can be put on the creator's canvas.
-    HabitatList,
-    /// Every habitat with a small picture, to choose one for the new experiment.
-    HabitatPicker,
-    Achievements,
-    /// Asks whether every unlocked achievement should really be removed.
-    AchievementsReset,
-    Settings,
-    /// Who and what the game is made of, and its licence.
-    Credits,
-}
-
-/// Something the player did.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum UiAction {
-    Open(Screen),
-    Adjust(Field, Step),
-    Start,
-    Load(usize),
-    /// Put a habitat on the creator's canvas: built-in ones first, then the saved ones.
-    LoadHabitat(usize),
-    /// Choose habitat number n of the picker for the new experiment.
-    PickHabitat(usize),
-    SwitchLocale,
-    /// The controls of the settings screen.
-    Display(DisplayMode),
-    /// One of the offered window sizes, by its place in the list.
-    Resolution(usize),
-    Dial(Dial, u8),
-    Mute(Dial),
-    Quit,
-    /// Escape, or a "Back" button.
-    Cancel,
-    /// Enter, or a "Save" button in a name dialog.
-    Confirm,
-    Type(char),
-    Erase,
-    Tool(Tool),
-    ClearDraft,
-    /// Remove every unlocked achievement (asked for on the confirmation screen).
-    ResetAchievements,
-}
-
-/// Something the outside world has to do after an action.
-#[derive(Debug, Clone, PartialEq)]
-pub(crate) enum Effect {
-    Start(ExperimentConfig),
-    Load(PathBuf),
-    Save(String),
-    SaveHabitat(String, Habitat),
-    SaveSettings,
-    /// Forget every unlocked achievement, on disk as well.
-    ResetAchievements,
-    /// Re-read the saved experiments and custom habitats from disk.
-    RefreshLibrary,
-    /// Drop the running experiment.
-    LeaveLab,
-    Quit,
-}
 
 #[derive(Debug, Clone, PartialEq, Resource)]
 pub(crate) struct Shell {
@@ -113,6 +47,9 @@ pub(crate) struct Shell {
     pub(crate) locale: Locale,
     /// Window, interface scale and sound levels; the language is `locale`.
     pub(crate) settings: Settings,
+    /// The size of the screen in pixels while the window takes all of it; the display
+    /// tells. Not a setting: it is what the screen is set to.
+    pub(crate) screen_size: Option<(u32, u32)>,
     pub(crate) form: SetupForm,
     /// Saved custom habitats, as last read from disk.
     pub(crate) customs: Vec<SavedHabitat>,
@@ -124,8 +61,18 @@ pub(crate) struct Shell {
     pub(crate) creator: Creator,
     /// Achievements unlocked so far, over all experiments, with their moments.
     pub(crate) achievements: Unlocked,
+    /// What the player did over all experiments, for the achievements that count it.
+    pub(crate) career: Career,
     /// Where saves, habitats and settings are stored, for the player to read.
     pub(crate) folder: String,
+    /// The value of the setup form that is being typed, if one is.
+    pub(crate) editing: Option<Editing>,
+    /// What the running experiment was started with.
+    pub(crate) running: Option<ExperimentConfig>,
+    /// Whether the list of languages is open.
+    pub(crate) languages_open: bool,
+    /// The seed was asked for on the command line: the form keeps it.
+    pub(crate) seed_fixed: bool,
 }
 
 impl Shell {
@@ -134,6 +81,7 @@ impl Shell {
             screen: Screen::MainMenu,
             locale,
             settings: Settings::default(),
+            screen_size: None,
             form: SetupForm::from_config(config),
             customs: Vec::new(),
             saves: Vec::new(),
@@ -141,98 +89,48 @@ impl Shell {
             notice: None,
             creator: Creator::default(),
             achievements: Unlocked::new(),
+            career: Career::default(),
             folder: String::new(),
+            editing: None,
+            running: None,
+            languages_open: false,
+            seed_fixed: false,
         }
     }
 
-    /// Whether key presses are text for a name right now.
+    /// Whether key presses are text right now: for a name, or for a value of the form.
     pub(crate) const fn is_typing(&self) -> bool {
+        self.names() || self.editing.is_some()
+    }
+
+    /// Whether a name is being asked for.
+    const fn names(&self) -> bool {
         matches!(self.screen, Screen::SaveDialog | Screen::HabitatNameDialog)
-    }
-
-    fn open(&mut self, screen: Screen) -> Vec<Effect> {
-        let leaving_lab = matches!(self.screen, Screen::Pause) && screen == Screen::MainMenu;
-        let effects = match screen {
-            Screen::MainMenu if leaving_lab => vec![Effect::LeaveLab],
-            Screen::Setup | Screen::Load | Screen::HabitatList | Screen::HabitatPicker => {
-                vec![Effect::RefreshLibrary]
-            }
-            Screen::HabitatNameDialog => {
-                // Only a habitat that can be used gets a name.
-                if let Err(flaw) = self.creator.draft.build() {
-                    self.notice = Some(Notice::Flaw(flaw));
-                    return Vec::new();
-                }
-                self.name = self.creator.name.clone().unwrap_or_default();
-                Vec::new()
-            }
-            _ => Vec::new(),
-        };
-        self.screen = screen;
-        effects
-    }
-
-    const fn cancel(&mut self) -> Vec<Effect> {
-        let back = match self.screen {
-            Screen::MainMenu => return Vec::new(),
-            Screen::Setup
-            | Screen::Load
-            | Screen::Creator
-            | Screen::Achievements
-            | Screen::Settings => Screen::MainMenu,
-            Screen::Credits => Screen::Settings,
-            Screen::Lab | Screen::SaveDialog => Screen::Pause,
-            Screen::Pause => Screen::Lab,
-            Screen::HabitatNameDialog | Screen::HabitatList => Screen::Creator,
-            Screen::AchievementsReset => Screen::Achievements,
-            Screen::HabitatPicker => Screen::Setup,
-        };
-        self.screen = back;
-        Vec::new()
-    }
-
-    fn confirm(&mut self) -> Vec<Effect> {
-        let name = self.name.trim().to_owned();
-        if !self.is_typing() {
-            return Vec::new();
-        }
-        if name.is_empty() {
-            self.notice = Some(Notice::NameRequired);
-            return Vec::new();
-        }
-        if self.screen == Screen::SaveDialog {
-            self.screen = Screen::Pause;
-            return vec![Effect::Save(name)];
-        }
-        if is_reserved(&name) {
-            self.notice = Some(Notice::NameReserved);
-            return Vec::new();
-        }
-        match self.creator.draft.build() {
-            Ok(habitat) => {
-                self.screen = Screen::Creator;
-                self.creator.name = Some(name.clone());
-                vec![Effect::SaveHabitat(name, habitat)]
-            }
-            Err(flaw) => {
-                self.notice = Some(Notice::Flaw(flaw));
-                Vec::new()
-            }
-        }
     }
 
     /// Carries out `action` and says what else has to happen.
     pub(crate) fn apply(&mut self, action: UiAction) -> Vec<Effect> {
         self.notice = None;
+        // Whatever is done next, a value being typed is taken over first - or refused.
+        let goes_on = matches!(
+            action,
+            UiAction::Type(_) | UiAction::Erase | UiAction::Confirm | UiAction::Cancel
+        );
+        if !goes_on && !matches!(action, UiAction::Sized(..)) && !self.commit() {
+            return Vec::new();
+        }
         match action {
             UiAction::Open(screen) => self.open(screen),
-            UiAction::Adjust(field, step) => {
-                self.form.adjust(field, step, self.customs.len());
+            UiAction::Adjust(..)
+            | UiAction::Edit(_)
+            | UiAction::EditCode
+            | UiAction::Reseed
+            | UiAction::Copy(_)
+            | UiAction::Start
+            | UiAction::PickHabitat(_) => self.setup_action(action),
+            UiAction::Type(_) | UiAction::Erase => {
+                self.text_action(action);
                 Vec::new()
-            }
-            UiAction::Start => {
-                self.screen = Screen::Lab;
-                vec![Effect::Start(self.form.config(&self.customs))]
             }
             UiAction::Load(index) => self
                 .saves
@@ -242,37 +140,26 @@ impl Shell {
                 self.load_habitat(index);
                 Vec::new()
             }
-            UiAction::PickHabitat(index) => {
-                self.form.pick_habitat(index, self.customs.len());
-                self.screen = Screen::Setup;
+            UiAction::Languages => {
+                self.languages_open = !self.languages_open;
                 Vec::new()
             }
-            UiAction::SwitchLocale => {
-                self.locale = self.locale.next();
+            UiAction::Locale(locale) => {
+                self.languages_open = false;
+                if self.locale == locale {
+                    return Vec::new();
+                }
+                self.locale = locale;
                 vec![Effect::SaveSettings]
             }
             UiAction::Display(_)
             | UiAction::Resolution(_)
+            | UiAction::Sized(..)
             | UiAction::Dial(..)
             | UiAction::Mute(_) => self.adjust_settings(action),
             UiAction::Quit => vec![Effect::Quit],
             UiAction::Cancel => self.cancel(),
             UiAction::Confirm => self.confirm(),
-            UiAction::Type(character) => {
-                if self.is_typing()
-                    && !character.is_control()
-                    && self.name.chars().count() < MAX_NAME_LENGTH
-                {
-                    self.name.push(character);
-                }
-                Vec::new()
-            }
-            UiAction::Erase => {
-                if self.is_typing() {
-                    self.name.pop();
-                }
-                Vec::new()
-            }
             UiAction::Tool(tool) => {
                 self.creator.tool = tool;
                 Vec::new()
@@ -283,6 +170,7 @@ impl Shell {
             }
             UiAction::ResetAchievements => {
                 self.achievements.clear();
+                self.career = Career::default();
                 self.screen = Screen::Achievements;
                 self.notice = Some(Notice::AchievementsReset);
                 vec![Effect::ResetAchievements]
@@ -320,13 +208,13 @@ mod tests {
         let mut shell = shell();
         assert_eq!(
             shell.apply(UiAction::Open(Screen::Setup)),
-            vec![Effect::RefreshLibrary],
-            "custom habitats are re-read"
+            vec![Effect::RefreshLibrary, Effect::NewSeed],
+            "custom habitats are re-read, and the experiment gets a seed of its own"
         );
-        shell.apply(UiAction::Adjust(Field::Seed, Step::Up));
+        shell.apply(UiAction::Adjust(Field::Lifespan, Step::Up));
         let effects = shell.apply(UiAction::Start);
-        let expected = ExperimentConfig { seed: 2, ..ExperimentConfig::default() };
-        assert_eq!(effects, vec![Effect::Start(expected)], "the adjusted seed is used");
+        let expected = ExperimentConfig { lifespan_seconds: 25, ..ExperimentConfig::default() };
+        assert_eq!(effects, vec![Effect::Start(expected)], "the adjusted lifespan is used");
         assert_eq!(shell.screen, Screen::Lab, "and the lab opens");
     }
 
@@ -377,14 +265,25 @@ mod tests {
     #[test]
     fn switching_the_language_is_remembered() {
         let mut shell = shell();
+        shell.screen = Screen::Settings;
+        assert_eq!(shell.apply(UiAction::Languages), Vec::new(), "opening the list stores nothing");
+        assert!(shell.languages_open, "the list is open");
         assert_eq!(
-            shell.apply(UiAction::SwitchLocale),
+            shell.apply(UiAction::Locale(Locale::Uk)),
             vec![Effect::SaveSettings],
             "stored right away"
         );
-        assert_eq!(shell.locale, Locale::De, "German after one switch");
-        shell.apply(UiAction::SwitchLocale);
-        assert_eq!(shell.locale, Locale::En, "and back");
+        assert_eq!(shell.locale, Locale::Uk, "the chosen language");
+        assert!(!shell.languages_open, "and the list is closed again");
+        shell.apply(UiAction::Languages);
+        assert_eq!(shell.apply(UiAction::Locale(Locale::Uk)), Vec::new(), "the same: nothing new");
+        shell.apply(UiAction::Languages);
+        shell.apply(UiAction::Cancel);
+        assert_eq!(shell.screen, Screen::Settings, "Escape first closes the list");
+        assert!(!shell.languages_open, "which is closed now");
+        shell.apply(UiAction::Languages);
+        shell.apply(UiAction::Open(Screen::Credits));
+        assert!(!shell.languages_open, "leaving the screen closes it too");
     }
 
     #[test]
@@ -611,6 +510,7 @@ mod tests {
     fn resetting_achievements_asks_first_and_then_forgets_them_all() {
         let mut shell = shell();
         shell.achievements = Unlocked::from([(AchievementId::Century, None)]);
+        shell.career.adapted.insert(7);
         shell.screen = Screen::Achievements;
         assert_eq!(
             shell.apply(UiAction::Open(Screen::AchievementsReset)),
@@ -628,6 +528,7 @@ mod tests {
             "the file has to be emptied as well"
         );
         assert!(shell.achievements.is_empty(), "nothing is unlocked any more");
+        assert!(shell.career.adapted.is_empty(), "and what was counted towards them is gone");
         assert_eq!(shell.screen, Screen::Achievements, "back on the list");
         assert_eq!(shell.notice, Some(Notice::AchievementsReset), "and it says so");
     }

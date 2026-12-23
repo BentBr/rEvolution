@@ -105,7 +105,7 @@ mod tests {
             if lab.generation_number() > generations {
                 break;
             }
-            lab.fast_forward(1);
+            lab.skip(1);
         }
         assert!(lab.generation_number() > generations, "a lineage that lasts");
         let first = lab.generation().evolies()[0].position();
@@ -235,7 +235,7 @@ mod tests {
         lab.select_at(second, 1.0);
         assert_eq!(lab.ancestor(), 0, "a new selection shows the Evoly itself");
         lab.step_ancestor(true);
-        lab.fast_forward(1);
+        lab.skip(1);
         assert_eq!(lab.ancestor(), 0, "so does a new generation");
     }
 

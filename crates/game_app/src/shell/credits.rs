@@ -10,15 +10,23 @@ use super::{Row, Shell};
 pub(crate) const CREDITS: [(Msg, &[&str]); 4] = [
     (Msg::CreditsMadeBy, &["Bent Brüggemann", "Claude and Claude Code (Anthropic)"]),
     (Msg::CreditsGraphics, &["Claude Design (Anthropic)"]),
-    (Msg::CreditsFonts, &["Fredoka (SIL OFL 1.1)", "Atkinson Hyperlegible Next (SIL OFL 1.1)"]),
+    (
+        Msg::CreditsFonts,
+        &[
+            "Fredoka (SIL OFL 1.1)",
+            "Atkinson Hyperlegible Next (SIL OFL 1.1)",
+            "Nunito (SIL OFL 1.1)",
+        ],
+    ),
     (
         Msg::CreditsBuiltWith,
         &[
             "Rust (MIT or Apache-2.0)",
             "Bevy (MIT or Apache-2.0)",
-            "rayon, serde, serde_json, postcard, flate2, chrono, dirs, thiserror, toml \
+            "rayon, serde, serde_json, postcard, flate2, chrono, dirs, thiserror, toml, arboard \
              (MIT or Apache-2.0)",
             "bevy_embedded_assets (MIT or Apache-2.0)",
+            "winit (Apache-2.0), winresource (MIT)",
             "cargo_metadata (MIT)",
         ],
     ),

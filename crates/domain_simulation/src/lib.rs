@@ -16,8 +16,9 @@ use serde::{Deserialize, Serialize};
 /// than doing it.
 const PARALLEL_GRAIN: usize = 16;
 /// How many Evoly-ticks a generation must still have for more than one core to pay
-/// off (measured: waking the other cores costs about as much as this much work).
-const PARALLEL_FROM: u64 = 250_000;
+/// off. Measured on ten cores: 200 Evolies with a 20 s lifespan (120 000) run 2.7 times
+/// as fast on all cores, 100 Evolies 1.6 times; a tenth of that gains nothing.
+const PARALLEL_FROM: u64 = 40_000;
 
 /// How much of its pace a maximally vigorous Evoly gives up: strength is heavy.
 const VIGOR_DRAG: f32 = 0.5;
@@ -29,6 +30,8 @@ pub struct Lifecycle {
     pub lifespan_ticks: u32,
     /// Distance covered per tick at full thrust on one axis, in habitat units.
     pub stride: f32,
+    /// How many ticks of its life an Evoly lasts in tar pits: with this many it dies.
+    pub tar_ticks: u32,
 }
 
 /// One living individual: its inherited genome plus this lifespan's state.
@@ -37,6 +40,10 @@ pub struct Evoly {
     genome: Genome,
     position: Vec2,
     arrival_tick: Option<u32>,
+    /// Ticks spent in tar pits so far. They add up over the whole life.
+    tarred: u32,
+    /// The tick at which the tar killed it, if it did.
+    mired_tick: Option<u32>,
 }
 
 impl Evoly {
@@ -61,6 +68,18 @@ impl Evoly {
         self.arrival_tick.is_some()
     }
 
+    /// The tick at which it died in a tar pit, if it did. A dead Evoly stays where it
+    /// died and cannot be sheltered.
+    #[must_use]
+    pub const fn mired_tick(&self) -> Option<u32> {
+        self.mired_tick
+    }
+
+    #[must_use]
+    pub const fn is_mired(&self) -> bool {
+        self.mired_tick.is_some()
+    }
+
     /// What this Evoly does at `tick`: which gene it expresses and how that moves it.
     #[must_use]
     pub fn action(&self, tick: u32, lifecycle: Lifecycle, habitat: &Habitat) -> Action {
@@ -78,8 +97,20 @@ impl Evoly {
     }
 
     fn live_one_tick(&mut self, tick: u32, lifecycle: Lifecycle, habitat: &Habitat) {
+        if self.is_mired() {
+            return;
+        }
         let action = self.action(tick, lifecycle, habitat);
         self.position = habitat.travel(self.position, action.thrust.scaled(action.pace));
+        if habitat.harms(self.position) {
+            self.tarred = self.tarred.saturating_add(1);
+            if self.tarred >= lifecycle.tar_ticks {
+                // Dead on the spot, wherever that is - also inside the refuge.
+                self.mired_tick = Some(tick);
+                self.arrival_tick = None;
+                return;
+            }
+        }
         self.arrival_tick =
             if habitat.shelters(self.position) { self.arrival_tick.or(Some(tick)) } else { None };
     }
@@ -113,10 +144,12 @@ pub struct Survivor {
 pub struct Verdict {
     /// Evolies inside the refuge at the cull, fittest (earliest arrival) first.
     pub survivors: Vec<Survivor>,
-    /// Evolies outside the refuge at the cull.
+    /// Evolies outside the refuge at the cull, and alive until then.
     pub perished: u32,
     /// Evolies eaten during the lifespan. Always 0 until predation lands (see roadmap M3).
     pub eaten: u32,
+    /// Evolies that died in a tar pit during the lifespan.
+    pub mired: u32,
 }
 
 /// A generation in progress.
@@ -138,7 +171,13 @@ impl Generation {
     ) -> Self {
         let evolies = genomes
             .into_iter()
-            .map(|genome| Evoly { genome, position: habitat.spawn_point(prng), arrival_tick: None })
+            .map(|genome| Evoly {
+                genome,
+                position: habitat.spawn_point(prng),
+                arrival_tick: None,
+                tarred: 0,
+                mired_tick: None,
+            })
             .collect();
         Self { evolies, lifecycle, tick: 0 }
     }
@@ -210,6 +249,7 @@ impl Generation {
     #[must_use]
     pub fn conclude(self) -> Verdict {
         let population = count(self.evolies.len());
+        let mired = count(self.evolies.iter().filter(|evoly| evoly.is_mired()).count());
         let mut survivors: Vec<Survivor> = self
             .evolies
             .into_iter()
@@ -224,8 +264,8 @@ impl Generation {
             .collect();
         // Stable sort: equal arrivals keep birth order, so the ranking is deterministic.
         survivors.sort_by_key(|survivor| survivor.arrival_tick);
-        let perished = population.saturating_sub(count(survivors.len()));
-        Verdict { survivors, perished, eaten: 0 }
+        let perished = population.saturating_sub(count(survivors.len())).saturating_sub(mired);
+        Verdict { survivors, perished, eaten: 0, mired }
     }
 }
 
@@ -233,10 +273,11 @@ impl Generation {
 mod tests {
     use domain_genetics::{Allele, MotorGene, Temperament};
     use domain_habitat::HabitatId;
+    use domain_math::Rect;
 
     use super::*;
 
-    const LIFECYCLE: Lifecycle = Lifecycle { lifespan_ticks: 300, stride: 6.0 };
+    const LIFECYCLE: Lifecycle = Lifecycle { lifespan_ticks: 300, stride: 6.0, tar_ticks: 60 };
 
     fn walker(west: f32, east: f32, vigor: f32) -> Genome {
         let gene = MotorGene {
@@ -275,6 +316,69 @@ mod tests {
         assert!(verdict.survivors.is_empty(), "neither reaches the refuge");
         assert_eq!(verdict.perished, 2, "both perished");
         assert_eq!(verdict.eaten, 0, "no predation yet");
+    }
+
+    /// The open plain with tar from `west` to `east`, across its whole height.
+    fn tarred(strips: &[(f32, f32)]) -> Habitat {
+        let pits = strips
+            .iter()
+            .map(|(west, east)| Rect::new(Vec2::new(*west, 0.0), Vec2::new(*east, 900.0)))
+            .collect();
+        HabitatId::OpenPlain.build().with_tar_pits(pits)
+    }
+
+    #[test]
+    fn a_narrow_tar_pit_is_crossed_and_a_wide_one_kills() {
+        // In tar a runner covers 2.1 units a tick and lasts 60 ticks: 126 units.
+        let crossed = run(vec![walker(0.0, 1.0, 0.0)], &tarred(&[(600.0, 660.0)]));
+        assert_eq!(crossed.survivors.len(), 1, "60 units of tar are survivable");
+        assert_eq!(crossed.mired, 0, "nobody died in it");
+        let stuck = run(vec![walker(0.0, 1.0, 0.0)], &tarred(&[(600.0, 1000.0)]));
+        assert!(stuck.survivors.is_empty(), "400 units are not");
+        assert_eq!((stuck.mired, stuck.perished), (1, 0), "it died in the tar, not at the cull");
+    }
+
+    #[test]
+    fn time_in_tar_adds_up_over_the_whole_life() {
+        // 80 units take 39 ticks: one such pit is survivable, two are not.
+        let one = run(vec![walker(0.0, 1.0, 0.0)], &tarred(&[(500.0, 580.0)]));
+        assert_eq!(one.survivors.len(), 1, "one pit of 80 units");
+        let two = run(vec![walker(0.0, 1.0, 0.0)], &tarred(&[(500.0, 580.0), (900.0, 980.0)]));
+        assert_eq!(two.mired, 1, "the second pit finishes what the first began");
+    }
+
+    #[test]
+    fn a_mired_evoly_stays_where_it_died_and_is_never_sheltered() {
+        let habitat = tarred(&[(0.0, 1600.0)]);
+        let mut generation = Generation::spawn(
+            vec![walker(0.0, 1.0, 0.0), walker(0.5, 0.5, 0.0)],
+            &habitat,
+            LIFECYCLE,
+            &mut Prng::from_seed(3),
+        );
+        for _ in 0..LIFECYCLE.tar_ticks {
+            assert!(generation.evolies().iter().all(|evoly| !evoly.is_mired()), "still alive");
+            generation.step(&habitat);
+        }
+        let died_at: Vec<Vec2> = generation.evolies().iter().map(Evoly::position).collect();
+        assert!(
+            generation.evolies().iter().all(|evoly| evoly.mired_tick() == Some(59)),
+            "everything is tar: both die at the end of their second second"
+        );
+        generation.run_to_end(&habitat);
+        let after: Vec<Vec2> = generation.evolies().iter().map(Evoly::position).collect();
+        assert_eq!(after, died_at, "the dead do not move");
+        assert_eq!(generation.sheltered(), 0, "and are not sheltered");
+        let verdict = generation.conclude();
+        assert_eq!((verdict.mired, verdict.perished), (2, 0), "both counted as mired");
+    }
+
+    #[test]
+    fn a_tar_pit_in_the_refuge_kills_there_too() {
+        // The refuge of the open plain begins at x = 1400.
+        let verdict = run(vec![walker(0.0, 1.0, 0.0)], &tarred(&[(1400.0, 1600.0)]));
+        assert!(verdict.survivors.is_empty(), "reaching the refuge is not enough");
+        assert_eq!(verdict.mired, 1, "the tar inside it kills");
     }
 
     #[test]

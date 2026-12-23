@@ -56,7 +56,7 @@ cargo test -p <crate>                                # one crate
 | `domain_achievements` | achievement ids and unlock rules (pure) |
 | `domain_census` | average and range of traits in a group of genomes (pure) |
 | `domain_ancestry` | where an Evoly comes from: a note per Evoly, an optional family tree (pure) |
-| `domain_i18n` | every text of the window, English and German (pure) |
+| `domain_i18n` | every text of the window, in ten languages (pure) |
 | `domain_experiment` | settings and the generation loop (pure) |
 | `infra_persistence` | versioned saves, custom habitats, settings (I/O, no engine) |
 | `game_app` | Bevy: window, menus, playback, HUD, habitat creator, CLI, headless |
@@ -90,7 +90,7 @@ skill - not a new module somewhere convenient.
   retyped) changes the layout. Raise `SAVE_FORMAT` in the same commit (a test pins the
   layout and fails otherwise) and mark the commit breaking; older files are then removed at
   start, not migrated. Custom habitats and settings are JSON with their own format numbers and are kept.
-- **Every text the player reads comes from `domain_i18n`**, in English and German. No
+- **Every text the player reads comes from `domain_i18n`**, in every language. No
   literals in `game_app`.
 - **Every way a habitat enters the game goes through `Habitat::validate`.**
 - **Tests with every change**: main path plus important boundary and error cases; a bug fix

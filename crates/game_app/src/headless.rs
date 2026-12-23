@@ -4,7 +4,7 @@ use std::io::{self, Write};
 use std::path::Path;
 
 use domain_achievements::{AchievementId, earned};
-use domain_experiment::{Experiment, ExperimentConfig};
+use domain_experiment::{Experiment, ExperimentConfig, seed_text};
 use infra_persistence::{SaveGame, save};
 
 /// About how many progress lines a run prints, however long it is.
@@ -59,7 +59,7 @@ pub(crate) fn run(
         out,
         "habitat {} | seed {} | {} {} generations",
         config.habitat.name(),
-        config.seed,
+        seed_text(config.seed),
         if until_adapted { "until every Evoly survives, at most" } else { "for" },
         generations
     )?;
@@ -86,7 +86,7 @@ pub(crate) fn run(
     if let Some(path) = save_to {
         let achievements = earned(experiment.chronicle());
         let game = SaveGame::new(
-            format!("{} seed {}", config.habitat.name(), config.seed),
+            format!("{} seed {}", config.habitat.name(), seed_text(config.seed)),
             experiment,
             None,
             achievements,
@@ -127,7 +127,7 @@ mod tests {
         let text = output(3);
         let lines: Vec<&str> = text.lines().collect();
         assert_eq!(lines.len(), 7, "header + 3 generations + 3 summary lines:\n{text}");
-        assert_eq!(lines[0], "habitat Open Plain | seed 1 | for 3 generations", "header");
+        assert_eq!(lines[0], "habitat Open Plain | seed 0000000001 | for 3 generations", "header");
         assert!(lines[1].starts_with("generation      1:"), "first generation line: {}", lines[1]);
         assert!(lines[4].starts_with("total deaths: "), "death summary: {}", lines[4]);
         assert!(lines[5].starts_with("total adaptation"), "adaptation summary: {}", lines[5]);
@@ -162,7 +162,7 @@ mod tests {
         let chronicle = loaded.experiment.chronicle();
         assert_eq!(chronicle.generations(), 4, "all generations are saved");
         assert_eq!(loaded.generations, 4, "and listed in the summary");
-        assert_eq!(loaded.name, "Open Plain seed 1", "named after habitat and seed");
+        assert_eq!(loaded.name, "Open Plain seed 0000000001", "named after habitat and seed");
         assert_eq!(loaded.in_progress, None, "saved between two generations");
         assert_eq!(loaded.achievements, earned(chronicle), "achievements match the chronicle");
         assert!(String::from_utf8(buffer).unwrap().contains("saved to "), "the save is reported");
@@ -194,7 +194,7 @@ mod tests {
         let text = String::from_utf8(buffer).unwrap();
         assert!(
             text.starts_with(
-                "habitat Open Plain | seed 1 | until every Evoly survives, at most 500 generations"
+                "habitat Open Plain | seed 0000000001 | until every Evoly survives, at most 500 generations"
             ),
             "the header names the goal:\n{text}"
         );

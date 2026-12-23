@@ -13,7 +13,7 @@ Concept: `docs/concept/05-selection-and-reproduction.md`.
 
 | File | Responsibility |
 |---|---|
-| `crates/domain_ancestry/src/note.rs` | `Ancestry`: founder number, births in the line, mutated births, what the own birth changed. 16 bytes, `Copy`. |
+| `crates/domain_ancestry/src/note.rs` | `Ancestry`: founder number, births in the line, mutated births, what the own birth changed (`changed_genes`: one bit per gene, a `u128` for up to 100 genes). Small and `Copy`. |
 | `crates/domain_ancestry/src/pedigree.rs` | `Pedigree`, `Ancestor`: every ancestor of the living Evolies with its genome; dead ends dropped, runs of exact copies folded into one entry. |
 
 Who uses it: `domain_experiment` keeps the notes and the tree in step with the population
@@ -27,7 +27,7 @@ Who uses it: `domain_experiment` keeps the notes and the tree in step with the p
 | Choice | Kept | Cost |
 |---|---|---|
 | `Off` | nothing | none |
-| `Note` (default) | one `Ancestry` per living Evoly | constant: 16 bytes each |
+| `Note` (default) | one `Ancestry` per living Evoly | constant: one small note each |
 | `Tree` | the notes and a `Pedigree` | grows with every change that survives; not at all once the gene pool is frozen |
 
 ## Invariants
@@ -58,5 +58,5 @@ Who uses it: `domain_experiment` keeps the notes and the tree in step with the p
 ## Extending
 
 - Something else to remember per Evoly: a field in `Ancestry` (keep it `Copy` and small - a
-  test asserts 16 bytes) set in `Ancestry::child`.
+  test bounds its size) set in `Ancestry::child`.
 - Something per ancestor: a field in `Ancestor`, set in `Pedigree::succeed`.

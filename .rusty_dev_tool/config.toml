@@ -14,6 +14,11 @@ no_docker_compose = true
         "alias" = "run-release"
         "execution" = "cargo run -p game_app --release"
 
+    [commands.bundle-mac]
+        "description" = "Build target/bundle/rEvolution.app: the macOS application with its icon"
+        "alias" = "bundle-mac"
+        "execution" = "./scripts/bundle-macos.sh"
+
     [commands.headless]
         "description" = "Fast-forward 1000 generations without a window and print the chronicle"
         "alias" = "headless"

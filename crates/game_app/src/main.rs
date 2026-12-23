@@ -42,7 +42,10 @@ fn opening(options: &Options, library: &Library) -> (Shell, Pending) {
     let locale = options.locale.unwrap_or(settings.locale);
     let mut shell = Shell::new(locale, &options.config);
     shell.settings = settings;
+    shell.seed_fixed = options.seed_given;
     shell.achievements = library.achievements();
+    shell.career = library.career();
+    shell.customs = library.habitats().unwrap_or_default();
     shell.folder = library.root().display().to_string();
     let effects = match options.start {
         Screen::Lab => shell.apply(UiAction::Start),
@@ -67,6 +70,7 @@ fn run_window(options: &Options) {
         title: "rEvolution".to_owned(),
         resolution: WindowResolution::new(width, height),
         mode: plugins::display::window_mode(shell.settings.display),
+        resize_constraints: plugins::display::smallest_window(),
         ..default()
     };
     // Pictures and fonts are compiled into the binary: the game is one file.

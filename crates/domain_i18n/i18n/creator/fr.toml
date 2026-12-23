@@ -1,0 +1,26 @@
+# Français (fr) - creator.
+# The keys are the `Msg` variants of this area in snake_case (`messages.rs`).
+# {0}, {1}, ... are filled in by the game; every language uses the same ones.
+
+tool_nursery = "Pouponnière"
+tool_refuge = "Refuge"
+tool_barrier = "Barrière"
+tool_impediment = "Zone lente"
+tool_tar_pit = "Fosse à goudron"
+tool_move = "Déplacer"
+tool_erase = "Effacer"
+selected = "[{0}]"
+creator_clear = "Réinitialiser"
+creator_load = "Charger un habitat"
+creator_editing = "Modification de \"{0}\""
+built_in = "{0} (intégré)"
+name_reserved = "Les habitats intégrés ne peuvent pas être écrasés : choisissez un autre nom"
+creator_save = "Enregistrer l'habitat"
+creator_hint = "Faites glisser pour dessiner l'élément choisi. Déplacer fait glisser un élément, Effacer supprime une barrière, une zone lente ou une fosse à goudron. Une fosse à goudron ralentit comme une zone lente et tue après 2 secondes passées dedans."
+creator_valid = "Cet habitat est utilisable"
+flaw_outside = "La pouponnière et le refuge doivent se trouver dans l'habitat"
+flaw_too_small = "La pouponnière et le refuge doivent mesurer au moins 40 de large et de haut"
+flaw_overlap = "La pouponnière et le refuge ne doivent pas se chevaucher"
+flaw_walled_in = "Une barrière recouvre le centre de la pouponnière ou du refuge"
+flaw_thin = "Les barrières doivent avoir au moins 40 d'épaisseur"
+habitat_saved = "Habitat enregistré sous \"{0}\""

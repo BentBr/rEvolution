@@ -1,0 +1,26 @@
+# Polski (pl) - creator.
+# The keys are the `Msg` variants of this area in snake_case (`messages.rs`).
+# {0}, {1}, ... are filled in by the game; every language uses the same ones.
+
+tool_nursery = "Wylęgarnia"
+tool_refuge = "Ostoja"
+tool_barrier = "Bariera"
+tool_impediment = "Spowalniacz"
+tool_tar_pit = "Dół smolny"
+tool_move = "Przesuń"
+tool_erase = "Usuń"
+selected = "[{0}]"
+creator_clear = "Resetuj"
+creator_load = "Wczytaj siedlisko"
+creator_editing = "Edytujesz \"{0}\""
+built_in = "{0} (wbudowane)"
+name_reserved = "Wbudowanych siedlisk nie można nadpisać: wybierz inną nazwę"
+creator_save = "Zapisz siedlisko"
+creator_hint = "Przeciągnij, aby narysować wybrany element. Przesuń przenosi element, Usuń usuwa barierę, spowalniacz lub dół smolny. Dół smolny spowalnia jak spowalniacz i zabija po 2 sekundach w środku."
+creator_valid = "Tego siedliska można użyć"
+flaw_outside = "Wylęgarnia i ostoja muszą leżeć wewnątrz siedliska"
+flaw_too_small = "Wylęgarnia i ostoja muszą mieć co najmniej 40 szerokości i wysokości"
+flaw_overlap = "Wylęgarnia i ostoja nie mogą się nakładać"
+flaw_walled_in = "Bariera zakrywa środek wylęgarni lub ostoi"
+flaw_thin = "Bariery muszą mieć co najmniej 40 grubości"
+habitat_saved = "Siedlisko zapisane jako \"{0}\""

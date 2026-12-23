@@ -1,85 +1,40 @@
 //! Achievements: milestones a player can reach by running experiments.
 //!
-//! Every achievement here is a pure function of the [`Chronicle`], so unlocking
-//! is deterministic and testable without the game running. Ideas that need more
-//! than the chronicle (gene frequencies, predation) are listed in
-//! `docs/concept/09-achievements.md` and land with their milestones.
+//! Most achievements are a pure function of one [`Chronicle`], so unlocking is
+//! deterministic and testable without the game running: [`earned`]. [`Progress`] is the
+//! same rule read one generation at a time, so that a long experiment does not have to be
+//! read again from its first generation after each new one.
+//!
+//! A few belong to the player rather than to one experiment ([`earned_by_player`]): they
+//! are a pure function of a small [`Player`] record. Ideas that need more (gene
+//! frequencies, predation) are in `docs/concept/09-achievements.md`.
+
+mod id;
 
 use std::collections::BTreeSet;
 
-use domain_chronicle::Chronicle;
-use serde::{Deserialize, Serialize};
+use domain_chronicle::{Chronicle, GenerationRecord};
+pub use id::AchievementId;
 
-/// Cumulative deaths needed for [`AchievementId::Hecatomb`].
+/// Cumulative deaths needed for [`AchievementId::Hecatomb`] and its larger siblings.
 const HECATOMB_DEATHS: u64 = 100_000;
+const MEGADEATH_DEATHS: u64 = 1_000_000;
+const GREAT_DYING_DEATHS: u64 = 10_000_000;
 /// Consecutive perfect generations needed for [`AchievementId::Stasis`].
 const STASIS_GENERATIONS: u32 = 10;
 /// Survival rate (percent) below which a generation counts as a bottleneck.
 const BOTTLENECK_PERCENT: u32 = 5;
-
-/// Identifies one achievement. The serialized name is the save-file key: never rename a variant.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
-pub enum AchievementId {
-    /// Finish the first generation.
-    Abiogenesis,
-    /// An Evoly reaches the refuge for the first time.
-    FirstRefuge,
-    /// A generation ends with no survivor at all.
-    MassExtinction,
-    /// Fewer than 5 % survive, but the lineage goes on.
-    Bottleneck,
-    /// Recover from a bottleneck or extinction to total adaptation.
-    LazarusTaxon,
-    /// Every Evoly of a generation reaches the refuge.
-    TotalAdaptation,
-    /// Ten perfect generations in a row.
-    Stasis,
-    /// Total adaptation within 25 generations.
-    Punctuated,
-    /// Simulate 100 generations.
-    Century,
-    /// Simulate 1 000 generations.
-    Millennium,
-    /// Simulate 10 000 generations.
-    DeepTime,
-    /// 100 000 Evolies died along the way.
-    Hecatomb,
-}
-
-impl AchievementId {
-    pub const ALL: [Self; 12] = [
-        Self::Abiogenesis,
-        Self::FirstRefuge,
-        Self::MassExtinction,
-        Self::Bottleneck,
-        Self::LazarusTaxon,
-        Self::TotalAdaptation,
-        Self::Stasis,
-        Self::Punctuated,
-        Self::Century,
-        Self::Millennium,
-        Self::DeepTime,
-        Self::Hecatomb,
-    ];
-
-    #[must_use]
-    pub const fn title(self) -> &'static str {
-        match self {
-            Self::Abiogenesis => "Abiogenesis",
-            Self::FirstRefuge => "First Refuge",
-            Self::MassExtinction => "Mass Extinction",
-            Self::Bottleneck => "Bottleneck",
-            Self::LazarusTaxon => "Lazarus Taxon",
-            Self::TotalAdaptation => "Total Adaptation",
-            Self::Stasis => "Stasis",
-            Self::Punctuated => "Punctuated Equilibrium",
-            Self::Century => "Century",
-            Self::Millennium => "Millennium",
-            Self::DeepTime => "Deep Time",
-            Self::Hecatomb => "Hecatomb",
-        }
-    }
-}
+/// The latest generation of a total adaptation that still counts as [`AchievementId::Punctuated`].
+const PUNCTUATED_GENERATIONS: u32 = 25;
+/// The most motor genes a genome can have: what [`AchievementId::CValueParadox`] asks for.
+pub const LONGEST_GENOME: u32 = 16;
+/// The fewest deaths in tar pits in one generation for [`AchievementId::TarPit`].
+const TAR_PIT_DEATHS: u32 = 20;
+/// Experiments with a total adaptation needed for the two achievements that count them.
+const RADIATION_EXPERIMENTS: usize = 10;
+const EXPLOSION_EXPERIMENTS: usize = 100;
+/// Seconds of simulating without a pause for [`AchievementId::LongTermExperiment`].
+pub const LONG_TERM_SECONDS: u32 = 3_600;
 
 fn is_bottleneck(population: u32, survivors: u32) -> bool {
     survivors > 0
@@ -87,61 +42,166 @@ fn is_bottleneck(population: u32, survivors: u32) -> bool {
             < u64::from(population).saturating_mul(u64::from(BOTTLENECK_PERCENT))
 }
 
-/// Whether the chronicle shows a crash (bottleneck or extinction) followed later by total adaptation.
-fn recovered_from_a_crash(chronicle: &Chronicle) -> bool {
-    let mut crashed = false;
-    for record in chronicle.records() {
-        if record.is_extinction() || is_bottleneck(record.population, record.survivors) {
-            crashed = true;
-        } else if crashed && record.is_total_adaptation() {
-            return true;
-        }
-    }
-    false
+/// How far an experiment is on the way from a crash back to total adaptation.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+enum Crash {
+    #[default]
+    None,
+    /// A bottleneck or an extinction happened.
+    Crashed,
+    /// And a full population got home after it.
+    Recovered,
 }
 
-fn longest_stasis(chronicle: &Chronicle) -> u32 {
-    let mut longest = 0_u32;
-    let mut current = 0_u32;
-    for record in chronicle.records() {
-        current = if record.is_total_adaptation() { current.saturating_add(1) } else { 0 };
-        longest = longest.max(current);
-    }
-    longest
+/// What an experiment has shown so far, as far as the achievements care: a chronicle
+/// read one generation at a time.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Progress {
+    generations: u32,
+    deaths: u64,
+    extinctions: u32,
+    bottleneck: bool,
+    crash: Crash,
+    /// The generation of the first total adaptation.
+    adapted_in: Option<u32>,
+    stasis: u32,
+    longest_stasis: u32,
+    /// The longest genome among the first survivors of the experiment.
+    first_genome: Option<u32>,
+    longest_genome: u32,
+    tar_pit: bool,
 }
 
-fn is_earned(id: AchievementId, chronicle: &Chronicle) -> bool {
-    let records = chronicle.records();
-    match id {
-        AchievementId::Abiogenesis => chronicle.generations() >= 1,
-        AchievementId::FirstRefuge => records.iter().any(|record| record.survivors > 0),
-        AchievementId::MassExtinction => chronicle.extinctions() > 0,
-        AchievementId::Bottleneck => {
-            records.iter().any(|record| is_bottleneck(record.population, record.survivors))
+impl Progress {
+    /// What the whole of `chronicle` has shown.
+    #[must_use]
+    pub fn of(chronicle: &Chronicle) -> Self {
+        chronicle.records().iter().fold(Self::default(), |mut progress, record| {
+            progress.observe(record);
+            progress
+        })
+    }
+
+    /// Takes the next generation of the chronicle into account.
+    pub fn observe(&mut self, record: &GenerationRecord) {
+        self.generations = self.generations.saturating_add(1);
+        self.deaths = self.deaths.saturating_add(u64::from(record.deaths()));
+        let adapted = record.is_total_adaptation();
+        if record.is_extinction() {
+            self.extinctions = self.extinctions.saturating_add(1);
         }
-        AchievementId::LazarusTaxon => recovered_from_a_crash(chronicle),
-        AchievementId::TotalAdaptation => chronicle.total_adaptation().is_some(),
-        AchievementId::Stasis => longest_stasis(chronicle) >= STASIS_GENERATIONS,
-        AchievementId::Punctuated => {
-            chronicle.total_adaptation().is_some_and(|adaptation| adaptation.generation <= 25)
+        if record.survivors > 0 {
+            self.first_genome.get_or_insert(record.longest_genome);
         }
-        AchievementId::Century => chronicle.generations() >= 100,
-        AchievementId::Millennium => chronicle.generations() >= 1_000,
-        AchievementId::DeepTime => chronicle.generations() >= 10_000,
-        AchievementId::Hecatomb => chronicle.total_deaths() >= HECATOMB_DEATHS,
+        let bottleneck = is_bottleneck(record.population, record.survivors);
+        self.bottleneck |= bottleneck;
+        if self.crash == Crash::None && (record.is_extinction() || bottleneck) {
+            self.crash = Crash::Crashed;
+        } else if self.crash == Crash::Crashed && adapted {
+            self.crash = Crash::Recovered;
+        }
+        if adapted {
+            self.adapted_in.get_or_insert(record.generation);
+        }
+        self.stasis = if adapted { self.stasis.saturating_add(1) } else { 0 };
+        self.longest_stasis = self.longest_stasis.max(self.stasis);
+        self.longest_genome = self.longest_genome.max(record.longest_genome);
+        self.tar_pit |= record.mired >= TAR_PIT_DEATHS
+            && record.mired > record.perished
+            && record.mired > record.eaten;
+    }
+
+    /// Whether a full population has got every member into the refuge at least once.
+    #[must_use]
+    pub const fn is_adapted(&self) -> bool {
+        self.adapted_in.is_some()
+    }
+
+    fn has(&self, id: AchievementId) -> bool {
+        match id {
+            AchievementId::Abiogenesis => self.generations >= 1,
+            AchievementId::FirstRefuge => self.first_genome.is_some(),
+            AchievementId::MassExtinction => self.extinctions > 0,
+            AchievementId::Bottleneck => self.bottleneck,
+            AchievementId::LazarusTaxon => self.crash == Crash::Recovered,
+            AchievementId::TotalAdaptation => self.is_adapted(),
+            AchievementId::Stasis => self.longest_stasis >= STASIS_GENERATIONS,
+            AchievementId::Punctuated => {
+                self.adapted_in.is_some_and(|generation| generation <= PUNCTUATED_GENERATIONS)
+            }
+            AchievementId::Century => self.generations >= 100,
+            AchievementId::Millennium => self.generations >= 1_000,
+            AchievementId::DeepTime => self.generations >= 10_000,
+            AchievementId::Eon => self.generations >= 100_000,
+            AchievementId::Supereon => self.generations >= 1_000_000,
+            AchievementId::Hecatomb => self.deaths >= HECATOMB_DEATHS,
+            AchievementId::Megadeath => self.deaths >= MEGADEATH_DEATHS,
+            AchievementId::GreatDying => self.deaths >= GREAT_DYING_DEATHS,
+            AchievementId::CValueParadox => {
+                self.longest_genome >= LONGEST_GENOME
+                    && self.first_genome.is_some_and(|first| first < LONGEST_GENOME)
+            }
+            AchievementId::TarPit => self.tar_pit,
+            AchievementId::NicheConstruction
+            | AchievementId::AdaptiveRadiation
+            | AchievementId::CambrianExplosion
+            | AchievementId::LongTermExperiment
+            | AchievementId::TreeOfLife => false,
+        }
+    }
+
+    /// Every achievement the experiment has earned so far.
+    #[must_use]
+    pub fn earned(&self) -> BTreeSet<AchievementId> {
+        AchievementId::ALL.into_iter().filter(|id| self.has(*id)).collect()
     }
 }
 
 /// Every achievement the chronicle has earned so far.
 #[must_use]
 pub fn earned(chronicle: &Chronicle) -> BTreeSet<AchievementId> {
-    AchievementId::ALL.into_iter().filter(|id| is_earned(*id, chronicle)).collect()
+    Progress::of(chronicle).earned()
+}
+
+/// What the game knows about the player beyond one experiment.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Player {
+    /// Habitats the player has built and saved.
+    pub habitats: usize,
+    /// Different experiments (seed and settings) that reached total adaptation.
+    pub adapted: usize,
+    /// How long the simulation has been running without a pause, in seconds.
+    pub unpaused_seconds: u32,
+}
+
+/// Every achievement of the player's own that `player` has earned. `unlocked` is what
+/// they have so far, from experiments or from here: the last one asks for all the others.
+#[must_use]
+pub fn earned_by_player(
+    player: &Player,
+    unlocked: &BTreeSet<AchievementId>,
+) -> BTreeSet<AchievementId> {
+    let mut earned: BTreeSet<AchievementId> = [
+        (AchievementId::NicheConstruction, player.habitats > 0),
+        (AchievementId::AdaptiveRadiation, player.adapted >= RADIATION_EXPERIMENTS),
+        (AchievementId::CambrianExplosion, player.adapted >= EXPLOSION_EXPERIMENTS),
+        (AchievementId::LongTermExperiment, player.unpaused_seconds >= LONG_TERM_SECONDS),
+    ]
+    .into_iter()
+    .filter_map(|(id, reached)| reached.then_some(id))
+    .collect();
+    let complete = AchievementId::ALL
+        .into_iter()
+        .filter(|id| *id != AchievementId::TreeOfLife)
+        .all(|id| unlocked.contains(&id) || earned.contains(&id));
+    if complete {
+        earned.insert(AchievementId::TreeOfLife);
+    }
+    earned
 }
 
 #[cfg(test)]
 mod tests {
-    use domain_chronicle::GenerationRecord;
-
     use super::*;
 
     fn chronicle(outcomes: &[(u32, u32)]) -> Chronicle {
@@ -154,6 +214,8 @@ mod tests {
                 survivors: *survivors,
                 perished: population.saturating_sub(*survivors),
                 eaten: 0,
+                mired: 0,
+                longest_genome: 4,
             });
         }
         chronicle
@@ -241,5 +303,175 @@ mod tests {
     fn hecatomb_counts_cumulative_deaths() {
         assert!(!has(&[(1_000, 1); 100], AchievementId::Hecatomb), "99 900 deaths");
         assert!(has(&[(1_000, 0); 100], AchievementId::Hecatomb), "100 000 deaths");
+    }
+
+    #[test]
+    fn the_larger_milestones_need_larger_numbers() {
+        let mut progress = Progress::default();
+        let dying = GenerationRecord {
+            generation: 1,
+            population: 10_000,
+            capacity: 10_000,
+            survivors: 1,
+            perished: 9_999,
+            eaten: 0,
+            mired: 0,
+            longest_genome: 4,
+        };
+        let has = |seen: &Progress, id| seen.earned().contains(&id);
+        for _ in 0..100 {
+            progress.observe(&dying);
+        }
+        assert!(!has(&progress, AchievementId::Megadeath), "999 900 deaths");
+        progress.observe(&dying);
+        assert!(has(&progress, AchievementId::Megadeath), "more than a million deaths");
+        assert!(!has(&progress, AchievementId::GreatDying), "but not ten million");
+        for _ in 0..900 {
+            progress.observe(&dying);
+        }
+        assert!(has(&progress, AchievementId::GreatDying), "1001 generations of 9999 deaths");
+        let quiet = GenerationRecord { population: 1, capacity: 1, perished: 0, ..dying };
+        for _ in 0..98_998 {
+            progress.observe(&quiet);
+        }
+        assert!(!has(&progress, AchievementId::Eon), "99 999 generations");
+        progress.observe(&quiet);
+        assert!(has(&progress, AchievementId::Eon), "100 000 generations");
+        assert!(!has(&progress, AchievementId::Supereon), "a million is ten times that");
+        for _ in 0..900_000 {
+            progress.observe(&quiet);
+        }
+        assert!(has(&progress, AchievementId::Supereon), "1 000 000 generations");
+    }
+
+    fn with(record: GenerationRecord, id: AchievementId) -> bool {
+        let mut chronicle = Chronicle::new();
+        chronicle.record(record);
+        earned(&chronicle).contains(&id)
+    }
+
+    const PLAIN: GenerationRecord = GenerationRecord {
+        generation: 1,
+        population: 100,
+        capacity: 100,
+        survivors: 40,
+        perished: 60,
+        eaten: 0,
+        mired: 0,
+        longest_genome: 4,
+    };
+
+    #[test]
+    fn the_tar_pit_needs_tar_to_be_the_main_killer_and_twenty_dead() {
+        let tar = |mired: u32, perished: u32| GenerationRecord { mired, perished, ..PLAIN };
+        assert!(with(tar(31, 29), AchievementId::TarPit), "more than the cull, and many");
+        assert!(!with(tar(30, 30), AchievementId::TarPit), "as many as the cull is not more");
+        assert!(!with(tar(19, 0), AchievementId::TarPit), "19 are too few");
+        assert!(with(tar(20, 0), AchievementId::TarPit), "20 are enough");
+        assert!(!with(PLAIN, AchievementId::TarPit), "no tar, no tar pit");
+    }
+
+    #[test]
+    fn the_c_value_paradox_needs_a_genome_that_grew_to_the_limit() {
+        let genome = |generation: u32, longest_genome: u32| GenerationRecord {
+            generation,
+            longest_genome,
+            ..PLAIN
+        };
+        let grown = chronicle_of(&[genome(1, 4), genome(2, 9), genome(3, 16)]);
+        assert!(earned(&grown).contains(&AchievementId::CValueParadox), "from 4 to 16");
+        let short = chronicle_of(&[genome(1, 4), genome(2, 15)]);
+        assert!(!earned(&short).contains(&AchievementId::CValueParadox), "15 is not the limit");
+        let born_long = chronicle_of(&[genome(1, 16), genome(2, 16)]);
+        assert!(
+            !earned(&born_long).contains(&AchievementId::CValueParadox),
+            "founders that already had 16 did not grow"
+        );
+        let nobody = GenerationRecord { survivors: 0, perished: 100, longest_genome: 0, ..PLAIN };
+        let late = chronicle_of(&[nobody, genome(2, 5), genome(3, 16)]);
+        assert!(
+            earned(&late).contains(&AchievementId::CValueParadox),
+            "a generation without survivors says nothing about where it started"
+        );
+    }
+
+    fn chronicle_of(records: &[GenerationRecord]) -> Chronicle {
+        let mut chronicle = Chronicle::new();
+        for record in records {
+            chronicle.record(*record);
+        }
+        chronicle
+    }
+
+    #[test]
+    fn reading_generation_by_generation_earns_the_same_as_reading_the_chronicle() {
+        let outcomes = [(100, 0), (100, 3), (100, 50), (100, 100), (100, 100), (100, 99)];
+        let whole = chronicle(&outcomes);
+        let mut progress = Progress::default();
+        for (index, record) in whole.records().iter().enumerate() {
+            progress.observe(record);
+            let so_far = chronicle_of(&whole.records()[..=index]);
+            assert_eq!(progress.earned(), earned(&so_far), "after generation {}", index + 1);
+        }
+        assert!(progress.is_adapted(), "a full population got home");
+        assert!(!Progress::default().is_adapted(), "nothing has happened yet");
+    }
+
+    #[test]
+    fn no_chronicle_earns_what_belongs_to_the_player() {
+        let everything = chronicle(&[(100, 0), (100, 3), (100, 100)]);
+        let earned = earned(&everything);
+        for id in AchievementId::ALL {
+            if id.is_of_the_player() {
+                assert!(!earned.contains(&id), "{id:?} is not in any chronicle");
+            }
+        }
+    }
+
+    #[test]
+    fn the_player_earns_by_building_by_adapting_often_and_by_patience() {
+        let none = BTreeSet::new();
+        let has = |player: Player, id| earned_by_player(&player, &none).contains(&id);
+        let nobody = Player::default();
+        assert!(earned_by_player(&nobody, &none).is_empty(), "nothing done, nothing earned");
+        let builder = Player { habitats: 1, ..nobody };
+        assert!(has(builder, AchievementId::NicheConstruction), "one saved habitat");
+        assert!(!has(Player { adapted: 9, ..nobody }, AchievementId::AdaptiveRadiation), "nine");
+        assert!(has(Player { adapted: 10, ..nobody }, AchievementId::AdaptiveRadiation), "ten");
+        assert!(!has(Player { adapted: 99, ..nobody }, AchievementId::CambrianExplosion), "99");
+        assert!(has(Player { adapted: 100, ..nobody }, AchievementId::CambrianExplosion), "100");
+        let almost = Player { unpaused_seconds: LONG_TERM_SECONDS - 1, ..nobody };
+        assert!(!has(almost, AchievementId::LongTermExperiment), "a second short of an hour");
+        let patient = Player { unpaused_seconds: LONG_TERM_SECONDS, ..nobody };
+        assert!(has(patient, AchievementId::LongTermExperiment), "one hour");
+    }
+
+    #[test]
+    fn the_tree_of_life_needs_every_other_achievement() {
+        let all_but = |missing: AchievementId| -> BTreeSet<AchievementId> {
+            AchievementId::ALL
+                .into_iter()
+                .filter(|id| *id != missing && *id != AchievementId::TreeOfLife)
+                .collect()
+        };
+        let nobody = Player::default();
+        let missing_one = all_but(AchievementId::Supereon);
+        assert!(
+            !earned_by_player(&nobody, &missing_one).contains(&AchievementId::TreeOfLife),
+            "one is still missing"
+        );
+        let complete = all_but(AchievementId::TreeOfLife);
+        assert!(
+            earned_by_player(&nobody, &complete).contains(&AchievementId::TreeOfLife),
+            "all the others are there"
+        );
+        // The last one missing is earned in the same moment: both arrive together.
+        let builder = Player { habitats: 1, ..nobody };
+        let together = earned_by_player(&builder, &all_but(AchievementId::NicheConstruction));
+        assert!(
+            together.contains(&AchievementId::NicheConstruction)
+                && together.contains(&AchievementId::TreeOfLife),
+            "the last one brings the tree with it"
+        );
     }
 }

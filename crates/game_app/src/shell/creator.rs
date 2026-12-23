@@ -14,13 +14,21 @@ pub(crate) enum Tool {
     #[default]
     Barrier,
     Impediment,
+    TarPit,
     Move,
     Erase,
 }
 
 impl Tool {
-    pub(crate) const ALL: [Self; 6] =
-        [Self::Nursery, Self::Refuge, Self::Barrier, Self::Impediment, Self::Move, Self::Erase];
+    pub(crate) const ALL: [Self; 7] = [
+        Self::Nursery,
+        Self::Refuge,
+        Self::Barrier,
+        Self::Impediment,
+        Self::TarPit,
+        Self::Move,
+        Self::Erase,
+    ];
 
     pub(crate) const fn label(self) -> Msg {
         match self {
@@ -28,6 +36,7 @@ impl Tool {
             Self::Refuge => Msg::ToolRefuge,
             Self::Barrier => Msg::ToolBarrier,
             Self::Impediment => Msg::ToolImpediment,
+            Self::TarPit => Msg::ToolTarPit,
             Self::Move => Msg::ToolMove,
             Self::Erase => Msg::ToolErase,
         }
@@ -40,6 +49,7 @@ impl Tool {
             Self::Refuge => Some(PieceKind::Refuge),
             Self::Barrier => Some(PieceKind::Barrier),
             Self::Impediment => Some(PieceKind::Impediment),
+            Self::TarPit => Some(PieceKind::TarPit),
             Self::Move | Self::Erase => None,
         }
     }

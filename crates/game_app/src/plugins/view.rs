@@ -14,12 +14,11 @@ use domain_habitat::{STANDARD_HEIGHT, STANDARD_WIDTH};
 use domain_i18n::Locale;
 use domain_math::Rect as Area;
 
-use super::art::{Art, EVOLY_SIZE, Pose, facing, turned};
+use super::art::{Art, EVOLY_SIZE, Pose, depth, facing, turned};
 use super::hud;
 use super::menu::MenuRoot;
 use super::playback::Forward;
-use super::pointer::Pointer;
-use super::stage::{Insets, Layer, bar_height, framing, stage, to_world};
+use super::stage::{Insets, Layer, TAR, bar_height, framing, stage, to_world};
 use crate::lab::{Lab, Playback};
 use crate::shell::{Screen, Shell};
 
@@ -27,7 +26,6 @@ const SELECTED_SCALE: f32 = 1.5;
 /// How far an Evoly turns towards its new heading per frame, in radians.
 const TURN: f32 = 0.25;
 /// How far from an Evoly a click may land and still select it, in habitat units.
-const PICK_REACH: f32 = 16.0;
 pub(crate) const Z_EVOLY: f32 = 0.0;
 
 #[derive(Debug, Component)]
@@ -121,7 +119,9 @@ pub(crate) fn frame(
 /// The sprites of one rectangle, back to front.
 fn sprites_of(art: &Art, layer: Layer, size: Vec2) -> Vec<Sprite> {
     match layer.surface() {
-        Some(surface) => art.piece(surface, size).to_vec(),
+        Some(surface) => {
+            art.piece(surface, size).map(|sprite| Sprite { color: layer.tint(), ..sprite }).to_vec()
+        }
         None if layer == Layer::Ground => vec![art.ground(size)],
         None => vec![Sprite::from_color(layer.color(), size)],
     }
@@ -211,15 +211,27 @@ pub(crate) fn sync(
     let millis = time.elapsed().as_millis();
     for (_, marker, mut heading, mut transform, mut sprite) in &mut sprites {
         let Some(evoly) = generation.evolies().get(marker.0) else { continue };
-        let action = evoly.action(generation.tick(), generation.lifecycle(), habitat);
-        if let Some(wanted) = facing(action.thrust) {
-            heading.0 = turned(heading.0, wanted, TURN);
+        let mired = evoly.is_mired();
+        if !mired {
+            let action = evoly.action(generation.tick(), generation.lifecycle(), habitat);
+            if let Some(wanted) = facing(action.thrust) {
+                heading.0 = turned(heading.0, wanted, TURN);
+            }
         }
+        // Dead or alive, it is drawn where it is: several ticks pass between two frames.
         let (x, y) = to_world(evoly.position());
         let chosen = selected == Some(marker.0);
-        transform.translation = Vec3::new(x, y, if chosen { Z_EVOLY + 1.0 } else { Z_EVOLY });
+        let above = if chosen { 1.0 } else { 0.0 };
+        transform.translation = Vec3::new(x, y, depth(Z_EVOLY, marker.0) + above);
         transform.rotation = Quat::from_rotation_z(heading.0);
         transform.scale = Vec3::splat(if chosen { SELECTED_SCALE } else { 1.0 });
+        if mired {
+            // Dead in the tar: the colour of the tar, in the pose it died in.
+            if sprite.color != TAR {
+                sprite.color = TAR;
+            }
+            continue;
+        }
         let pose = Pose::at(generation.tick(), evoly.is_sheltered());
         let vigor = evoly.genome().temperament().vigor.get();
         let (image, atlas) = art.evoly(pose, vigor, millis, marker.0);
@@ -246,51 +258,12 @@ fn hatch(commands: &mut Commands, art: &Art, lab: &Lab) {
                 image,
                 texture_atlas: Some(atlas),
                 custom_size: Some(Vec2::splat(EVOLY_SIZE)),
+                color: if evoly.is_mired() { TAR } else { Color::WHITE },
                 ..default()
             },
-            Transform::from_xyz(x, y, Z_EVOLY).with_rotation(Quat::from_rotation_z(heading)),
+            Transform::from_xyz(x, y, depth(Z_EVOLY, index))
+                .with_rotation(Quat::from_rotation_z(heading)),
         ));
-    }
-}
-
-/// Puts the ring on the selected Evoly, and hides it while there is none.
-pub(crate) fn mark_selected(
-    scene: OnScreen,
-    time: Res<Time>,
-    mut rings: Query<(&mut Transform, &mut Visibility), With<SelectionRing>>,
-) {
-    let place = scene.lab().and_then(Lab::selected).map(|(_, evoly)| to_world(evoly.position()));
-    for (mut transform, mut visibility) in &mut rings {
-        *visibility = if place.is_some() { Visibility::Visible } else { Visibility::Hidden };
-        if let Some((x, y)) = place {
-            transform.translation = Vec3::new(x, y, Z_EVOLY + 2.0);
-            transform.rotation = Quat::from_rotation_z(-0.6 * time.elapsed_secs());
-        }
-    }
-}
-
-/// A click on the habitat selects the Evoly under the pointer.
-pub(crate) fn select(
-    mouse: Res<ButtonInput<MouseButton>>,
-    pointer: Res<Pointer>,
-    lab: Option<ResMut<Lab>>,
-) {
-    if let Some(mut lab) = lab
-        && mouse.just_pressed(MouseButton::Left)
-        && !pointer.over_ui
-        && let Some(point) = pointer.habitat
-    {
-        lab.select_at(point, PICK_REACH);
-    }
-}
-
-/// Arrow up and down step through the ancestors of the selected Evoly.
-pub(crate) fn trace(keys: Res<ButtonInput<KeyCode>>, lab: Option<ResMut<Lab>>) {
-    let Some(mut lab) = lab else { return };
-    for (key, older) in [(KeyCode::ArrowUp, true), (KeyCode::ArrowDown, false)] {
-        if keys.just_pressed(key) {
-            lab.step_ancestor(older);
-        }
     }
 }
 

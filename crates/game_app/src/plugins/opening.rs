@@ -126,6 +126,8 @@ pub(crate) fn setup(commands: &mut Commands, kit: &Kit, panel: &Panel) {
                     Row::Card(shown) => {
                         chosen_habitat(west, kit, shown);
                     }
+                    // The notice is shown above the buttons, not here.
+                    Row::Text(_) if std::ptr::eq(row, panel.rows.last().unwrap_or(row)) => {}
                     Row::Stepper { value, down, up, hint, .. } => {
                         let name = Node { width: Val::Percent(100.0), ..line(10.0) };
                         west.spawn((name, super::tooltip::Hint(hint.clone()))).with_children(
@@ -134,7 +136,10 @@ pub(crate) fn setup(commands: &mut Commands, kit: &Kit, panel: &Panel) {
                                 name.spawn(grow).with_children(|grow| {
                                     grow.spawn(words(value, kit.fonts.display(24.0), SHELL));
                                 });
-                                icon_button(name, kit, Icon::Back, *down, (40.0, Tone::Raised));
+                                if let Some(before) = down {
+                                    let look = (40.0, Tone::Raised);
+                                    icon_button(name, kit, Icon::Back, *before, look);
+                                }
                                 icon_button(name, kit, Icon::Next, *up, (40.0, Tone::Raised));
                             },
                         );

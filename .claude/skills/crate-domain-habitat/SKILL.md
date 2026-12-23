@@ -1,6 +1,6 @@
 ---
 name: crate-domain-habitat
-description: Use when touching crates/domain_habitat - Habitat geometry, nursery/refuge/barriers, spawn points, movement and sliding (travel), or the built-in presets (HabitatId - Open Plain, The Wall, Chicane). Symptoms - adding a habitat, Evolies tunnelling through or sticking to walls, refuge or nursery placement.
+description: Use when touching crates/domain_habitat - Habitat geometry, nursery/refuge/barriers, impediments, tar pits, spawn points, movement and sliding (travel), or the built-in presets (HabitatId - Open Plain, The Wall, Chicane). Symptoms - adding a habitat, Evolies tunnelling through or sticking to walls, refuge or nursery placement.
 paths:
   - "crates/domain_habitat/**"
 ---
@@ -13,7 +13,7 @@ Concept: `docs/concept/04-generation.md`.
 
 | File | Responsibility |
 |---|---|
-| `crates/domain_habitat/src/lib.rs` | `Habitat`: bounds, nursery, refuge, barriers, impediments; `is_passable`, `shelters`, `impedes`, `pace_factor`, `spawn_point`, `travel`, `validate` -> `HabitatFlaw`. |
+| `crates/domain_habitat/src/lib.rs` | `Habitat`: bounds, nursery, refuge, barriers, impediments, tar pits (`with_tar_pits`); `is_passable`, `shelters`, `impedes`, `harms`, `pace_factor`, `spawn_point`, `travel`, `validate` -> `HabitatFlaw`. |
 | `crates/domain_habitat/src/draft.rs` | `HabitatDraft`: `place`, `pick`, `move_by`, `remove`, `pieces`, `build`; `PieceKind`, `PieceId`; `STANDARD_WIDTH`/`HEIGHT`. |
 | `crates/domain_habitat/src/presets.rs` | `HabitatId` with `ALL`, `name`, `slug`/`from_slug`, `build`. |
 
@@ -25,6 +25,12 @@ Concept: `docs/concept/04-generation.md`.
   else stay. Evolies never end up inside a barrier or outside the bounds.
 - An **impediment** does not block: inside one, `pace_factor` is `IMPEDIMENT_PACE` (0.35),
   outside 1.0. The simulation multiplies an Evoly's pace by it, judged at where it stands.
+- A **tar pit** is a second list of rectangles (`tar_pits`). It slows exactly like an
+  impediment (`impedes` and `pace_factor` include it) and `harms(point)` is true inside
+  one. `TAR_PIT_SECONDS` (2) is how long an Evoly lasts in tar; the counting and the death
+  are `domain_simulation`'s business. No built-in habitat has one.
+- The draft knows the piece as `PieceKind::TarPit`: placed, moved, erased and built like an
+  impediment.
 - `spawn_point` draws two `unit()` values (u then v). It is the game's *environmental
   variance*: identical genomes start in different places.
 
@@ -39,7 +45,7 @@ Concept: `docs/concept/04-generation.md`.
   is a new `HabitatFlaw` variant, its check, and its message in `domain_i18n`.
 - `validate` does not check that the refuge is reachable - deliberately; see
   `docs/concept/12-open-questions.md`.
-- `Habitat` is serialized into saves and habitat files: add fields with `#[serde(default)]` (habitat files are JSON and are kept), and raise `SAVE_FORMAT` as well: the same type is inside the binary saves.
+- `Habitat` is serialized into saves and habitat files: add fields with `#[serde(default)]` (habitat files are JSON and are kept; `tar_pits` was added that way), and raise `SAVE_FORMAT` as well: the same type is inside the binary saves.
 - In the starter presets the refuge **reaches the east edge**, so "keep running east"
   ends inside it. A free-standing refuge (must stop in time) is a deliberate later difficulty
   step - do not shrink the starter refuges.

@@ -10,15 +10,20 @@ use bevy::ecs::hierarchy::ChildSpawnerCommands;
 use bevy::prelude::*;
 use bevy::ui::{ComputedNode, UiGlobalTransform};
 use bevy::window::PrimaryWindow;
+use domain_i18n::Locale;
 
 use super::menu::{Clickable, Pending};
-use super::theme::{EVOLY, EVOLY_BRIGHT, HULL, INK, Icon, LIFT, MIST, SHELL};
+use super::theme::{EVOLY, EVOLY_BRIGHT, HULL, INK, Icon, KeepFont, LIFT, MIST, SHELL};
 use super::widgets::{Kit, Tone, icon_button, line, rounded, words};
 use crate::shell::{Dial, Shell, UiAction};
 
 /// The width of a settings line, of its label and of a slider's track.
 const ROW: f32 = 760.0;
 const LABEL: f32 = 200.0;
+/// The names of an experiment's settings are longer than those of the window's.
+const FACT_LABEL: f32 = 340.0;
+/// How wide a language with its flag is: five fit in a line below the label.
+const LANGUAGE: f32 = 176.0;
 const TRACK: f32 = 300.0;
 const KNOB: f32 = 20.0;
 
@@ -30,6 +35,117 @@ fn labelled(parent: &mut ChildSpawnerCommands, kit: &Kit, label: &str) {
     let node = Node { width: Val::Px(LABEL), flex_shrink: 0.0, ..default() };
     parent.spawn(node).with_children(|node| {
         node.spawn(words(label, kit.fonts.text(16.0), SHELL));
+    });
+}
+
+/// A box to type or paste into, under its name. While nothing is typed it says what
+/// it is for; a click starts the typing.
+pub(crate) fn entry(
+    parent: &mut ChildSpawnerCommands,
+    kit: &Kit,
+    (label, value): (&str, &str),
+    action: UiAction,
+    typing: bool,
+) {
+    parent.spawn(words(label, kit.fonts.strong(14.0), SHELL));
+    let rest = if typing { LIFT } else { HULL };
+    let node = Node {
+        width: Val::Percent(100.0),
+        min_height: Val::Px(40.0),
+        padding: UiRect::axes(Val::Px(12.0), Val::Px(8.0)),
+        border_radius: rounded(9.0),
+        ..line(2.0)
+    };
+    parent.spawn((Clickable::new(action, rest, LIFT), node, BackgroundColor(rest))).with_children(
+        |inside| {
+            let ink = if typing { SHELL } else { MIST };
+            inside.spawn(words(value, kit.fonts.text(14.0), ink));
+            if typing {
+                let caret = Node { width: Val::Px(2.0), height: Val::Px(18.0), ..default() };
+                inside.spawn((caret, BackgroundColor(EVOLY)));
+            }
+        },
+    );
+}
+
+/// Names and what they stand at, to read: two beside each other in a line.
+pub(crate) fn facts(parent: &mut ChildSpawnerCommands, kit: &Kit, pairs: &[(String, String)]) {
+    let block = Node {
+        width: Val::Percent(100.0),
+        flex_wrap: FlexWrap::Wrap,
+        row_gap: Val::Px(4.0),
+        ..default()
+    };
+    parent.spawn(block).with_children(|block| {
+        for (label, value) in pairs {
+            let row = Node { width: Val::Percent(50.0), min_height: Val::Px(26.0), ..line(12.0) };
+            block.spawn(row).with_children(|row| {
+                let name = Node { width: Val::Px(FACT_LABEL), flex_shrink: 0.0, ..default() };
+                row.spawn(name).with_children(|name| {
+                    name.spawn(words(label, kit.fonts.text(16.0), MIST));
+                });
+                row.spawn(words(value, kit.fonts.strong(16.0), SHELL));
+            });
+        }
+    });
+}
+
+/// A flag and the language's own name for itself. The names are always written in
+/// the font that has every alphabet, whatever language the rest is shown in.
+fn language(
+    parent: &mut ChildSpawnerCommands,
+    kit: &Kit,
+    locale: Locale,
+    action: UiAction,
+    (chosen, width): (bool, Val),
+) {
+    let (rest, hover, ink) = if chosen { (EVOLY, EVOLY_BRIGHT, INK) } else { (HULL, LIFT, SHELL) };
+    let node = Node {
+        width,
+        height: Val::Px(40.0),
+        padding: UiRect::horizontal(Val::Px(12.0)),
+        border_radius: rounded(9.0),
+        ..line(10.0)
+    };
+    parent.spawn((Clickable::new(action, rest, hover), node, BackgroundColor(rest))).with_children(
+        |inside| {
+            let flag = Node { width: Val::Px(30.0), height: Val::Px(20.0), ..default() };
+            let picture = format!("flags/{}.png", locale.code());
+            inside.spawn((flag, ImageNode::new(kit.server.load(picture))));
+            inside.spawn((words(locale.name(), kit.fonts.names(15.0), ink), KeepFont));
+        },
+    );
+}
+
+/// The language in use as a button; a click opens every language below it.
+pub(crate) fn languages(
+    parent: &mut ChildSpawnerCommands,
+    kit: &Kit,
+    label: &str,
+    chosen: Locale,
+    open: bool,
+) {
+    let row = Node { width: Val::Px(ROW), min_height: Val::Px(48.0), ..line(12.0) };
+    parent.spawn(row).with_children(|row| {
+        labelled(row, kit, label);
+        language(row, kit, chosen, UiAction::Languages, (false, Val::Px(LANGUAGE)));
+    });
+    if !open {
+        return;
+    }
+    let list = Node {
+        width: Val::Percent(100.0),
+        padding: UiRect::left(Val::Px(LABEL + 12.0)),
+        flex_wrap: FlexWrap::Wrap,
+        column_gap: Val::Px(6.0),
+        row_gap: Val::Px(6.0),
+        ..default()
+    };
+    parent.spawn(list).with_children(|list| {
+        for locale in Locale::ALL {
+            let pick = UiAction::Locale(locale);
+            language(list, kit, locale, pick, (locale == chosen, Val::Px(LANGUAGE)));
+        }
     });
 }
 

@@ -10,7 +10,7 @@ use infra_persistence::{Library, Settings};
 
 use super::menu::Pending;
 use crate::lab::{Lab, Playback};
-use crate::session::{load_lab, save_habitat, save_lab};
+use crate::session::{load_lab, save_habitat, save_lab, stirred};
 use crate::shell::{Effect, Notice, Screen, Shell};
 
 /// The folder saves, habitats and settings live in.
@@ -40,6 +40,7 @@ pub(crate) fn perform(
                 *labs_started = labs_started.saturating_add(1);
                 match load_lab(&path, *labs_started) {
                     Ok(loaded) => {
+                        shell.running = Some(loaded.experiment().config().clone());
                         commands.insert_resource(loaded);
                         commands.insert_resource(Playback { paused: true, ..Playback::default() });
                         shell.screen = Screen::Lab;
@@ -54,6 +55,8 @@ pub(crate) fn perform(
             }
             Effect::SaveHabitat(name, habitat) => {
                 shell.notice = Some(save_habitat(&store.0, &name, &habitat));
+                // Read again at once: a habitat of one's own is an achievement.
+                shell.customs = store.0.habitats().unwrap_or_default();
             }
             Effect::SaveSettings => {
                 if let Err(error) =
@@ -63,8 +66,19 @@ pub(crate) fn perform(
                 }
             }
             Effect::ResetAchievements => {
-                if let Err(error) = store.0.save_achievements(&shell.achievements) {
+                let stored = store
+                    .0
+                    .save_achievements(&shell.achievements)
+                    .and_then(|()| store.0.save_career(&shell.career));
+                if let Err(error) = stored {
                     shell.notice = Some(Notice::SaveFailed(error.to_string()));
+                }
+            }
+            Effect::NewSeed => shell.form.reseed(entropy()),
+            Effect::Copy(text) => {
+                // Without a clipboard nothing was copied, and nothing is claimed.
+                if arboard::Clipboard::new().and_then(|mut board| board.set_text(text)).is_err() {
+                    shell.notice = None;
                 }
             }
             Effect::RefreshLibrary => {
@@ -77,4 +91,19 @@ pub(crate) fn perform(
             }
         }
     }
+}
+
+/// A number nobody can foresee, for the seed of a new experiment: the clock, stirred.
+/// Only the seed comes from here; from the seed on everything is determined.
+fn entropy() -> u64 {
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "the clock only picks the seed a new experiment is offered; the seed is a \
+                  setting the player sees and can type, and everything follows from it alone"
+    )]
+    let now = std::time::SystemTime::now();
+    let (seconds, nanos) = now
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or((0, 0), |since| (since.as_secs(), since.subsec_nanos()));
+    stirred(seconds, nanos)
 }

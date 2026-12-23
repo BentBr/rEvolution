@@ -1,0 +1,118 @@
+//! Moving between the screens: opening one, going back, confirming a dialog - and the
+//! keys that are text.
+
+use super::notice::is_reserved;
+use super::{Effect, MAX_NAME_LENGTH, Notice, Screen, Shell, UiAction};
+
+impl Shell {
+    pub(super) fn open(&mut self, screen: Screen) -> Vec<Effect> {
+        let leaving_lab = matches!(self.screen, Screen::Pause) && screen == Screen::MainMenu;
+        self.languages_open = false;
+        let effects = match screen {
+            Screen::MainMenu if leaving_lab => {
+                self.running = None;
+                vec![Effect::LeaveLab]
+            }
+            // A new experiment starts from a seed of its own.
+            Screen::Setup if self.screen == Screen::MainMenu && !self.seed_fixed => {
+                vec![Effect::RefreshLibrary, Effect::NewSeed]
+            }
+            Screen::Setup | Screen::Load | Screen::HabitatList | Screen::HabitatPicker => {
+                vec![Effect::RefreshLibrary]
+            }
+            Screen::HabitatNameDialog => {
+                // Only a habitat that can be used gets a name.
+                if let Err(flaw) = self.creator.draft.build() {
+                    self.notice = Some(Notice::Flaw(flaw));
+                    return Vec::new();
+                }
+                self.name = self.creator.name.clone().unwrap_or_default();
+                Vec::new()
+            }
+            _ => Vec::new(),
+        };
+        self.screen = screen;
+        effects
+    }
+
+    pub(super) fn cancel(&mut self) -> Vec<Effect> {
+        // Escape first gives up what is open on the screen, then the screen.
+        if self.editing.take().is_some() {
+            return Vec::new();
+        }
+        if self.languages_open {
+            self.languages_open = false;
+            return Vec::new();
+        }
+        let back = match self.screen {
+            Screen::MainMenu => return Vec::new(),
+            Screen::Setup
+            | Screen::Load
+            | Screen::Creator
+            | Screen::Achievements
+            | Screen::Settings => Screen::MainMenu,
+            Screen::Credits => Screen::Settings,
+            Screen::Lab | Screen::SaveDialog => Screen::Pause,
+            Screen::Pause | Screen::ExperimentSettings => Screen::Lab,
+            Screen::HabitatNameDialog | Screen::HabitatList => Screen::Creator,
+            Screen::AchievementsReset => Screen::Achievements,
+            Screen::HabitatPicker => Screen::Setup,
+        };
+        self.screen = back;
+        Vec::new()
+    }
+
+    pub(super) fn confirm(&mut self) -> Vec<Effect> {
+        if self.editing.is_some() {
+            self.commit();
+            return Vec::new();
+        }
+        let name = self.name.trim().to_owned();
+        if !self.names() {
+            return Vec::new();
+        }
+        if name.is_empty() {
+            self.notice = Some(Notice::NameRequired);
+            return Vec::new();
+        }
+        if self.screen == Screen::SaveDialog {
+            self.screen = Screen::Pause;
+            return vec![Effect::Save(name)];
+        }
+        if is_reserved(&name) {
+            self.notice = Some(Notice::NameReserved);
+            return Vec::new();
+        }
+        match self.creator.draft.build() {
+            Ok(habitat) => {
+                self.screen = Screen::Creator;
+                self.creator.name = Some(name.clone());
+                vec![Effect::SaveHabitat(name, habitat)]
+            }
+            Err(flaw) => {
+                self.notice = Some(Notice::Flaw(flaw));
+                Vec::new()
+            }
+        }
+    }
+
+    /// A key that is text: a character, or the one that takes the last away.
+    pub(super) fn text_action(&mut self, action: UiAction) {
+        match action {
+            UiAction::Type(character) if self.editing.is_some() => self.type_value(character),
+            UiAction::Erase if self.editing.is_some() => self.erase_value(),
+            UiAction::Type(character) => {
+                if self.names()
+                    && !character.is_control()
+                    && self.name.chars().count() < MAX_NAME_LENGTH
+                {
+                    self.name.push(character);
+                }
+            }
+            UiAction::Erase if self.names() => {
+                self.name.pop();
+            }
+            _ => {}
+        }
+    }
+}

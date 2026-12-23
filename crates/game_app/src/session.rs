@@ -1,13 +1,15 @@
 //! Saving and loading the lab through the library: the file work behind the menu entries.
 
+use std::collections::BTreeSet;
 use std::fs;
 use std::path::Path;
 
-use domain_achievements::{AchievementId, earned};
+use domain_achievements::{AchievementId, Player, Progress, earned, earned_by_player};
 use domain_chronicle::Chronicle;
+use domain_experiment::Experiment;
 use domain_habitat::Habitat;
 use domain_i18n::DateTime;
-use infra_persistence::{Library, SaveGame, Unlocked, load};
+use infra_persistence::{Career, Library, SaveGame, Unlocked, fingerprint, load};
 
 use crate::lab::Lab;
 use crate::shell::Notice;
@@ -43,26 +45,85 @@ pub(crate) fn save_habitat(library: &Library, name: &str, habitat: &Habitat) -> 
     }
 }
 
-/// Adds what `chronicle` has earned to the achievements `known` so far, each stamped
-/// with `now`, and stores them. Returns the newly unlocked ones; when storing fails
-/// they still count for this session.
+/// What the experiment on screen has shown so far, kept up to date generation by
+/// generation: a long chronicle is read once, not again after each new generation.
+#[derive(Debug, Default)]
+pub(crate) struct Watch {
+    lab: Option<u32>,
+    seen: usize,
+    progress: Progress,
+}
+
+impl Watch {
+    /// Takes in what the chronicle of lab `id` holds beyond what was seen already.
+    pub(crate) fn follow(&mut self, id: u32, chronicle: &Chronicle) -> Progress {
+        let records = chronicle.records();
+        if self.lab != Some(id) || records.len() < self.seen {
+            *self = Self { lab: Some(id), ..Self::default() };
+        }
+        for record in records.get(self.seen..).unwrap_or_default() {
+            self.progress.observe(record);
+        }
+        self.seen = records.len();
+        self.progress
+    }
+}
+
+/// Notes in `career` that `experiment` reached total adaptation, and stores the career.
+/// Returns whether that was news: each seed with its settings counts once.
+pub(crate) fn note_adapted(
+    library: &Library,
+    career: &mut Career,
+    experiment: &Experiment,
+) -> bool {
+    let news = career.adapted.insert(fingerprint(experiment.config()));
+    if news {
+        // Best effort, like the achievements themselves.
+        drop(library.save_career(career));
+    }
+    news
+}
+
+/// Everything earned right now: by the experiment on screen (`progress`, if there is
+/// one) and by the `player`, who has `known` already.
+pub(crate) fn earned_now(
+    progress: Option<&Progress>,
+    player: &Player,
+    known: &Unlocked,
+) -> BTreeSet<AchievementId> {
+    let mut all: BTreeSet<AchievementId> = known.keys().copied().collect();
+    all.extend(progress.map_or_default(Progress::earned));
+    let of_player = earned_by_player(player, &all);
+    all.extend(of_player);
+    all
+}
+
+/// Adds what was `earned` to the achievements `known` so far, each stamped with `now`,
+/// and stores them. Returns the newly unlocked ones; when storing fails they still
+/// count for this session.
 pub(crate) fn unlock(
     library: &Library,
     known: &mut Unlocked,
-    chronicle: &Chronicle,
+    earned: &BTreeSet<AchievementId>,
     now: Option<DateTime>,
 ) -> Vec<AchievementId> {
-    if known.len() >= AchievementId::ALL.len() {
-        return Vec::new();
-    }
     let fresh: Vec<AchievementId> =
-        earned(chronicle).into_iter().filter(|id| !known.contains_key(id)).collect();
+        earned.iter().copied().filter(|id| !known.contains_key(id)).collect();
     if !fresh.is_empty() {
         known.extend(fresh.iter().map(|id| (*id, now)));
         // Best effort: a full disk must not stop the experiment; the next unlock retries.
         drop(library.save_achievements(known));
     }
     fresh
+}
+
+/// Spreads a moment over all the bits of a number (the finishing steps of splitmix64),
+/// so that two moments close together give seeds that have nothing in common.
+pub(crate) fn stirred(seconds: u64, nanos: u32) -> u64 {
+    let mut mixed = seconds.wrapping_mul(1_000_000_007).wrapping_add(u64::from(nanos));
+    mixed = (mixed ^ (mixed >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+    mixed = (mixed ^ (mixed >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+    mixed ^ (mixed >> 31)
 }
 
 #[cfg(test)]
@@ -192,14 +253,15 @@ mod tests {
         let mut known = Unlocked::new();
         let first = DateTime::new(2026, 12, 23, 18, 4, 11);
         let later = DateTime::new(2027, 1, 1, 9, 0, 0);
+        let earned = |seen: &Lab| earned(seen.experiment().chronicle());
         assert_eq!(
-            unlock(&library, &mut known, lab.experiment().chronicle(), first),
+            unlock(&library, &mut known, &earned(&lab), first),
             Vec::new(),
             "nothing is earned before the first cull"
         );
         assert_eq!(library.achievements(), Unlocked::new(), "and nothing is written");
-        lab.fast_forward(1);
-        let fresh = unlock(&library, &mut known, lab.experiment().chronicle(), first);
+        lab.skip(1);
+        let fresh = unlock(&library, &mut known, &earned(&lab), first);
         assert!(fresh.contains(&AchievementId::Abiogenesis), "the first generation: {fresh:?}");
         assert_eq!(
             known.get(&AchievementId::Abiogenesis),
@@ -208,7 +270,7 @@ mod tests {
         );
         assert_eq!(library.achievements(), known, "stored for the next session");
         assert_eq!(
-            unlock(&library, &mut known, lab.experiment().chronicle(), later),
+            unlock(&library, &mut known, &earned(&lab), later),
             Vec::new(),
             "the same achievement is not announced twice"
         );
@@ -220,17 +282,102 @@ mod tests {
     }
 
     #[test]
-    fn nothing_is_checked_once_everything_is_unlocked() {
+    fn nothing_is_announced_once_everything_is_unlocked() {
         let scratch = Scratch::new("complete");
         let library = Library::new(&scratch.0);
         let mut known: Unlocked = AchievementId::ALL.into_iter().map(|id| (id, None)).collect();
         let mut lab = lab();
-        lab.fast_forward(1);
+        lab.skip(1);
+        let progress = Progress::of(lab.experiment().chronicle());
+        let all = earned_now(Some(&progress), &Player::default(), &known);
+        assert_eq!(unlock(&library, &mut known, &all, None), Vec::new(), "nothing left to unlock");
+        assert!(!scratch.0.join("achievements.revo").exists(), "and no file is touched");
+    }
+
+    #[test]
+    fn a_watch_reads_each_generation_once_and_starts_over_for_another_lab() {
+        let mut lab = lab();
+        let mut watch = Watch::default();
         assert_eq!(
-            unlock(&library, &mut known, lab.experiment().chronicle(), None),
-            Vec::new(),
-            "nothing left to unlock"
+            watch.follow(1, Lab::new(1, ExperimentConfig::default()).experiment().chronicle()),
+            Progress::default(),
+            "nothing before the first cull"
         );
-        assert!(!scratch.0.join("achievements.json").exists(), "and no file is touched");
+        assert_eq!(watch.seen, 0, "nothing was taken in");
+        for _ in 0..4 {
+            lab.skip(1);
+            assert_eq!(
+                watch.follow(1, lab.experiment().chronicle()),
+                Progress::of(lab.experiment().chronicle()),
+                "the same as reading the whole chronicle"
+            );
+        }
+        assert_eq!(watch.seen, 5, "five generations were taken in, each once");
+        let mut other = self::lab();
+        other.skip(1);
+        assert_eq!(
+            watch.follow(2, other.experiment().chronicle()),
+            Progress::of(other.experiment().chronicle()),
+            "another lab: nothing of the first one is left"
+        );
+        assert_eq!(watch.seen, 2, "it started over: the two generations of the other lab");
+    }
+
+    #[test]
+    fn an_adapted_experiment_counts_once_for_the_career() {
+        let scratch = Scratch::new("career");
+        let library = Library::new(&scratch.0);
+        let mut career = Career::default();
+        let (first, same) = (lab(), lab());
+        assert!(note_adapted(&library, &mut career, first.experiment()), "the first time is news");
+        assert!(!note_adapted(&library, &mut career, same.experiment()), "the same again is not");
+        let other_seed = ExperimentConfig { seed: 99, ..first.experiment().config().clone() };
+        let other = Lab::new(3, other_seed);
+        assert!(note_adapted(&library, &mut career, other.experiment()), "another seed is");
+        assert_eq!(career.adapted.len(), 2, "two experiments");
+        assert_eq!(library.career(), career, "stored for the next session");
+    }
+
+    #[test]
+    fn the_player_earns_beyond_the_experiment_and_the_tree_comes_last() {
+        let known = Unlocked::new();
+        let builder = Player { habitats: 1, ..Player::default() };
+        assert_eq!(
+            earned_now(None, &builder, &known),
+            BTreeSet::from([AchievementId::NicheConstruction]),
+            "without an experiment on screen: a saved habitat counts"
+        );
+        let mut lab = lab();
+        lab.skip(1);
+        let progress = Progress::of(lab.experiment().chronicle());
+        let both = earned_now(Some(&progress), &builder, &known);
+        assert!(
+            both.contains(&AchievementId::Abiogenesis)
+                && both.contains(&AchievementId::NicheConstruction),
+            "experiment and player together: {both:?}"
+        );
+        let nearly: Unlocked = AchievementId::ALL
+            .into_iter()
+            .filter(|id| {
+                !matches!(id, AchievementId::TreeOfLife | AchievementId::NicheConstruction)
+            })
+            .map(|id| (id, None))
+            .collect();
+        assert!(
+            !earned_now(None, &Player::default(), &nearly).contains(&AchievementId::TreeOfLife),
+            "one is missing"
+        );
+        assert!(
+            earned_now(None, &builder, &nearly).contains(&AchievementId::TreeOfLife),
+            "the last one brings the tree of life with it"
+        );
+    }
+
+    #[test]
+    fn two_moments_close_together_give_seeds_far_apart() {
+        let (first, second) = (stirred(1_800_000_000, 1), stirred(1_800_000_000, 2));
+        assert_ne!(first, second, "another moment, another seed");
+        assert!((first ^ second).count_ones() > 8, "and not just the last bit: {first} {second}");
+        assert_eq!(stirred(5, 7), stirred(5, 7), "the same moment gives the same number");
     }
 }

@@ -94,6 +94,7 @@ pub(crate) fn changed(settings: Settings, action: UiAction) -> Option<Settings> 
                 resolution: RESOLUTIONS.get(index).copied().unwrap_or(settings.resolution),
                 ..settings
             },
+            UiAction::Sized(width, height) => Settings { resolution: (width, height), ..settings },
             UiAction::Dial(Dial::Scale, percent) => Settings { ui_scale: percent, ..settings },
             // Moving a level makes it heard again.
             UiAction::Dial(dial, percent) => {
@@ -132,20 +133,42 @@ impl Shell {
         }
     }
 
+    /// The sizes on offer and the one that applies. As a window: the offered sizes, and
+    /// the window's own when it was dragged to another. On the whole screen: what the
+    /// screen is set to, and nothing to choose.
+    fn sizes(&self) -> (Vec<(String, UiAction)>, Option<usize>) {
+        let named = |(width, height): (u32, u32)| {
+            Msg::ResolutionValue.with(self.locale, &[&width.to_string(), &height.to_string()])
+        };
+        let offered = RESOLUTIONS.iter().enumerate();
+        let mut sizes: Vec<(String, UiAction)> =
+            offered.map(|(index, size)| (named(*size), UiAction::Resolution(index))).collect();
+        let whole_screen = self.settings.display != DisplayMode::Window;
+        if let Some(screen) = self.screen_size.filter(|_| whole_screen) {
+            // Index 0 is not offered here: choosing it changes nothing.
+            return (vec![(named(screen), UiAction::Resolution(usize::MAX))], Some(0));
+        }
+        let chosen = RESOLUTIONS.iter().position(|size| *size == self.settings.resolution);
+        if whole_screen {
+            return (sizes, None);
+        }
+        if chosen.is_none() {
+            sizes.push((named(self.settings.resolution), UiAction::Resolution(usize::MAX)));
+        }
+        (sizes, Some(chosen.unwrap_or(RESOLUTIONS.len())))
+    }
+
     pub(super) fn settings(&self) -> Vec<Row> {
         let settings = self.settings;
         let modes = MODES.map(|(mode, name)| (self.label(name), UiAction::Display(mode)));
-        let sizes = RESOLUTIONS.iter().enumerate().map(|(index, (width, height))| {
-            let name =
-                Msg::ResolutionValue.with(self.locale, &[&width.to_string(), &height.to_string()]);
-            (name, UiAction::Resolution(index))
-        });
+        let (sizes, size) = self.sizes();
         vec![
             Row::Title(self.label(Msg::Settings)),
-            Row::Button(
-                Msg::Language.with(self.locale, &[self.locale.name()]),
-                UiAction::SwitchLocale,
-            ),
+            Row::Languages {
+                label: self.label(Msg::SettingsLanguage),
+                chosen: self.locale,
+                open: self.languages_open,
+            },
             Row::Group(self.label(Msg::SettingsGraphics)),
             Row::Choice {
                 label: self.label(Msg::SettingsDisplay),
@@ -154,8 +177,8 @@ impl Shell {
             },
             Row::Choice {
                 label: self.label(Msg::SettingsResolution),
-                options: sizes.collect(),
-                chosen: RESOLUTIONS.iter().position(|size| *size == settings.resolution),
+                options: sizes,
+                chosen: size,
             },
             self.slider(Dial::Scale),
             Row::Text(self.label(Msg::SettingsScaleHint)),
@@ -210,6 +233,11 @@ mod tests {
         assert_eq!(shell.apply(UiAction::Resolution(2)), save, "the window size");
         assert_eq!(shell.settings.resolution, (1920, 1080), "the third one offered");
         assert_eq!(shell.apply(UiAction::Resolution(99)), Vec::new(), "there is no such size");
+        assert_eq!(shell.apply(UiAction::Sized(1437, 803)), save, "a window dragged by hand");
+        assert_eq!(shell.settings.resolution, (1437, 803), "keeps the size it was given");
+        assert_eq!(shell.apply(UiAction::Sized(1437, 803)), Vec::new(), "once");
+        shell.apply(UiAction::Sized(12, 5));
+        assert_eq!(shell.settings.resolution, (1600, 900), "what is no window is not kept");
         assert_eq!(shell.apply(UiAction::Dial(Dial::Scale, 110)), save, "the scale");
         assert_eq!(shell.settings.ui_scale, 110, "is taken over");
         shell.apply(UiAction::Dial(Dial::Scale, 250));
@@ -228,6 +256,43 @@ mod tests {
         shell.apply(UiAction::Dial(Dial::Effects, 35));
         assert_eq!(shell.settings.effects, Level { percent: 35, muted: false }, "moved: heard");
         assert_eq!(shell.apply(UiAction::Mute(Dial::Scale)), Vec::new(), "a scale has no sound");
+    }
+
+    fn sizes(shell: &Shell) -> (Vec<String>, Option<usize>) {
+        let found = shell.panel().rows.into_iter().find_map(|row| match row {
+            Row::Choice { label, options, chosen } if label == "Window size" => {
+                Some((options.into_iter().map(|(name, _)| name).collect(), chosen))
+            }
+            _ => None,
+        });
+        found.expect("the settings have a line for the window size")
+    }
+
+    #[test]
+    fn the_size_line_shows_the_size_the_window_really_has() {
+        let mut shell = shell();
+        let offered = ["1280 x 720", "1600 x 900", "1920 x 1080", "2560 x 1440"];
+        assert_eq!(sizes(&shell), (offered.iter().map(ToString::to_string).collect(), Some(1)));
+        // Dragged by hand: the window's own size joins the offered ones and is the chosen.
+        shell.apply(UiAction::Sized(1437, 803));
+        let (names, chosen) = sizes(&shell);
+        assert_eq!(names.len(), 5, "the offered sizes and the window's own: {names:?}");
+        assert_eq!((names[4].as_str(), chosen), ("1437 x 803", Some(4)), "which is the chosen");
+        shell.apply(UiAction::Resolution(0));
+        assert_eq!(sizes(&shell).0.len(), 4, "an offered size again: the custom one is gone");
+        assert_eq!(sizes(&shell).1, Some(0), "and the offered one is chosen");
+        // On the whole screen there is nothing to choose: it is what the screen is set to.
+        shell.apply(UiAction::Display(DisplayMode::Borderless));
+        assert_eq!(sizes(&shell).1, None, "before the display has told: nothing is marked");
+        shell.screen_size = Some((3456, 2234));
+        assert_eq!(sizes(&shell), (vec!["3456 x 2234".to_owned()], Some(0)), "borderless");
+        shell.apply(UiAction::Display(DisplayMode::FullScreen));
+        assert_eq!(sizes(&shell), (vec!["3456 x 2234".to_owned()], Some(0)), "full screen");
+        let before = shell.settings;
+        assert_eq!(shell.apply(UiAction::Resolution(usize::MAX)), Vec::new(), "not a choice");
+        assert_eq!(shell.settings, before, "clicking it changes nothing");
+        shell.apply(UiAction::Display(DisplayMode::Window));
+        assert_eq!(sizes(&shell).0.len(), 4, "back in a window: the sizes of a window");
     }
 
     #[test]
@@ -255,7 +320,7 @@ mod tests {
             "mode"
         );
         assert_eq!(choices[1].1[1], "1600 x 900", "the sizes are spelled out");
-        assert_eq!(choices[1].2, Some(1), "and the default one is chosen");
+        assert_eq!(choices[1].2, None, "on the whole screen none of them applies");
         let sliders: Vec<(&str, &str, Option<bool>)> = rows
             .iter()
             .filter_map(|row| match row {

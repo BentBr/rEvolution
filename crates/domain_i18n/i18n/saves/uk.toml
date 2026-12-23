@@ -1,0 +1,24 @@
+# Українська (uk) - saves.
+# The keys are the `Msg` variants of this area in snake_case (`messages.rs`).
+# {0}, {1}, ... are filled in by the game; every language uses the same ones.
+
+no_saves = "Ще немає збережених експериментів"
+paused_title = "Пауза"
+resume = "Продовжити"
+save_experiment = "Зберегти експеримент"
+main_menu = "Головне меню"
+name_label = "Назва: {0}_"
+name_hint = "Введіть назву, Enter зберігає, Esc скасовує"
+save = "Зберегти"
+saved = "Збережено як \"{0}\" ({1})"
+save_failed = "Не вдалося зберегти: {0}"
+load_failed = "Не вдалося завантажити: {0}"
+name_required = "Потрібна назва"
+data_folder = "Файли зберігаються в {0}"
+save_generations = "Покоління: {0}"
+save_file = "v{0}, {1}"
+experiment_settings = "Налаштування цього експерименту"
+experiment_settings_note = "Вибрано під час запуску експерименту. Змінити їх уже не можна."
+copy_seed = "Копіювати зерно"
+copy_settings = "Копіювати всі налаштування як код"
+copied = "Скопійовано до буфера обміну"

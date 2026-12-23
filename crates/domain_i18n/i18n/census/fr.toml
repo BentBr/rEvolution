@@ -1,0 +1,12 @@
+# Français (fr) - census.
+# The keys are the `Msg` variants of this area in snake_case (`messages.rs`).
+# {0}, {1}, ... are filled in by the game; every language uses the same ones.
+
+trait_vigor = "vigueur"
+trait_aggression = "agressivité"
+trait_altruism = "altruisme"
+locus_carriers = " ({0} sur {1} l'ont)"
+side_population = "Population actuelle"
+side_legend = "Barres : moyenne des vivants. Ligne verte : survivants de la dernière génération."
+gene_name = "Gène {0}"
+gene_share = "{0} % de la vie"

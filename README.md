@@ -10,7 +10,7 @@ Built with Rust and Bevy for macOS and Windows.
 - **The design:** [docs/concept](docs/concept/README.md) — vision, glossary, rules, goals,
   achievements, architecture, roadmap.
 - **Status:** evolution works end to end, with menus, a setup screen, named saves, a habitat
-  creator and English/German texts. Predation and crowding are planned
+  creator and texts in ten languages. Predation and crowding are planned
   ([predation](docs/concept/13-predation-plan.md), [crowding](docs/concept/14-crowding-plan.md));
   the order of work is in the [roadmap](docs/concept/11-roadmap.md).
 
@@ -22,7 +22,7 @@ cargo run -p game_app --release
 
 The game opens on the main menu: **New experiment** (choose habitat, seed, founders, capacity,
 offspring per survivor, motor genes, lifespan, mutation), **Load experiment**,
-**Habitat creator**, **Achievements**, **Settings** (language English / Deutsch, display mode, window size, interface scale, sound
+**Habitat creator**, **Achievements**, **Settings** (language - ten to choose from, display mode, window size, interface scale, sound
 levels, credits).
 The version of the game is shown in a corner.
 
@@ -50,15 +50,15 @@ define headless runs:
 | Flag | Meaning | Default |
 |---|---|---|
 | `--habitat <name>` | `open-plain`, `the-mire`, `the-wall`, `chicane` | `the-wall` |
-| `--seed <n>` | random seed; the same seed replays the same evolution | `1` |
-| `--loci <n>` | motor genes per Evoly (degrees of freedom), 1–16 | `4` |
+| `--seed <seed>` | up to 10 letters and digits; the same seed replays the same evolution | `0000000001` |
+| `--loci <n>` | motor genes per Evoly (degrees of freedom), 1–100 | `4` |
 | `--lifespan <secs>` | length of one generation | `20` |
 | `--capacity <n>` | carrying capacity: the largest population | `100` |
 | `--founders <n>` | size of the first population | `100` |
 | `--headless <n>` | simulate *n* generations without a window and print the chronicle | — |
 | `--until-adapted` | with `--headless`: stop as soon as every Evoly survives; *n* is the limit | off |
 | `--save <file>` | with `--headless`: write the experiment as a save the game can load | — |
-| `--locale <code>` | `en` or `de` | as chosen in the menu |
+| `--locale <code>` | `en`, `de`, `fr`, `es`, `it`, `pt`, `nl`, `sv`, `pl` or `uk` | as chosen in the menu |
 | `--data-dir <dir>` | folder for saves, habitats, settings and achievements | see below |
 | `--start <screen>` | open on `menu`, `setup`, `load`, `lab`, `creator`, `habitats` or `achievements` | `menu` |
 | `--screenshot <file>` | render a few seconds, save a PNG of the window, exit | — |
@@ -110,6 +110,7 @@ git config core.hooksPath .githooks   # once per clone: commit-msg + pre-push ho
 | `cargo test -p arch_tests` | `rdt test-arch` | repository rules only |
 | `./scripts/coverage.sh all` | `rdt coverage` | coverage report with threshold |
 | `docker compose run --rm rust ./scripts/gate.sh` | `rdt docker-gate` | the gate inside Docker |
+| `./scripts/bundle-macos.sh` | `rdt bundle-mac` | macOS: build `target/bundle/rEvolution.app` with the app icon |
 
 | Script | Purpose |
 |---|---|
@@ -125,13 +126,14 @@ crates/
   domain_simulation  domain_selection  domain_chronicle          no engine, no I/O,
   domain_achievements  domain_census  domain_experiment          deterministic
   domain_ancestry
-  domain_i18n                                                    texts, English + German
+  domain_i18n                                                    texts, ten languages   
   infra_persistence                                              saves, habitats, settings
   game_app                                                       Bevy window, menus, HUD, CLI
   arch_tests                                                     repository rules as tests
 docs/concept/                                                    the design
 docs/design/                                                     the look, and how to build it in Bevy
 assets/                                                          pictures and fonts
+packaging/                                                       app icons, Steam pictures
 .claude/                                                         skills and agents for Claude Code
 ```
 

@@ -9,7 +9,7 @@
 use bevy::prelude::*;
 use domain_habitat::{STANDARD_HEIGHT, STANDARD_WIDTH};
 
-use super::art::{Art, Pose};
+use super::art::{Art, Pose, depth};
 use crate::shell::{Screen, Shell};
 
 /// Above the habitat, below nothing else: menus are drawn by the interface on top.
@@ -99,7 +99,8 @@ pub(crate) fn drift(
                     custom_size: Some(Vec2::splat(size)),
                     ..default()
                 },
-                Transform::from_xyz(x, y, Z_DRIFTER).with_rotation(Quat::from_rotation_z(heading)),
+                Transform::from_xyz(x, y, depth(Z_DRIFTER, offset))
+                    .with_rotation(Quat::from_rotation_z(heading)),
             ));
         }
         return;
@@ -109,7 +110,7 @@ pub(crate) fn drift(
         let place = transform.translation.truncate();
         let (next, heading) = drifted(place, drifter.heading, drifter.speed, time.delta_secs());
         drifter.heading = heading;
-        transform.translation = next.extend(Z_DRIFTER);
+        transform.translation = next.extend(depth(Z_DRIFTER, drifter.offset));
         transform.rotation = Quat::from_rotation_z(heading);
         let pose = if sheltered(next.x) { Pose::Sheltered } else { Pose::Swimming };
         let (image, atlas) = art.evoly(pose, drifter.build, millis, drifter.offset);

@@ -1,5 +1,6 @@
 //! What each screen shows: a list of rows the UI draws without knowing what they mean.
 
+use domain_achievements::AchievementId;
 use domain_habitat::{Habitat, HabitatId};
 use domain_i18n::{Msg, size};
 use infra_persistence::GAME_VERSION;
@@ -49,7 +50,16 @@ impl Shell {
             self.button(Msg::NewExperiment, UiAction::Open(Screen::Setup)),
             self.button(Msg::LoadExperiment, UiAction::Open(Screen::Load)),
             self.button(Msg::HabitatCreator, UiAction::Open(Screen::Creator)),
-            self.button(Msg::Achievements, UiAction::Open(Screen::Achievements)),
+            Row::Button(
+                // How many are unlocked, of how many there are.
+                format!(
+                    "{}  {}/{}",
+                    self.label(Msg::Achievements),
+                    self.achievements.len(),
+                    AchievementId::ALL.len()
+                ),
+                UiAction::Open(Screen::Achievements),
+            ),
             self.button(Msg::Settings, UiAction::Open(Screen::Settings)),
             self.button(Msg::Quit, UiAction::Quit),
             Row::Text(Msg::Version.with(self.locale, &[GAME_VERSION])),
@@ -57,12 +67,24 @@ impl Shell {
     }
 
     fn stepper(&self, field: Field) -> Row {
+        let typed = self.editing.as_ref().filter(|editing| editing.field == Some(field));
+        // A seed is typed or rolled; every other line is stepped.
+        let (down, up) = if field == Field::Seed {
+            (None, UiAction::Reseed)
+        } else {
+            (Some(UiAction::Adjust(field, Step::Down)), UiAction::Adjust(field, Step::Up))
+        };
         Row::Stepper {
             label: self.label(field.label()),
-            value: self.form.value(field, self.locale, &self.customs),
-            down: UiAction::Adjust(field, Step::Down),
-            up: UiAction::Adjust(field, Step::Up),
+            value: typed.map_or_else(
+                || self.form.value(field, self.locale, &self.customs),
+                |editing| editing.text.clone(),
+            ),
+            down,
+            up,
             hint: self.label(field.hint()),
+            edit: self.form.is_typed(field).then_some(UiAction::Edit(field)),
+            typing: typed.is_some(),
         }
     }
 
@@ -94,6 +116,8 @@ impl Shell {
             }));
         }
         rows.push(self.stepper(Field::Habitat));
+        rows.push(Row::Text(self.label(Msg::SetupTypeHint)));
+        rows.push(self.code_entry());
         for (heading, fields) in GROUPS {
             rows.push(Row::Group(self.label(heading)));
             rows.extend(fields.iter().map(|field| self.stepper(*field)));
@@ -173,6 +197,7 @@ impl Shell {
             Row::Title(self.label(Msg::PausedTitle)),
             self.button(Msg::Resume, UiAction::Open(Screen::Lab)),
             self.button(Msg::SaveExperiment, UiAction::Open(Screen::SaveDialog)),
+            self.button(Msg::ExperimentSettings, UiAction::Open(Screen::ExperimentSettings)),
             self.button(Msg::MainMenu, UiAction::Open(Screen::MainMenu)),
         ]
     }
@@ -231,6 +256,7 @@ impl Shell {
             Screen::AchievementsReset => (Layout::Dialog, self.achievement_reset_rows()),
             Screen::Settings => (Layout::Page, self.settings()),
             Screen::Credits => (Layout::Page, self.credit_rows()),
+            Screen::ExperimentSettings => (Layout::Page, self.experiment_settings()),
         };
         if let Some(notice) = &self.notice {
             rows.push(Row::Text(notice.text(self.locale)));
@@ -283,7 +309,7 @@ mod tests {
                 "New experiment",
                 "Load experiment",
                 "Habitat creator",
-                "Achievements",
+                "Achievements  0/23",
                 "Settings",
                 "Quit"
             ],
@@ -302,7 +328,7 @@ mod tests {
                 "Neues Experiment",
                 "Experiment laden",
                 "Habitat-Editor",
-                "Erfolge",
+                "Erfolge  0/23",
                 "Einstellungen",
                 "Beenden"
             ],
@@ -310,20 +336,47 @@ mod tests {
         );
         assert_eq!(
             buttons(&shell(Screen::Settings).panel()),
-            ["Language: English", "Credits and licence", "Back"],
-            "the settings: language, credits, and the way back"
+            ["Credits and licence", "Back"],
+            "the settings: credits, and the way back"
         );
         german.screen = Screen::Settings;
+        assert_eq!(buttons(&german.panel()), ["Mitwirkende und Lizenz", "Zurück"], "in German");
+        let language = |settings: &Panel| {
+            settings.rows.iter().find_map(|row| match row {
+                Row::Languages { label, chosen, open } => Some((label.clone(), *chosen, *open)),
+                _ => None,
+            })
+        };
         assert_eq!(
-            buttons(&german.panel()),
-            ["Sprache: Deutsch", "Mitwirkende und Lizenz", "Zurück"],
-            "in German"
+            language(&german.panel()),
+            Some(("Sprache".to_owned(), Locale::De, false)),
+            "the language in use, its list closed"
         );
-        let effects = german.apply(UiAction::SwitchLocale);
-        assert_eq!(german.locale, Locale::En, "the switch changes the language");
+        assert_eq!(
+            german.apply(UiAction::Languages),
+            Vec::new(),
+            "opening the list changes nothing yet"
+        );
+        assert_eq!(language(&german.panel()).map(|shown| shown.2), Some(true), "the list is open");
+        let effects = german.apply(UiAction::Locale(Locale::En));
+        assert_eq!(german.locale, Locale::En, "a language of the list is taken over");
         assert_eq!(effects, vec![super::super::Effect::SaveSettings], "and it is remembered");
         let _effects = german.apply(UiAction::Cancel);
         assert_eq!(german.screen, Screen::MainMenu, "Escape leads back to the main menu");
+    }
+
+    #[test]
+    fn the_main_menu_counts_the_unlocked_achievements() {
+        let mut shell = shell(Screen::MainMenu);
+        for id in AchievementId::ALL.into_iter().take(2) {
+            shell.achievements.insert(id, None);
+        }
+        let whole = AchievementId::ALL.len();
+        assert!(
+            buttons(&shell.panel()).contains(&format!("Achievements  2/{whole}").as_str()),
+            "unlocked of all: {:?}",
+            buttons(&shell.panel())
+        );
     }
 
     #[test]

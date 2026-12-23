@@ -1,0 +1,26 @@
+# Svenska (sv) - creator.
+# The keys are the `Msg` variants of this area in snake_case (`messages.rs`).
+# {0}, {1}, ... are filled in by the game; every language uses the same ones.
+
+tool_nursery = "Barnkammare"
+tool_refuge = "Tillflykt"
+tool_barrier = "Barriär"
+tool_impediment = "Bromszon"
+tool_tar_pit = "Tjärgrop"
+tool_move = "Flytta"
+tool_erase = "Radera"
+selected = "[{0}]"
+creator_clear = "Återställ"
+creator_load = "Ladda habitat"
+creator_editing = "Redigerar \"{0}\""
+built_in = "{0} (inbyggt)"
+name_reserved = "Inbyggda habitat kan inte skrivas över: välj ett annat namn"
+creator_save = "Spara habitat"
+creator_hint = "Dra för att rita den valda delen. Flytta drar en del, Radera tar bort en barriär, bromszon eller tjärgrop. En tjärgrop bromsar som en bromszon och dödar efter 2 sekunder i den."
+creator_valid = "Det här habitatet kan användas"
+flaw_outside = "Barnkammaren och tillflykten måste ligga inom habitatet"
+flaw_too_small = "Barnkammaren och tillflykten måste vara minst 40 breda och höga"
+flaw_overlap = "Barnkammaren och tillflykten får inte överlappa varandra"
+flaw_walled_in = "En barriär täcker mitten av barnkammaren eller tillflykten"
+flaw_thin = "Barriärer måste vara minst 40 tjocka"
+habitat_saved = "Habitatet sparat som \"{0}\""

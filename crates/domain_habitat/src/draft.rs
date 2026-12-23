@@ -23,9 +23,11 @@ pub enum PieceKind {
     Refuge,
     Barrier,
     Impediment,
+    /// An impediment that also kills whoever stays too long.
+    TarPit,
 }
 
-/// Names one piece of a draft. `index` counts within barriers or impediments; zones use `0`.
+/// Names one piece of a draft. `index` counts within its kind; zones use `0`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct PieceId {
     pub kind: PieceKind,
@@ -40,6 +42,7 @@ pub struct HabitatDraft {
     refuge: Rect,
     barriers: Vec<Rect>,
     impediments: Vec<Rect>,
+    tar_pits: Vec<Rect>,
 }
 
 const fn rect(x0: f32, y0: f32, x1: f32, y1: f32) -> Rect {
@@ -55,6 +58,7 @@ impl Default for HabitatDraft {
             refuge: rect(1400.0, 100.0, STANDARD_WIDTH, 800.0),
             barriers: Vec::new(),
             impediments: Vec::new(),
+            tar_pits: Vec::new(),
         }
     }
 }
@@ -67,6 +71,7 @@ impl From<&Habitat> for HabitatDraft {
             refuge: habitat.refuge(),
             barriers: habitat.barriers().to_vec(),
             impediments: habitat.impediments().to_vec(),
+            tar_pits: habitat.tar_pits().to_vec(),
         }
     }
 }
@@ -109,17 +114,22 @@ impl HabitatDraft {
                 self.impediments.push(area);
                 self.impediments.len().saturating_sub(1)
             }
+            PieceKind::TarPit => {
+                self.tar_pits.push(area);
+                self.tar_pits.len().saturating_sub(1)
+            }
         };
         Some(PieceId { kind, index })
     }
 
-    /// All pieces in drawing order: impediments, zones, then barriers on top.
+    /// All pieces in drawing order: impediments, tar pits, zones, then barriers on top.
     #[must_use]
     pub fn pieces(&self) -> Vec<(PieceId, Rect)> {
         let listed = |kind, areas: &[Rect]| -> Vec<(PieceId, Rect)> {
             areas.iter().enumerate().map(|(index, area)| (PieceId { kind, index }, *area)).collect()
         };
         let mut pieces = listed(PieceKind::Impediment, &self.impediments);
+        pieces.extend(listed(PieceKind::TarPit, &self.tar_pits));
         pieces.push((PieceId { kind: PieceKind::Nursery, index: 0 }, self.nursery));
         pieces.push((PieceId { kind: PieceKind::Refuge, index: 0 }, self.refuge));
         pieces.extend(listed(PieceKind::Barrier, &self.barriers));
@@ -138,6 +148,7 @@ impl HabitatDraft {
             PieceKind::Refuge => Some(&mut self.refuge),
             PieceKind::Barrier => self.barriers.get_mut(id.index),
             PieceKind::Impediment => self.impediments.get_mut(id.index),
+            PieceKind::TarPit => self.tar_pits.get_mut(id.index),
         }
     }
 
@@ -153,11 +164,12 @@ impl HabitatDraft {
         true
     }
 
-    /// Removes a barrier or impediment. Zones cannot be removed, only replaced.
+    /// Removes a barrier, impediment or tar pit. Zones cannot be removed, only replaced.
     pub fn remove(&mut self, id: PieceId) -> bool {
         let list = match id.kind {
             PieceKind::Barrier => &mut self.barriers,
             PieceKind::Impediment => &mut self.impediments,
+            PieceKind::TarPit => &mut self.tar_pits,
             PieceKind::Nursery | PieceKind::Refuge => return false,
         };
         if id.index < list.len() {
@@ -179,7 +191,8 @@ impl HabitatDraft {
             self.refuge,
             self.barriers.clone(),
             self.impediments.clone(),
-        );
+        )
+        .with_tar_pits(self.tar_pits.clone());
         habitat.validate().map(|()| habitat)
     }
 }
@@ -281,6 +294,20 @@ mod tests {
             "stopped at the south edge"
         );
         assert!(!draft.move_by(PieceId { kind: BARRIER, index: 7 }, p(1.0, 1.0)), "no such piece");
+    }
+
+    #[test]
+    fn a_tar_pit_is_placed_built_loaded_and_removed_like_an_impediment() {
+        let mut draft = HabitatDraft::default();
+        let pit = draft.place(PieceKind::TarPit, p(500.0, 100.0), p(900.0, 800.0)).unwrap();
+        assert_eq!(pit, PieceId { kind: PieceKind::TarPit, index: 0 }, "the first tar pit");
+        assert_eq!(draft.pick(p(650.0, 400.0)), Some(pit), "it can be picked up");
+        let habitat = draft.build().expect("a tar pit breaks no rule");
+        assert_eq!(habitat.tar_pits().len(), 1, "it is in the habitat");
+        assert!(habitat.impediments().is_empty(), "and it is not a plain impediment");
+        assert_eq!(HabitatDraft::from(&habitat), draft, "a loaded habitat keeps it");
+        assert!(draft.remove(pit), "it can be removed");
+        assert!(draft.build().unwrap().tar_pits().is_empty(), "then it is gone");
     }
 
     #[test]

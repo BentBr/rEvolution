@@ -10,7 +10,7 @@ one mutation operator covers the whole genome, and every gene can be shown as a 
 
 ```
 Genome
-├── motor programme          locus count N (1..16, the "degrees of freedom")
+├── motor programme          locus count N (1..100, the "degrees of freedom")
 │   ├── motor gene 1   { west, east, north, south, span }
 │   ├── motor gene 2   { west, east, north, south, span }
 │   └── …

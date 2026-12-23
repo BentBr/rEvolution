@@ -18,6 +18,9 @@ use serde::{Deserialize, Serialize};
 
 /// Share of its pace an Evoly keeps while crossing an impediment.
 pub const IMPEDIMENT_PACE: f32 = 0.35;
+/// How long an Evoly lasts in tar pits, in seconds of its life: after that it is dead.
+/// The time adds up over the whole life; leaving a tar pit does not undo it.
+pub const TAR_PIT_SECONDS: u32 = 2;
 /// Thinnest allowed barrier. Must stay above the longest possible step, or Evolies tunnel.
 pub const MIN_BARRIER_THICKNESS: f32 = 40.0;
 /// Smallest allowed side of the nursery and the refuge.
@@ -47,6 +50,9 @@ pub struct Habitat {
     barriers: Vec<Rect>,
     #[serde(default)]
     impediments: Vec<Rect>,
+    /// Impediments that also kill: see [`TAR_PIT_SECONDS`].
+    #[serde(default)]
+    tar_pits: Vec<Rect>,
 }
 
 const fn overlap(a: Rect, b: Rect) -> bool {
@@ -62,7 +68,13 @@ impl Habitat {
         barriers: Vec<Rect>,
         impediments: Vec<Rect>,
     ) -> Self {
-        Self { bounds, nursery, refuge, barriers, impediments }
+        Self { bounds, nursery, refuge, barriers, impediments, tar_pits: Vec::new() }
+    }
+
+    /// The same habitat with these tar pits instead of the ones it had.
+    #[must_use]
+    pub fn with_tar_pits(self, tar_pits: Vec<Rect>) -> Self {
+        Self { tar_pits, ..self }
     }
 
     #[must_use]
@@ -88,6 +100,11 @@ impl Habitat {
     #[must_use]
     pub fn impediments(&self) -> &[Rect] {
         &self.impediments
+    }
+
+    #[must_use]
+    pub fn tar_pits(&self) -> &[Rect] {
+        &self.tar_pits
     }
 
     /// Checks the rules every habitat must meet, reporting the first one broken.
@@ -131,10 +148,16 @@ impl Habitat {
         self.refuge.contains(point)
     }
 
-    /// Whether `point` lies in an impediment.
+    /// Whether `point` lies in an impediment or in a tar pit: both slow.
     #[must_use]
     pub fn impedes(&self, point: Vec2) -> bool {
-        self.impediments.iter().any(|impediment| impediment.contains(point))
+        self.impediments.iter().any(|impediment| impediment.contains(point)) || self.harms(point)
+    }
+
+    /// Whether `point` lies in a tar pit.
+    #[must_use]
+    pub fn harms(&self, point: Vec2) -> bool {
+        self.tar_pits.iter().any(|pit| pit.contains(point))
     }
 
     /// Share of its pace an Evoly keeps at `point`: [`IMPEDIMENT_PACE`] inside an impediment, else `1.0`.
@@ -211,6 +234,20 @@ mod tests {
         let habitat = corridor();
         assert!(habitat.shelters(Vec2::new(360.0, 100.0)), "inside the refuge");
         assert!(!habitat.shelters(Vec2::new(30.0, 100.0)), "the nursery is not the refuge");
+    }
+
+    #[test]
+    fn a_tar_pit_slows_like_an_impediment_and_harms_only_inside() {
+        let pit = Rect::new(Vec2::new(100.0, 0.0), Vec2::new(140.0, 200.0));
+        let habitat = corridor().with_tar_pits(vec![pit]);
+        assert_eq!(habitat.tar_pits(), [pit], "the tar pit is part of the habitat");
+        let (inside, outside) = (Vec2::new(120.0, 100.0), Vec2::new(60.0, 100.0));
+        assert!(habitat.harms(inside) && habitat.impedes(inside), "it harms and it slows");
+        assert!((habitat.pace_factor(inside) - IMPEDIMENT_PACE).abs() < 1e-6, "as an impediment");
+        assert!(!habitat.harms(outside) && !habitat.impedes(outside), "open ground does neither");
+        assert!(!habitat.harms(Vec2::new(270.0, 100.0)), "a plain impediment only slows");
+        assert!(habitat.is_passable(inside), "and it does not block");
+        assert!(corridor().tar_pits().is_empty(), "a habitat has none unless given some");
     }
 
     #[test]

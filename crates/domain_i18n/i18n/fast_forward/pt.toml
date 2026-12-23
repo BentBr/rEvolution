@@ -1,0 +1,13 @@
+# Português (pt) - fast_forward.
+# The keys are the `Msg` variants of this area in snake_case (`messages.rs`).
+# {0}, {1}, ... are filled in by the game; every language uses the same ones.
+
+fast_title = "Avanço rápido: para na próxima vez que todos os Evolies sobreviverem (6 ou Espaço para parar)"
+fast_generation = "geração {0}"
+fast_reached = "Todos os Evolies sobreviveram à geração {0}"
+fast_title_counted = "Avanço rápido: mais {0} gerações (6 ou Espaço para parar)"
+fast_done = "Avanço rápido concluído: geração {0} no total"
+fast_entry = "Quantas gerações devem ser simuladas sem serem mostradas?"
+fast_entry_hint = "Escreve um número. Enter inicia, Esc cancela."
+fast_entry_start = "Iniciar"
+fast_entry_cancel = "Cancelar"

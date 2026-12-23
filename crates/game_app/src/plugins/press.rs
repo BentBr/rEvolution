@@ -10,11 +10,14 @@ use bevy::prelude::*;
 use bevy::ui::{ComputedNode, UiGlobalTransform};
 use bevy::window::PrimaryWindow;
 
+use super::ask::AskPanel;
 use super::bars::RunPanel;
+use super::menu::Pending;
 use super::playback::{after_keys, speed_for};
 use super::pointer::Pointer;
 use super::theme::EVOLY;
 use crate::lab::{Lab, Playback};
+use crate::shell::{Screen, Shell, UiAction};
 
 /// What a button of the run does.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -25,6 +28,8 @@ pub(crate) enum Control {
     Deselect,
     /// One ancestor further back, or one step towards the selected Evoly again.
     Ancestor { older: bool },
+    /// Show what the experiment was started with.
+    Settings,
 }
 
 /// A button of the run, with its colours at rest and under the pointer.
@@ -39,7 +44,7 @@ pub(crate) struct Press {
 pub(crate) fn lit(control: Control, playback: Playback) -> bool {
     match control {
         Control::Key(key) => !playback.fast && speed_for(key) == Some(playback.speed),
-        Control::Deselect | Control::Ancestor { .. } => false,
+        Control::Deselect | Control::Ancestor { .. } | Control::Settings => false,
     }
 }
 
@@ -55,7 +60,8 @@ pub(crate) fn pressed(control: Control, playback: Playback, lab: Option<&mut Lab
             lab.step_ancestor(older);
             playback
         }
-        (Control::Deselect | Control::Ancestor { .. }, None) => playback,
+        // The settings are a screen of the shell: `press` opens it.
+        (Control::Deselect | Control::Ancestor { .. }, None) | (Control::Settings, _) => playback,
     }
 }
 
@@ -75,8 +81,14 @@ type Panels<'w, 's> = Query<
     'w,
     's,
     (&'static ComputedNode, &'static UiGlobalTransform, &'static InheritedVisibility),
-    With<RunPanel>,
+    Or<(With<RunPanel>, With<AskPanel>)>,
 >;
+
+/// Whether a button answers the pointer: while the question for a number is open only
+/// its own two buttons do, not the buttons of the run that lie behind it.
+pub(crate) const fn answers(control: Control, asking: bool) -> bool {
+    !asking || matches!(control, Control::Key(KeyCode::Enter | KeyCode::Escape))
+}
 
 /// Colours the buttons, and presses the one under the pointer on a click. A click on a
 /// panel is not a click into the habitat.
@@ -85,9 +97,9 @@ pub(crate) fn press(
     windows: Query<&Window, With<PrimaryWindow>>,
     mut buttons: Buttons,
     panels: Panels,
-    mut playback: ResMut<Playback>,
-    mut lab: Option<ResMut<Lab>>,
+    (mut playback, mut lab): (ResMut<Playback>, Option<ResMut<Lab>>),
     mut pointer: ResMut<Pointer>,
+    (mut shell, mut pending): (ResMut<Shell>, ResMut<Pending>),
 ) {
     let cursor = windows.single().ok().and_then(Window::physical_cursor_position);
     let under =
@@ -99,7 +111,8 @@ pub(crate) fn press(
     }
     let mut hit = None;
     for (button, node, transform, shown, mut background, mut border) in &mut buttons {
-        let over = under(node, transform, shown);
+        let over =
+            under(node, transform, shown) && answers(button.control, playback.entry.is_some());
         let wanted = if over { button.hover } else { button.rest };
         if background.0 != wanted {
             background.0 = wanted;
@@ -115,6 +128,10 @@ pub(crate) fn press(
     if let Some(control) = hit
         && mouse.just_pressed(MouseButton::Left)
     {
+        if control == Control::Settings {
+            let effects = shell.apply(UiAction::Open(Screen::ExperimentSettings));
+            pending.0.extend(effects);
+        }
         let next = pressed(control, *playback, lab.as_deref_mut());
         if next != *playback {
             *playback = next;
@@ -129,6 +146,18 @@ mod tests {
 
     use super::*;
     use crate::lab::Speed;
+
+    #[test]
+    fn behind_the_question_only_its_own_buttons_answer() {
+        let speed = Control::Key(KeyCode::Digit3);
+        assert!(answers(speed, false), "a button of the run, normally");
+        assert!(!answers(speed, true), "but not behind the question: it would type a 3");
+        assert!(!answers(Control::Key(KeyCode::Space), true), "nor the pause button");
+        assert!(!answers(Control::Deselect, true), "nor the sidebar");
+        assert!(!answers(Control::Settings, true), "nor the settings of the experiment");
+        assert!(answers(Control::Key(KeyCode::Enter), true), "Start answers");
+        assert!(answers(Control::Key(KeyCode::Escape), true), "and so does Cancel");
+    }
 
     #[test]
     fn a_button_does_what_its_key_does() {
@@ -166,7 +195,7 @@ mod tests {
         };
         let mut lab = Lab::new(1, config);
         let found = (0..60).any(|_| {
-            lab.fast_forward(1);
+            lab.skip(1);
             lab.experiment().pedigree().is_some_and(|tree| tree.line(0).count() > 0)
         });
         assert!(found, "a line with an ancestor within 60 generations");

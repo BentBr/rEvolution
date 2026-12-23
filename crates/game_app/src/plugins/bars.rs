@@ -180,6 +180,8 @@ fn bottom_bar(commands: &mut Commands, kit: &Kit) {
                     control(forward, kit, Control::Key(KeyCode::Digit6), until, size);
                     let skip = (Some(Icon::Next), Some(Slot::Skip), "");
                     control(forward, kit, Control::Key(KeyCode::Digit7), skip, size);
+                    let settings = (Some(Icon::Settings), Some(Slot::Settings), "");
+                    control(forward, kit, Control::Settings, settings, size);
                 });
             });
             chart_block(bottom, kit, CHART_HEIGHT);

@@ -5,6 +5,8 @@
 - Colours, type and spacing as data: `docs/design/tokens.json`
 - How to build it in Bevy, and what is still open: `docs/design/bevy-guide.md`
 - Music and sound: `docs/design/music.md`
+- The next thirteen achievements: `docs/design/achievements.md`
+- The app icon and Steam pictures: `docs/design/app-icon.md`
 - Vector sources of every picture in `assets/`: `docs/design/svg`
 
 rEvolution looks like a tide pool at night, seen from above. The habitat is dark water; Evolies are small amber larvae swimming home. Everything around the pool is quiet, so the crowd stays the brightest thing on the screen.

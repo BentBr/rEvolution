@@ -46,7 +46,11 @@ part toy, part lab bench. Sessions range from "watch three generations at 1×" t
 - No direct control of Evolies, no sandbox painting of creatures.
 - No neural networks or learning within a lifetime. Behaviour is a fixed programme.
 - No biology textbook realism (no sexes, no diploid genetics) in the first versions.
-- No multiplayer, no online features.
+- No multiplayer.
+- Nothing online that the game needs. Online features are optional extras: the game is
+  complete without them and never needs a connection to run. Planned as such an extra
+  [planned]: a Steam release with the Steam Workshop, where custom habitats and saved
+  experiments can be shared, and Steam achievements.
 
 ## Anti-goals (would make it a failure even if it "works")
 

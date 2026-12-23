@@ -1,0 +1,12 @@
+# Nederlands (nl) - census.
+# The keys are the `Msg` variants of this area in snake_case (`messages.rs`).
+# {0}, {1}, ... are filled in by the game; every language uses the same ones.
+
+trait_vigor = "vitaliteit"
+trait_aggression = "agressie"
+trait_altruism = "altruïsme"
+locus_carriers = " ({0} van {1} hebben het)"
+side_population = "Populatie nu"
+side_legend = "Balken: de levenden, gemiddeld. Groene lijn: overlevenden van de vorige generatie."
+gene_name = "Gen {0}"
+gene_share = "{0}% van het leven"

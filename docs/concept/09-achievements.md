@@ -3,11 +3,22 @@
 Milestones the game recognises. Names come from evolutionary biology and deep time.
 Implemented in `crates/domain_achievements/src/lib.rs`.
 
-**Design rule:** every achievement is a pure function of recorded data (today: the
-chronicle). No achievement depends on wall-clock time, on how the player clicked, or on
-anything that cannot be re-derived from a saved experiment. That keeps them testable and
-impossible to "miss" — loading an old chronicle awards everything it earned. (The date shown
-beside an unlocked achievement is only a note of when the player got it; no rule reads it.)
+**Design rule:** an achievement of an experiment is a pure function of its chronicle. It
+does not depend on wall-clock time, on how the player clicked, or on anything that cannot be
+re-derived from a saved experiment. That keeps them testable and impossible to "miss" —
+loading an old chronicle awards everything it earned. (The date shown beside an unlocked
+achievement is only a note of when the player got it; no rule reads it.)
+
+**Achievements of the player [built]:** a few belong to the player rather than to one
+experiment (marked *player* below). They are pure functions too, of a small record of the
+player: how many custom habitats are saved, how many different experiments reached total
+adaptation (`career.revo`, each experiment remembered by a fingerprint of its seed and
+settings), and what is unlocked already. *Long-Term Experiment* is the one exception to the
+rule on wall-clock time: the window adds up the frame time while the simulation runs,
+watching or fast-forwarding; a pause, a menu or a dialog sets it back to zero. The engine's
+capped frame time is used, so a sleeping computer adds nothing. The simulation never sees
+the timer, so every seed keeps its history. Names, texts and badges:
+[docs/design/achievements.md](../design/achievements.md).
 
 ## In the window [built]
 
@@ -23,7 +34,8 @@ beside an unlocked achievement is only a note of when the player got it; no rule
 - The main menu has an **Achievements** screen: all of them in a fixed order, each a card
   with its badge. The unlocked ones show name, reason and the date and time they were
   unlocked, the others a padlock and their name only: what it takes to earn them stays
-  hidden. A bar shows how many are unlocked.
+  hidden. A bar shows how many are unlocked; the entry in the main menu shows the same
+  count ("3/23").
 - The date is written the way the language does it: `23.12.2026 18:04` in German,
   `23/12/2026 18:04` in English (UK). The pattern is itself a text of the translation files
   (`date_time` in `crates/domain_i18n/i18n/formats/en.toml`): `Y` year, `m` month, `d` day,
@@ -49,6 +61,20 @@ beside an unlocked achievement is only a note of when the player got it; no rule
 | **Millennium** | 1 000 generations simulated. |
 | **Deep Time** | 10 000 generations simulated. |
 | **Hecatomb** | 100 000 Evolies have died. |
+| **Eon** | 100 000 generations in one experiment. |
+| **Supereon** | 1 000 000 generations in one experiment. |
+| **Megadeath** | 1 000 000 deaths in one experiment. |
+| **The Great Dying** | 10 000 000 deaths in one experiment. |
+| **C-Value Paradox** | A survivor has 16 motor genes, in an experiment whose first survivors had fewer. |
+| **Tar Pit** | In one generation tar pits kill more Evolies than the cull, and at least 20. |
+| **Niche Construction** | *player:* a custom habitat is saved. |
+| **Adaptive Radiation** | *player:* total adaptation in 10 different experiments. |
+| **Cambrian Explosion** | *player:* total adaptation in 100 different experiments. |
+| **Long-Term Experiment** | *player:* the simulation has run for one hour of real time without a pause. |
+| **Tree of Life** | *player:* every other achievement this build can award is unlocked. Once unlocked it stays, also when an update adds achievements. |
+
+Achievements of the player are checked while an experiment is on screen; one earned during a
+fast-forward is announced when it ends.
 
 ## Planned
 
@@ -56,8 +82,6 @@ beside an unlocked achievement is only a note of when the player got it; no rule
 
 | Achievement | Earned when | Needs |
 |---|---|---|
-| **Eon** | 100 000 generations in one experiment. | — |
-| **Megadeath** | 1 000 000 deaths in one experiment. | — |
 | **Carrying Capacity** | The population first fills the habitat completely. | — |
 | **Living Fossil** | 1 000 total-adaptation generations in a row. | — |
 | **The Big Five** | Five extinctions in one experiment — and total adaptation afterwards. | — |
@@ -90,12 +114,18 @@ beside an unlocked achievement is only a note of when the player got it; no rule
 | **Vestigial** | Vigor falls below 0.05 on average: a trait with no use withers. | gene statistics (M4) |
 | **Convergent Evolution** | Two experiments with different seeds reach total adaptation with nearly the same mean genome. | replicates (M5) |
 
+### The player
+
+| Achievement | Earned when | Needs |
+|---|---|---|
+| **Panspermia** | The player has shared a habitat in the Steam Workshop. | the Steam integration: an optional online extra, see the [vision](01-vision.md) |
+
 ### Predation and cooperation
 
 | Achievement | Earned when | Needs |
 |---|---|---|
 | **Apex Predator** | One Evoly eats 10 others in a single lifespan — and survives the cull. | predation (M3) |
-| **Cannibal Holocaust** | More Evolies eaten than perished in one generation. | predation (M3) |
+| **Red in Tooth and Claw** | More Evolies eaten than perished in one generation. | predation (M3) |
 | **Peaceable Kingdom** | Total adaptation with predation enabled and nobody eaten for 50 generations. | predation (M3) |
 | **Kin Selection** | Mean altruism above 0.8 across the population. | predation + gene statistics |
 | **Arms Race** | Mean vigor rises for 100 generations in a row. | predation + gene statistics |
@@ -113,7 +143,10 @@ beside an unlocked achievement is only a note of when the player got it; no rule
 ## Rules for adding one
 
 1. Add the variant to `AchievementId` and to `AchievementId::ALL` — the serialized variant
-   name is the save-file key, so **never rename an existing one**.
-2. Add its unlock rule to the exhaustive `match` (the compiler insists).
+   name is the save-file key, so **never rename an existing one**. `achievements.revo` is
+   binary and stores the *position* of a variant: **append new variants at the end** and never
+   reorder them. The order on the screen comes from `ALL` and is free.
+2. Add its unlock rule to the exhaustive `match` (the compiler insists); an achievement of
+   the player gets its rule in `earned_by_player` instead.
 3. Test both sides of its threshold.
 4. Move its row from *Planned* to *Built* here.

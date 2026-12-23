@@ -1,0 +1,26 @@
+# Español (es) - creator.
+# The keys are the `Msg` variants of this area in snake_case (`messages.rs`).
+# {0}, {1}, ... are filled in by the game; every language uses the same ones.
+
+tool_nursery = "Guardería"
+tool_refuge = "Refugio"
+tool_barrier = "Barrera"
+tool_impediment = "Zona lenta"
+tool_tar_pit = "Pozo de alquitrán"
+tool_move = "Mover"
+tool_erase = "Borrar"
+selected = "[{0}]"
+creator_clear = "Restablecer"
+creator_load = "Cargar hábitat"
+creator_editing = "Editando \"{0}\""
+built_in = "{0} (integrado)"
+name_reserved = "Los hábitats integrados no se pueden sobrescribir: elige otro nombre"
+creator_save = "Guardar hábitat"
+creator_hint = "Arrastra para dibujar el elemento seleccionado. Mover arrastra un elemento, Borrar elimina una barrera, una zona lenta o un pozo de alquitrán. Un pozo de alquitrán frena como una zona lenta y mata tras 2 segundos dentro."
+creator_valid = "Este hábitat se puede usar"
+flaw_outside = "La guardería y el refugio deben estar dentro del hábitat"
+flaw_too_small = "La guardería y el refugio deben medir al menos 40 de ancho y de alto"
+flaw_overlap = "La guardería y el refugio no deben solaparse"
+flaw_walled_in = "Una barrera cubre el centro de la guardería o del refugio"
+flaw_thin = "Las barreras deben tener al menos 40 de grosor"
+habitat_saved = "Hábitat guardado como \"{0}\""

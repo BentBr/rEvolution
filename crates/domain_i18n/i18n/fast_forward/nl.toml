@@ -1,0 +1,13 @@
+# Nederlands (nl) - fast_forward.
+# The keys are the `Msg` variants of this area in snake_case (`messages.rs`).
+# {0}, {1}, ... are filled in by the game; every language uses the same ones.
+
+fast_title = "Vooruitspoelen: stopt zodra de volgende keer elke Evoly overleeft (6 of spatiebalk stopt)"
+fast_generation = "generatie {0}"
+fast_reached = "Elke Evoly heeft generatie {0} overleefd"
+fast_title_counted = "Vooruitspoelen: nog {0} generaties (6 of spatiebalk stopt)"
+fast_done = "Vooruitspoelen klaar: generatie {0} in totaal"
+fast_entry = "Hoeveel generaties moeten worden gesimuleerd zonder ze te tonen?"
+fast_entry_hint = "Typ een getal. Enter start, Esc annuleert."
+fast_entry_start = "Start"
+fast_entry_cancel = "Annuleren"

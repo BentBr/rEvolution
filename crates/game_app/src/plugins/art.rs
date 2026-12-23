@@ -57,6 +57,8 @@ pub(crate) enum Surface {
     Refuge,
     Barrier,
     Impediment,
+    /// Drawn with the impediment's picture; whoever draws it darkens it.
+    TarPit,
 }
 
 #[derive(Debug)]
@@ -106,6 +108,22 @@ pub(crate) fn load(
         impediment: texture("impediment"),
         ring: server.load("evoly/select_ring.png"),
     });
+}
+
+/// How far apart in depth two Evolies are drawn.
+const DEPTH_STEP: f32 = 0.0009;
+/// After this many Evolies the depths start over: all of them stay within one unit.
+const DEPTH_SLOTS: u16 = 1_000;
+
+/// The depth of the Evoly with this index, from `base` up to less than one unit above.
+///
+/// Every Evoly needs a depth of its own: two overlapping sprites at the same depth are
+/// drawn in an order that changes from frame to frame, which flickers.
+pub(crate) fn depth(base: f32, index: usize) -> f32 {
+    let slot =
+        index.checked_rem(usize::from(DEPTH_SLOTS)).and_then(|slot| u16::try_from(slot).ok());
+    let slot = slot.unwrap_or(0);
+    f32::from(slot).mul_add(DEPTH_STEP, base)
 }
 
 /// The direction `thrust` points in, in radians counter-clockwise from east.
@@ -188,7 +206,7 @@ impl Art {
             Surface::Nursery => &self.nursery,
             Surface::Refuge => &self.refuge,
             Surface::Barrier => &self.barrier,
-            Surface::Impediment => &self.impediment,
+            Surface::Impediment | Surface::TarPit => &self.impediment,
         };
         let frame = Sprite {
             image: texture.frame.clone(),
@@ -210,6 +228,17 @@ mod tests {
     use std::path::Path;
 
     use super::*;
+
+    #[test]
+    fn every_evoly_has_a_depth_of_its_own_within_one_unit() {
+        // Bug: all Evolies shared one depth, and where two overlapped the one on top
+        // changed from frame to frame.
+        let depths: Vec<f32> = (0..1_000).map(|index| depth(5.0, index)).collect();
+        assert!(depths.windows(2).all(|pair| pair[0] < pair[1]), "each above the one before");
+        assert!((depths[0] - 5.0).abs() < 1e-6, "the first at the base");
+        assert!(depths[999] < 6.0, "the last still below whatever is drawn one unit above");
+        assert!(depth(5.0, 4_321) < 6.0, "and so is any Evoly of a larger population");
+    }
 
     #[test]
     fn evolies_face_the_way_they_push() {

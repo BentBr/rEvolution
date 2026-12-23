@@ -21,6 +21,25 @@ pub(crate) const fn texts(id: AchievementId) -> (Msg, Msg) {
         AchievementId::Millennium => (Msg::MillenniumTitle, Msg::MillenniumText),
         AchievementId::DeepTime => (Msg::DeepTimeTitle, Msg::DeepTimeText),
         AchievementId::Hecatomb => (Msg::HecatombTitle, Msg::HecatombText),
+        AchievementId::Eon => (Msg::EonTitle, Msg::EonText),
+        AchievementId::Supereon => (Msg::SupereonTitle, Msg::SupereonText),
+        AchievementId::Megadeath => (Msg::MegadeathTitle, Msg::MegadeathText),
+        AchievementId::GreatDying => (Msg::GreatDyingTitle, Msg::GreatDyingText),
+        AchievementId::CValueParadox => (Msg::CValueParadoxTitle, Msg::CValueParadoxText),
+        AchievementId::TarPit => (Msg::TarPitTitle, Msg::TarPitText),
+        AchievementId::NicheConstruction => {
+            (Msg::NicheConstructionTitle, Msg::NicheConstructionText)
+        }
+        AchievementId::AdaptiveRadiation => {
+            (Msg::AdaptiveRadiationTitle, Msg::AdaptiveRadiationText)
+        }
+        AchievementId::CambrianExplosion => {
+            (Msg::CambrianExplosionTitle, Msg::CambrianExplosionText)
+        }
+        AchievementId::LongTermExperiment => {
+            (Msg::LongTermExperimentTitle, Msg::LongTermExperimentText)
+        }
+        AchievementId::TreeOfLife => (Msg::TreeOfLifeTitle, Msg::TreeOfLifeText),
     }
 }
 
@@ -118,8 +137,8 @@ mod tests {
     #[test]
     fn nothing_unlocked_shows_every_name_but_no_condition() {
         let lines = lines(&shell(&[]));
-        assert_eq!(lines.first().map(String::as_str), Some("0 of 12 unlocked"), "the count");
-        assert_eq!(lines.len(), 13, "the count and one line per achievement");
+        assert_eq!(lines.first().map(String::as_str), Some("0 of 23 unlocked"), "the count");
+        assert_eq!(lines.len(), 24, "the count and one line per achievement");
         for (line, id) in lines.iter().skip(1).zip(AchievementId::ALL) {
             let (title, condition) = texts(id);
             assert_eq!(
@@ -132,9 +151,9 @@ mod tests {
                 "{id:?}: how to earn it does not leak: {line}"
             );
         }
-        assert_eq!(badges(&shell(&[])), vec![Picture::Badge(None); 12], "twelve padlocks");
+        assert_eq!(badges(&shell(&[])), vec![Picture::Badge(None); 23], "a padlock each");
         assert!(
-            shell(&[]).panel().rows.contains(&Row::Progress { part: 0, whole: 12 }),
+            shell(&[]).panel().rows.contains(&Row::Progress { part: 0, whole: 23 }),
             "the bar is empty"
         );
     }
@@ -142,7 +161,7 @@ mod tests {
     #[test]
     fn unlocked_achievements_are_named_in_their_fixed_place() {
         let lines = lines(&shell(&[AchievementId::Century, AchievementId::Abiogenesis]));
-        assert_eq!(lines.first().map(String::as_str), Some("2 of 12 unlocked"), "the count");
+        assert_eq!(lines.first().map(String::as_str), Some("2 of 23 unlocked"), "the count");
         assert_eq!(
             lines.get(1).map(String::as_str),
             Some("Abiogenesis - Finish the first generation"),
@@ -163,7 +182,7 @@ mod tests {
         assert_eq!(badges[0], Picture::Badge(Some(AchievementId::Abiogenesis)), "its own badge");
         assert_eq!(badges[1], Picture::Badge(None), "a padlock for a locked one");
         assert_eq!(badges[8], Picture::Badge(Some(AchievementId::Century)), "the ninth badge");
-        assert!(shown.panel().rows.contains(&Row::Progress { part: 2, whole: 12 }), "the bar");
+        assert!(shown.panel().rows.contains(&Row::Progress { part: 2, whole: 23 }), "the bar");
     }
 
     #[test]

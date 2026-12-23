@@ -1,7 +1,7 @@
 //! The settings that define an experiment.
 
 use domain_genetics::LocusCount;
-use domain_habitat::{Habitat, HabitatId};
+use domain_habitat::{Habitat, HabitatId, TAR_PIT_SECONDS};
 use domain_selection::Reproduction;
 use domain_simulation::Lifecycle;
 use serde::{Deserialize, Serialize};
@@ -92,6 +92,7 @@ impl ExperimentConfig {
         Lifecycle {
             lifespan_ticks: self.lifespan_seconds.saturating_mul(TICKS_PER_SECOND),
             stride: STRIDE,
+            tar_ticks: TAR_PIT_SECONDS.saturating_mul(TICKS_PER_SECOND),
         }
     }
 }
@@ -106,6 +107,7 @@ mod tests {
     fn default_lifecycle_converts_seconds_to_ticks() {
         let lifecycle = ExperimentConfig::default().lifecycle();
         assert_eq!(lifecycle.lifespan_ticks, 600, "20 s at 30 ticks per second");
+        assert_eq!(lifecycle.tar_ticks, 60, "two seconds in tar are deadly");
     }
 
     #[test]

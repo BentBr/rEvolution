@@ -1,0 +1,234 @@
+//! Every setting of an experiment as one string, to copy and to paste: the lines of
+//! the setup form in a fixed order, written in base64.
+//!
+//! A habitat of the player's own travels by its name only: the code brings back the
+//! settings where a habitat of that name is saved.
+
+use domain_experiment::{AncestryRecord, ExperimentConfig, HabitatChoice};
+use domain_habitat::HabitatId;
+use domain_i18n::Locale;
+use infra_persistence::SavedHabitat;
+
+use super::field::Field;
+use super::form::{BURSTS, SetupForm};
+use super::overview;
+
+/// The first part of every code: how the rest is to be read.
+const VERSION: &str = "1";
+/// The lines of the form that are written as they are typed, in the code's order.
+const TYPED: [Field; 10] = [
+    Field::Seed,
+    Field::Founders,
+    Field::Capacity,
+    Field::Brood,
+    Field::Loci,
+    Field::LociLimit,
+    Field::GrowthChance,
+    Field::Lifespan,
+    Field::MutationRate,
+    Field::MutationStep,
+];
+const ANCESTRIES: [AncestryRecord; 3] =
+    [AncestryRecord::Off, AncestryRecord::Note, AncestryRecord::Tree];
+const LETTERS: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+
+/// Why a pasted code was not taken over.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum BadCode {
+    /// Not a settings code, or one with a value no experiment can have.
+    Unreadable,
+    /// It asks for a habitat of the player's own that is not saved here.
+    Habitat(String),
+}
+
+fn letter(six: u32) -> char {
+    let place = usize::try_from(six % 64).unwrap_or(0);
+    LETTERS.get(place).map_or('A', |byte| char::from(*byte))
+}
+
+fn base64(bytes: &[u8]) -> String {
+    let mut out = String::new();
+    for chunk in bytes.chunks(3) {
+        let mut parts = chunk.iter().copied();
+        let (first, second, third) = (parts.next().unwrap_or(0), parts.next(), parts.next());
+        let all = u32::from_be_bytes([0, first, second.unwrap_or(0), third.unwrap_or(0)]);
+        out.push(letter(all / 262_144));
+        out.push(letter(all / 4096));
+        out.push(second.map_or('=', |_| letter(all / 64)));
+        out.push(third.map_or('=', |_| letter(all)));
+    }
+    out
+}
+
+fn bytes(text: &str) -> Option<Vec<u8>> {
+    let sixes = text
+        .trim()
+        .trim_end_matches('=')
+        .chars()
+        .map(|sign| {
+            let place = LETTERS.iter().position(|byte| char::from(*byte) == sign)?;
+            u32::try_from(place).ok()
+        })
+        .collect::<Option<Vec<u32>>>()?;
+    let mut out = Vec::new();
+    for chunk in sixes.chunks(4) {
+        // Two letters hold one byte, three hold two, four hold three.
+        let (missing, held) = match chunk.len() {
+            2 => (4096, 1),
+            3 => (64, 2),
+            4 => (1, 3),
+            _ => return None,
+        };
+        let joined = chunk.iter().fold(0_u32, |sum, six| sum.wrapping_mul(64).wrapping_add(*six));
+        let all = joined.wrapping_mul(missing);
+        out.extend(all.to_be_bytes().into_iter().skip(1).take(held));
+    }
+    Some(out)
+}
+
+/// The settings of `config` as a code.
+pub(crate) fn code(config: &ExperimentConfig) -> String {
+    let mut parts = vec![VERSION.to_owned()];
+    parts.extend(TYPED.iter().map(|field| overview::value(config, *field, Locale::En)));
+    let burst = config.reproduction.growth.burst;
+    let place = |found: Option<usize>| found.unwrap_or(0).to_string();
+    parts.push(place(BURSTS.iter().position(|known| *known == burst)));
+    parts.push(place(ANCESTRIES.iter().position(|known| *known == config.ancestry)));
+    // The habitat comes last: a name may hold any sign, the dot included.
+    parts.push(match &config.habitat {
+        HabitatChoice::Preset(id) => {
+            format!("p{}", place(HabitatId::ALL.iter().position(|known| known == id)))
+        }
+        HabitatChoice::Custom { name, .. } => format!("c{name}"),
+    });
+    base64(parts.join(".").as_bytes())
+}
+
+/// The form a code describes - or why it describes none. Every value passes the same
+/// check as a typed one.
+pub(crate) fn form(code: &str, customs: &[SavedHabitat]) -> Result<SetupForm, BadCode> {
+    let plain = bytes(code).and_then(|raw| String::from_utf8(raw).ok());
+    let plain = plain.ok_or(BadCode::Unreadable)?;
+    let mut parts = plain.splitn(TYPED.len().saturating_add(4), '.');
+    if parts.next() != Some(VERSION) {
+        return Err(BadCode::Unreadable);
+    }
+    let mut form = SetupForm::from_config(&ExperimentConfig::default());
+    for field in TYPED {
+        let part = parts.next().ok_or(BadCode::Unreadable)?;
+        form.enter(field, part).map_err(|_| BadCode::Unreadable)?;
+    }
+    let mut number = || parts.next().and_then(|part| part.parse::<usize>().ok());
+    let burst = number().filter(|index| *index < BURSTS.len()).ok_or(BadCode::Unreadable)?;
+    let ancestry = number().and_then(|index| ANCESTRIES.get(index)).ok_or(BadCode::Unreadable)?;
+    form.burst = burst;
+    form.ancestry = *ancestry;
+    let habitat = parts.next().ok_or(BadCode::Unreadable)?;
+    let presets = HabitatId::ALL.len();
+    form.habitat = if let Some(name) = habitat.strip_prefix('c') {
+        let saved = customs.iter().position(|custom| custom.name == name);
+        let saved = saved.ok_or_else(|| BadCode::Habitat(name.to_owned()))?;
+        presets.saturating_add(saved)
+    } else {
+        let index = habitat.strip_prefix('p').and_then(|index| index.parse::<usize>().ok());
+        index.filter(|index| *index < presets).ok_or(BadCode::Unreadable)?
+    };
+    Ok(form)
+}
+
+#[cfg(test)]
+mod tests {
+    use domain_genetics::{Burst, Growth, LocusCount, MutationConfig};
+    use domain_habitat::HabitatDraft;
+    use domain_selection::Reproduction;
+
+    use super::*;
+
+    fn tuned() -> ExperimentConfig {
+        ExperimentConfig {
+            seed: 123_456_789,
+            habitat: HabitatId::Chicane.into(),
+            founders: 40,
+            loci: LocusCount::new(6),
+            lifespan_seconds: 25,
+            reproduction: Reproduction {
+                carrying_capacity: 300,
+                max_brood: 3,
+                mutation: MutationConfig { rate: 0.12, step: 0.07 },
+                growth: Growth { chance: 0.03, limit: LocusCount::new(40), burst: Burst::UpTo(3) },
+            },
+            ancestry: AncestryRecord::Tree,
+        }
+    }
+
+    #[test]
+    fn base64_is_the_standard_one_and_reads_back() {
+        assert_eq!(base64(b""), "", "nothing");
+        assert_eq!(base64(b"f"), "Zg==", "one byte, padded");
+        assert_eq!(base64(b"fo"), "Zm8=", "two bytes");
+        assert_eq!(base64(b"foobar"), "Zm9vYmFy", "whole groups");
+        for text in ["", "f", "fo", "foo", "foob", "1.K3.p0", "\u{e4}\u{444}"] {
+            assert_eq!(bytes(&base64(text.as_bytes())), Some(text.as_bytes().to_vec()), "{text}");
+        }
+        assert_eq!(bytes("Zm8"), Some(b"fo".to_vec()), "padding may be left out");
+        assert_eq!(bytes(" Zm8=\n"), Some(b"fo".to_vec()), "spaces around it do not matter");
+        assert_eq!(bytes("Z"), None, "one letter holds no byte");
+        assert_eq!(bytes("Zm8*"), None, "a sign base64 does not have");
+    }
+
+    #[test]
+    fn a_code_brings_back_exactly_the_experiment_it_was_made_from() {
+        for config in [ExperimentConfig::default(), tuned()] {
+            let written = code(&config);
+            assert!(
+                written.chars().all(|sign| sign.is_ascii_alphanumeric() || "+/=".contains(sign)),
+                "only base64: {written}"
+            );
+            let read = form(&written, &[]).map(|form| form.config(&[]));
+            assert_eq!(read, Ok(config), "the same settings, the same evolution");
+        }
+    }
+
+    #[test]
+    fn a_habitat_of_ones_own_travels_by_name() {
+        let habitat = HabitatDraft::default().build().unwrap();
+        let saved = SavedHabitat { format: 1, name: "My.Bog".to_owned(), habitat: habitat.clone() };
+        let choice = HabitatChoice::Custom { name: "My.Bog".to_owned(), habitat };
+        let config = ExperimentConfig { habitat: choice, ..tuned() };
+        let written = code(&config);
+        let other = SavedHabitat { name: "Other".to_owned(), ..saved.clone() };
+        let here = [other.clone(), saved];
+        assert_eq!(
+            form(&written, &here).map(|form| form.config(&here)),
+            Ok(config),
+            "found by its name, dots and all"
+        );
+        assert_eq!(
+            form(&written, &[other]),
+            Err(BadCode::Habitat("My.Bog".to_owned())),
+            "where it is not saved, the code says which habitat it needs"
+        );
+    }
+
+    #[test]
+    fn what_is_no_code_changes_nothing() {
+        let wrong = [
+            String::new(),
+            "hello".to_owned(),
+            "!!!".to_owned(),
+            base64(b"2.1.100.100.4.4.4.5.20.10.5.0.1.p0"),
+            base64(b"1.1.100.100.4.4.4.5.20.10.5.0.1"),
+            base64(b"1.1.5000.100.4.4.4.5.20.10.5.0.1.p0"),
+            base64(b"1.1.100.100.4.4.4.5.20.10.5.9.1.p0"),
+            base64(b"1.1.100.100.4.4.4.5.20.10.5.0.7.p0"),
+            base64(b"1.1.100.100.4.4.4.5.20.10.5.0.1.p99"),
+            base64(b"1.1.100.100.4.4.4.5.20.10.5.0.1.x"),
+            base64(b"1.no seed.100.100.4.4.4.5.20.10.5.0.1.p0"),
+        ];
+        for text in wrong {
+            assert_eq!(form(&text, &[]), Err(BadCode::Unreadable), "refused: {text}");
+        }
+        let fine = base64(b"1.1.100.100.4.4.4.5.20.10.5.0.1.p0");
+        assert!(form(&fine, &[]).is_ok(), "while a well-formed one is taken: {fine}");
+    }
+}

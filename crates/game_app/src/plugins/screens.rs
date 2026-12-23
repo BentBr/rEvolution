@@ -4,12 +4,13 @@ use bevy::ecs::hierarchy::ChildSpawnerCommands;
 use bevy::prelude::*;
 
 use super::cards::card;
-use super::controls::{choice, slider};
+use super::controls::{choice, entry, facts, languages, slider};
 use super::menu::MenuRoot;
 use super::opening::{main_menu, setup};
+use super::stepper::stepper;
 use super::theme::{ABYSS, EVOLY, HULL, Icon, MIST, RADIUS_PANEL, SHELL, VEIL};
 use super::widgets::{
-    Kit, Shape, Tone, button, column, icon_button, line, look, progress, rounded, stepper, words,
+    Kit, Shape, Tone, button, column, icon_button, line, look, progress, rounded, words,
 };
 use crate::shell::{Card, Layout, Panel, Picture, Row, UiAction};
 
@@ -48,9 +49,14 @@ pub(crate) fn plain(parent: &mut ChildSpawnerCommands, kit: &Kit, row: &Row, ton
         Row::Button(caption, action) => {
             button(parent, kit, caption, *action, Shape::new(46.0, 18.0, tone));
         }
-        Row::Stepper { label, value, down, up, hint } => {
-            stepper(parent, kit, (label, value, hint), (*down, *up));
+        Row::Stepper { label, value, down, up, hint, edit, typing } => {
+            stepper(parent, kit, (label, value, hint), (*down, *up), (*edit, *typing));
         }
+        Row::Facts(pairs) => facts(parent, kit, pairs),
+        Row::Entry { label, value, edit, typing } => {
+            entry(parent, kit, (label, value), *edit, *typing);
+        }
+        Row::Languages { label, chosen, open } => languages(parent, kit, label, *chosen, *open),
         Row::Card(shown) => card(parent, kit, shown, PAGE_WIDTH),
         Row::Choice { label, options, chosen } => choice(parent, kit, label, options, *chosen),
         Row::Slider { label, dial, share, value, muted } => {
@@ -65,6 +71,8 @@ fn card_width(cards: &[&Card]) -> f32 {
     let per_line: f32 = match cards.first().map(|card| &card.picture) {
         Some(Picture::None) => 2.0,
         Some(Picture::Habitat(_)) if cards.len() > 6 => 4.0,
+        // 25 badges in five lines of five fill a page without scrolling.
+        Some(Picture::Badge(_)) => 5.0,
         _ => 3.0,
     };
     GAP.mul_add(-(per_line - 1.0), PAGE_WIDTH) / per_line - 0.5
@@ -75,7 +83,7 @@ fn gallery(parent: &mut ChildSpawnerCommands, kit: &Kit, cards: &[&Card]) {
     let node = Node {
         flex_wrap: FlexWrap::Wrap,
         column_gap: Val::Px(GAP),
-        row_gap: Val::Px(GAP - 4.0),
+        row_gap: Val::Px(GAP - 8.0),
         width: Val::Px(PAGE_WIDTH),
         ..default()
     };
@@ -252,12 +260,13 @@ mod tests {
     }
 
     #[test]
-    fn cards_fill_their_lines_three_four_or_two_abreast() {
+    fn cards_fill_their_lines_five_three_four_or_two_abreast() {
         let badge = card(Picture::Badge(None));
-        let badges = vec![&badge; 12];
-        let three = card_width(&badges);
-        assert!(three.mul_add(3.0, GAP * 2.0) <= PAGE_WIDTH, "three badges fit a line: {three}");
-        assert!(three.mul_add(4.0, GAP * 3.0) > PAGE_WIDTH, "a fourth does not: {three}");
+        let badges = vec![&badge; 23];
+        let five = card_width(&badges);
+        assert!(five.mul_add(5.0, GAP * 4.0) <= PAGE_WIDTH, "five badges fit a line: {five}");
+        assert!(five.mul_add(6.0, GAP * 5.0) > PAGE_WIDTH, "a sixth does not: {five}");
+        let three = GAP.mul_add(-2.0, PAGE_WIDTH) / 3.0 - 0.5;
         let save = card(Picture::None);
         let two = card_width(&[&save, &save, &save]);
         assert!(

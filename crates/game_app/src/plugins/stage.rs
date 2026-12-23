@@ -9,11 +9,16 @@ use super::art::Surface;
 use crate::lab::Lab;
 use crate::shell::{Screen, Shell};
 
+/// What turns the picture of an impediment into tar.
+pub(crate) const TAR: Color = Color::srgb(0.30, 0.24, 0.30);
+
 /// What a rectangle of the stage is, which decides its colour and depth.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Layer {
     Ground,
     Impediment,
+    /// An impediment that kills: drawn like one, but dark.
+    TarPit,
     Nursery,
     Refuge,
     Barrier,
@@ -26,6 +31,7 @@ impl Layer {
         match self {
             Self::Ground => Color::srgb(0.071, 0.220, 0.251),
             Self::Impediment => Color::srgb(0.435, 0.322, 0.188),
+            Self::TarPit => Color::srgb(0.118, 0.090, 0.106),
             Self::Nursery => Color::srgb(0.220, 0.271, 0.549),
             Self::Refuge => Color::srgb(0.141, 0.416, 0.282),
             Self::Barrier => Color::srgb(0.486, 0.541, 0.549),
@@ -37,6 +43,7 @@ impl Layer {
         match self {
             Self::Ground => -6.0,
             Self::Impediment => -5.0,
+            Self::TarPit => -4.5,
             Self::Nursery => -4.0,
             Self::Refuge => -3.0,
             Self::Barrier => -2.0,
@@ -51,6 +58,7 @@ impl Layer {
             Self::Refuge => Some(Surface::Refuge),
             Self::Barrier => Some(Surface::Barrier),
             Self::Impediment => Some(Surface::Impediment),
+            Self::TarPit => Some(Surface::TarPit),
             Self::Ground | Self::Preview => None,
         }
     }
@@ -59,11 +67,20 @@ impl Layer {
     pub(crate) const fn tile(self) -> Option<&'static str> {
         match self {
             Self::Ground => Some("habitat/ground.png"),
-            Self::Impediment => Some("habitat/impediment_tile.png"),
+            Self::Impediment | Self::TarPit => Some("habitat/impediment_tile.png"),
             Self::Nursery => Some("habitat/nursery_tile.png"),
             Self::Refuge => Some("habitat/refuge_tile.png"),
             Self::Barrier => Some("habitat/barrier_tile.png"),
             Self::Preview => None,
+        }
+    }
+
+    /// What the picture of this layer is multiplied with: a tar pit is the impediment's
+    /// picture, nearly black.
+    pub(crate) const fn tint(self) -> Color {
+        match self {
+            Self::TarPit => TAR,
+            _ => Color::WHITE,
         }
     }
 
@@ -73,6 +90,7 @@ impl Layer {
             PieceKind::Refuge => Self::Refuge,
             PieceKind::Barrier => Self::Barrier,
             PieceKind::Impediment => Self::Impediment,
+            PieceKind::TarPit => Self::TarPit,
         }
     }
 }
@@ -90,6 +108,7 @@ pub(crate) fn to_habitat(x: f32, y: f32) -> Point {
 fn habitat_stage(habitat: &Habitat) -> Vec<(Layer, Area)> {
     let mut stage = vec![(Layer::Ground, habitat.bounds())];
     stage.extend(habitat.impediments().iter().map(|area| (Layer::Impediment, *area)));
+    stage.extend(habitat.tar_pits().iter().map(|area| (Layer::TarPit, *area)));
     stage.push((Layer::Nursery, habitat.nursery()));
     stage.push((Layer::Refuge, habitat.refuge()));
     stage.extend(habitat.barriers().iter().map(|area| (Layer::Barrier, *area)));
@@ -140,7 +159,8 @@ pub(crate) fn stage(shell: &Shell, lab: Option<&Lab>) -> Vec<(Layer, Area)> {
         | Screen::Achievements
         | Screen::AchievementsReset
         | Screen::Settings
-        | Screen::Credits => Vec::new(),
+        | Screen::Credits
+        | Screen::ExperimentSettings => Vec::new(),
     }
 }
 
@@ -353,6 +373,7 @@ mod tests {
         let order = [
             Layer::Ground,
             Layer::Impediment,
+            Layer::TarPit,
             Layer::Nursery,
             Layer::Refuge,
             Layer::Barrier,
@@ -368,6 +389,27 @@ mod tests {
             Layer::Impediment,
             "pieces map to their layer"
         );
+    }
+
+    #[test]
+    fn a_tar_pit_is_drawn_above_the_impediments_and_darker() {
+        let pit = Area::new(Point::new(600.0, 100.0), Point::new(700.0, 800.0));
+        let habitat = HabitatId::TheMire.build().with_tar_pits(vec![pit]);
+        assert_eq!(
+            habitat_stage(&habitat),
+            [
+                (Layer::Ground, habitat.bounds()),
+                (Layer::Impediment, habitat.impediments()[0]),
+                (Layer::TarPit, pit),
+                (Layer::Nursery, habitat.nursery()),
+                (Layer::Refuge, habitat.refuge()),
+            ],
+            "ground, bog, tar, zones"
+        );
+        assert_eq!(Layer::of(PieceKind::TarPit), Layer::TarPit, "the piece maps to its layer");
+        assert_eq!(Layer::TarPit.tile(), Layer::Impediment.tile(), "the impediment's picture");
+        assert_ne!(Layer::TarPit.tint(), Layer::Impediment.tint(), "but not its colour");
+        assert_eq!(Layer::Impediment.tint(), Color::WHITE, "the others are drawn as they are");
     }
 
     #[test]

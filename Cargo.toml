@@ -73,6 +73,12 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 thiserror = "2"
 toml = "1"
+# Pasting a seed into the setup form (game_app): text from the clipboard only.
+arboard = { version = "3", default-features = false }
+# The window's icon (game_app): winit is what Bevy opens its windows with.
+winit = { version = "0.30", default-features = false }
+# Build script of game_app: the icon of the Windows executable.
+winresource = "0.1"
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

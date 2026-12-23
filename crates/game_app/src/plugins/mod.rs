@@ -2,6 +2,7 @@
 //! modules (`lab`, `shell`, `texts`, `session`), which carry the unit tests.
 
 pub(crate) mod art;
+pub(crate) mod ask;
 pub(crate) mod awards;
 pub(crate) mod backdrop;
 pub(crate) mod bars;
@@ -12,6 +13,7 @@ pub(crate) mod creator;
 pub(crate) mod display;
 pub(crate) mod effects;
 pub(crate) mod hud;
+pub(crate) mod icon;
 pub(crate) mod menu;
 pub(crate) mod opening;
 pub(crate) mod playback;
@@ -19,8 +21,11 @@ pub(crate) mod pointer;
 pub(crate) mod press;
 pub(crate) mod screens;
 pub(crate) mod screenshot;
+pub(crate) mod scroll;
+pub(crate) mod selection;
 pub(crate) mod sidepanel;
 pub(crate) mod stage;
+pub(crate) mod stepper;
 pub(crate) mod theme;
 pub(crate) mod toast;
 pub(crate) mod tooltip;
@@ -37,12 +42,17 @@ pub(crate) fn plugin(app: &mut App) {
         // What no panel and no habitat covers is the deepest ground of the design.
         .insert_resource(ClearColor(theme::ABYSS))
         .init_resource::<toast::Toasts>()
+        .init_resource::<awards::Unpaused>()
+        .init_resource::<scroll::GeneScroll>()
         .add_systems(
             Startup,
             (
                 (art::load, view::spawn_ring).chain(),
                 view::setup,
-                (theme::load, (bars::setup, sidepanel::setup, tooltip::setup, toast::setup))
+                (
+                    theme::load,
+                    (bars::setup, sidepanel::setup, ask::setup, tooltip::setup, toast::setup),
+                )
                     .chain(),
             ),
         )
@@ -50,15 +60,18 @@ pub(crate) fn plugin(app: &mut App) {
         .add_systems(
             Update,
             (
-                (theme::scale, display::apply),
+                (theme::scale, theme::follow_language, display::apply, display::follow).chain(),
+                icon::set,
                 pointer::track,
                 (menu::clicks, press::press, controls::drag).chain(),
                 menu::keys,
                 creator::input,
-                (playback::controls, view::select, view::trace).chain().run_if(playback::playing),
+                (playback::controls, selection::select, selection::trace)
+                    .chain()
+                    .run_if(playback::playing),
                 playback::fast_forward,
                 effects::perform,
-                awards::record,
+                (awards::clock, awards::record).chain(),
                 toast::show,
                 toast::badge,
                 menu::render,
@@ -67,8 +80,15 @@ pub(crate) fn plugin(app: &mut App) {
                 view::draw_stage,
                 backdrop::drift,
                 view::sync,
-                view::mark_selected,
-                (hud::refresh, hud::gauges, chart::chart, sidepanel::draw),
+                selection::mark_selected,
+                (
+                    hud::refresh,
+                    hud::gauges,
+                    chart::chart,
+                    sidepanel::draw,
+                    scroll::wheel,
+                    ask::show,
+                ),
             )
                 .chain(),
         );

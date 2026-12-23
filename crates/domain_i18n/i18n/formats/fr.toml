@@ -1,0 +1,10 @@
+# Français (fr) - formats.
+# The keys are the `Msg` variants of this area in snake_case (`messages.rs`).
+# date_time is a pattern: Y year, m month, d day, H hour (24), i minute, s second.
+# A letter may be repeated (hh:ii); everything else is copied as it is.
+
+date_time = "d/m/Y H:i"
+decimal_point = ","
+size_bytes = "{0} o"
+size_kilobytes = "{0} ko"
+size_megabytes = "{0} Mo"

@@ -4,8 +4,9 @@
 //! fair-share reproduction and small mutations, survival goes up.
 
 use domain_chronicle::GenerationRecord;
-use domain_experiment::{Experiment, ExperimentConfig};
+use domain_experiment::{Experiment, ExperimentConfig, HabitatChoice};
 use domain_habitat::HabitatId;
+use domain_math::{Rect, Vec2};
 use domain_selection::Reproduction;
 
 fn config(habitat: HabitatId, seed: u64) -> ExperimentConfig {
@@ -61,12 +62,51 @@ fn the_population_never_exceeds_carrying_capacity() {
             record.population
         );
         assert_eq!(
-            record.survivors + record.perished + record.eaten,
+            record.survivors + record.perished + record.eaten + record.mired,
             record.population,
             "generation {}: every Evoly has exactly one fate",
             record.generation
         );
     }
+}
+
+#[test]
+fn a_tar_pit_across_the_habitat_kills_and_the_chronicle_says_so() {
+    // The open plain with 500 units of tar between nursery and refuge: far more than
+    // an Evoly lasts. The only way to survive would be to stay out - and out is not home.
+    let pit = Rect::new(Vec2::new(600.0, 0.0), Vec2::new(1100.0, 900.0));
+    let habitat = HabitatId::OpenPlain.build().with_tar_pits(vec![pit]);
+    let custom = HabitatChoice::Custom { name: "Tar".to_owned(), habitat };
+    let experiment =
+        run(ExperimentConfig { habitat: custom, ..config(HabitatId::OpenPlain, 3) }, 12);
+    let records = experiment.chronicle().records();
+    let mired: u32 = records.iter().map(|record| record.mired).sum();
+    assert!(mired > 0, "eastward runners die in the tar");
+    assert!(records.iter().all(|record| record.survivors == 0), "nobody gets through");
+    for record in records {
+        assert_eq!(
+            record.perished + record.mired,
+            record.population,
+            "generation {}: dead in the tar or culled, never both",
+            record.generation
+        );
+        assert_eq!(record.longest_genome, 0, "no survivor, no surviving genome");
+    }
+    let deaths: u64 = records.iter().map(|record| u64::from(record.population)).sum();
+    assert_eq!(experiment.chronicle().total_deaths(), deaths, "tar deaths count as deaths");
+}
+
+#[test]
+fn the_chronicle_notes_the_longest_genome_that_survived() {
+    let experiment = run(config(HabitatId::OpenPlain, 3), 20);
+    let loci = u32::from(ExperimentConfig::default().loci.get());
+    let with_survivors: Vec<&GenerationRecord> =
+        experiment.chronicle().records().iter().filter(|record| record.survivors > 0).collect();
+    assert!(!with_survivors.is_empty(), "the open plain has survivors within 20 generations");
+    assert!(
+        with_survivors.iter().all(|record| record.longest_genome >= loci.saturating_sub(1)),
+        "survivors carry about the genes the founders had: {loci}"
+    );
 }
 
 #[test]

@@ -19,13 +19,14 @@ become one that all gets home. The full design is in `docs/concept/README.md`.
 | experiment | simulation, game | consecutive generations from one seed + settings |
 | habitat / nursery / refuge / barrier | map / start zone / finish zone / obstacle | the world |
 | impediment | slow zone, swamp | ground that can be crossed, but slowly |
+| tar pit | damage zone, trap | an impediment that also kills: 2 seconds of a life in tar and the Evoly is **mired** |
 | lineage | — | the generations since the last extinction; its count restarts at 1 |
 | census | stats, overall state | average and range of every trait in a group |
 | cull | timeout | end of lifespan: outside the refuge = dead |
 | genome / gene / locus / allele | skill set / skill / slot / value | heredity; alleles are `0..=1` |
 | locus count | degrees of freedom | motor genes per genome |
 | vigor / aggression / altruism | strength / aggressiveness / cooperativeness | temperament traits |
-| perished / eaten | died | cause of death |
+| perished / eaten / mired | died | cause of death: outside the refuge at the cull / by another Evoly / in a tar pit |
 | fitness | (never for strength) | reproductive success; among survivors, earlier arrival |
 | total adaptation | win | a full-capacity generation with zero deaths |
 | west/east/north/south | left/right/up/down | directions |
@@ -57,7 +58,7 @@ Full glossary with reasons: `docs/concept/02-glossary.md`.
 | `domain_achievements` | milestones | `crate-domain-achievements` |
 | `domain_census` | average and range of traits in a group | `crate-domain-census` |
 | `domain_ancestry` | where an Evoly comes from: note, family tree | `crate-domain-ancestry` |
-| `domain_i18n` | every text, English and German | `crate-domain-i18n` |
+| `domain_i18n` | every text, in ten languages | `crate-domain-i18n` |
 | `domain_experiment` | settings, the generation loop | `crate-domain-experiment` |
 | `infra_persistence` | versioned saves, habitats, settings | `crate-infra-persistence` |
 | `game_app` | Bevy window, menus, HUD, creator, CLI, headless | `crate-game-app` |
@@ -68,14 +69,18 @@ A genuinely new function of the game gets a **new crate** (plus its rule in
 
 ## What exists today vs. planned
 
-Built: genome, mutation, four habitats with impediments, a habitat creator, menus in English
-and German, setup screen, named versioned saves, fast-forward (key 6), Evoly inspector, census.
+Built: genome, mutation, four habitats with impediments, tar pits (in custom habitats), a
+habitat creator, menus in ten languages, setup screen, named versioned saves,
+fast-forward on a worker thread (key 6 to the next total adaptation, key 7 a number of
+generations), Evoly inspector, census, the survival chart, settings, 23 achievements shown in
+the window (some belong to the player, not to one experiment), the app icon.
 Foundation (roadmap M0): movement, cull, fair-share reproduction
-with heirs, recolonisation, chronicle, 12 achievements, window with speeds 1x-20x, headless
+with heirs, recolonisation, chronicle, window with speeds 1x-20x, headless
 CLI. **Not built:** predation/energy (so aggression and altruism have no effect yet, and
 `eaten` is always 0) and crowding - both planned in `docs/concept/13-predation-plan.md` and
-`docs/concept/14-crowding-plan.md` - charts, a worker thread for fast-forward, achievements
-shown in the window.
+`docs/concept/14-crowding-plan.md`. **Planned as an optional extra:** a Steam release with
+achievements and the Workshop for sharing habitats and saved experiments; the game never
+needs a connection (`docs/concept/01-vision.md`).
 Status of every rule: `[built]` / `[planned Mn]` / `[open]` markers in the concept files;
 order of work: `docs/concept/11-roadmap.md`; undecided: `docs/concept/12-open-questions.md`.
 

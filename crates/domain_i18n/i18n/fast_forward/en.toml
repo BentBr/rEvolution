@@ -2,9 +2,12 @@
 # The keys are the `Msg` variants of this area in snake_case (`messages.rs`).
 # {0}, {1}, ... are filled in by the game; every language uses the same ones.
 
-fast_title = "Fast-forward: stops when every Evoly survives (6 or Space stops)"
+fast_title = "Fast-forward: stops the next time every Evoly survives (6 or Space stops)"
 fast_generation = "generation {0}"
 fast_reached = "Every Evoly survived generation {0}"
 fast_title_counted = "Fast-forward: {0} more generations (6 or Space stops)"
 fast_done = "Fast-forward finished: generation {0} overall"
-fast_entry = "Fast-forward how many generations? {0}_ | Enter starts | Esc or 7 cancels"
+fast_entry = "How many generations shall be simulated without being shown?"
+fast_entry_hint = "Type a number. Enter starts, Esc cancels."
+fast_entry_start = "Start"
+fast_entry_cancel = "Cancel"

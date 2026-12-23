@@ -1,0 +1,26 @@
+# Português (pt) - creator.
+# The keys are the `Msg` variants of this area in snake_case (`messages.rs`).
+# {0}, {1}, ... are filled in by the game; every language uses the same ones.
+
+tool_nursery = "Berçário"
+tool_refuge = "Refúgio"
+tool_barrier = "Barreira"
+tool_impediment = "Zona lenta"
+tool_tar_pit = "Poço de alcatrão"
+tool_move = "Mover"
+tool_erase = "Apagar"
+selected = "[{0}]"
+creator_clear = "Repor"
+creator_load = "Carregar habitat"
+creator_editing = "A editar \"{0}\""
+built_in = "{0} (predefinido)"
+name_reserved = "Os habitats predefinidos não podem ser substituídos: escolhe outro nome"
+creator_save = "Guardar habitat"
+creator_hint = "Arrasta para desenhar a peça escolhida. Mover arrasta uma peça, Apagar remove uma barreira, zona lenta ou poço de alcatrão. Um poço de alcatrão abranda como uma zona lenta e mata ao fim de 2 segundos lá dentro."
+creator_valid = "Este habitat pode ser usado"
+flaw_outside = "O berçário e o refúgio têm de ficar dentro do habitat"
+flaw_too_small = "O berçário e o refúgio têm de ter pelo menos 40 de largura e de altura"
+flaw_overlap = "O berçário e o refúgio não se podem sobrepor"
+flaw_walled_in = "Uma barreira tapa o centro do berçário ou do refúgio"
+flaw_thin = "As barreiras têm de ter pelo menos 40 de espessura"
+habitat_saved = "Habitat guardado como \"{0}\""

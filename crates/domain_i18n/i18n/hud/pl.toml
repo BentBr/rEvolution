@@ -1,0 +1,25 @@
+# Polski (pl) - hud.
+# The keys are the `Msg` variants of this area in snake_case (`messages.rs`).
+# {0}, {1}, ... are filled in by the game; every language uses the same ones.
+
+paused = "pauza"
+hud_last = "ostatnie pokolenie: przeżyło {0} z {1}"
+hud_last_none = "ostatnie pokolenie: -"
+hud_best = "najwięcej ocalałych: {0} z {1} (pokolenie {2} łącznie)"
+hud_best_none = "najwięcej ocalałych: -"
+hud_adaptation = "pełna adaptacja: pokolenie {0} łącznie, wcześniej zgonów: {1}"
+hud_adaptation_none = "pełna adaptacja: jeszcze nie"
+top_seed = "Ziarno {0}"
+top_generation = "Pokolenie {0}"
+top_overall = "{0} łącznie"
+top_life = "{0} z {1} s"
+top_refuge = "{0} z {1}"
+top_refuge_label = "w ostoi"
+top_extinctions = "wymarcia"
+top_deaths = "zgony"
+chart_caption = "Ocalali, wszystkie pokolenia ({0})"
+chart_last = "ostatnio {0} z {1}"
+control_until = "Aż wszystkie przeżyją"
+control_skip = "Pomiń pokolenia"
+control_stop = "Stop"
+control_settings = "Wszystkie ustawienia"

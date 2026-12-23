@@ -7,6 +7,7 @@
 //! which does all three at once. Both produce the identical chronicle.
 
 mod config;
+mod seed;
 
 pub use config::{AncestryRecord, ExperimentConfig, HabitatChoice};
 use domain_ancestry::{Ancestry, Pedigree};
@@ -18,6 +19,7 @@ use domain_math::count;
 use domain_prng::Prng;
 use domain_selection::{offspring, parent_ranks};
 use domain_simulation::Generation;
+pub use seed::{SEED_LENGTH, SEED_SPAN, seed_from_text, seed_text};
 use serde::{Deserialize, Serialize};
 
 /// Simulation ticks per simulated second.
@@ -109,7 +111,7 @@ impl Experiment {
     ///
     /// An extinction ends a lineage: the recolonising founders start again at generation 1.
     #[must_use]
-    pub fn lineage_generation(&self) -> u32 {
+    pub const fn lineage_generation(&self) -> u32 {
         self.chronicle.lineage_generations().saturating_add(1)
     }
 
@@ -164,6 +166,13 @@ impl Experiment {
             survivors: count(verdict.survivors.len()),
             perished: verdict.perished,
             eaten: verdict.eaten,
+            mired: verdict.mired,
+            longest_genome: verdict
+                .survivors
+                .iter()
+                .map(|survivor| count(survivor.genome.motor().len()))
+                .max()
+                .unwrap_or(0),
         };
         self.chronicle.record(record);
         self.survivors = Census::of(verdict.survivors.iter().map(|survivor| &survivor.genome));

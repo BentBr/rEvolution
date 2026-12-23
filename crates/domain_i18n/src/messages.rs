@@ -5,6 +5,17 @@
 
 use crate::Locale;
 
+/// One embedded file: the texts of `$area` in the language `$locale`, file `$code`.
+macro_rules! source {
+    ($area:literal, $locale:ident, $code:literal) => {
+        Source {
+            area: $area,
+            locale: Locale::$locale,
+            toml: include_str!(concat!("../i18n/", $area, "/", $code, ".toml")),
+        }
+    };
+}
+
 macro_rules! messages {
     ($($area:literal => [$($name:ident),* $(,)?];)*) => {
         /// One text of the game. Its wording is in the TOML files of its area.
@@ -37,16 +48,11 @@ macro_rules! messages {
         /// Every translation file, embedded when the game is built.
         pub(crate) const SOURCES: &[Source] = &[
             $(
-                Source {
-                    area: $area,
-                    locale: Locale::En,
-                    toml: include_str!(concat!("../i18n/", $area, "/en.toml")),
-                },
-                Source {
-                    area: $area,
-                    locale: Locale::De,
-                    toml: include_str!(concat!("../i18n/", $area, "/de.toml")),
-                },
+                source!($area, En, "en"), source!($area, De, "de"),
+                source!($area, Fr, "fr"), source!($area, Es, "es"),
+                source!($area, It, "it"), source!($area, Pt, "pt"),
+                source!($area, Nl, "nl"), source!($area, Sv, "sv"),
+                source!($area, Pl, "pl"), source!($area, Uk, "uk"),
             )*
         ];
     };
@@ -62,12 +68,12 @@ pub(crate) struct Source {
 
 messages! {
     "menu" => [
-        Title, Tagline, NewExperiment, LoadExperiment, HabitatCreator, Language, Achievements,
+        Title, Tagline, NewExperiment, LoadExperiment, HabitatCreator, Achievements,
         Version, Quit, Back, Settings, SettingsGraphics, SettingsDisplay, DisplayWindow,
         DisplayBorderless, DisplayFullScreen, SettingsResolution, ResolutionValue, SettingsScale,
         PercentValue, SettingsScaleHint, SettingsSound, SoundOverall, SoundMusic, SoundEffects,
         SoundSilent, Credits, CreditsMadeBy, CreditsBuiltWith, CreditsGraphics,
-        CreditsFonts, CreditsLicence, CreditsLicenceText, CreditsFile,
+        CreditsFonts, CreditsLicence, CreditsLicenceText, CreditsFile, SettingsLanguage,
     ];
     "setup" => [
         SetupTitle, StartExperiment, FieldHabitat, FieldSeed, FieldFounders, FieldCapacity,
@@ -79,11 +85,13 @@ messages! {
         HintLociLimit, HintGrowthChance, HintGrowthBurst, HintLifespan, HintMutationRate,
         HintMutationStep, HintAncestry, GroupPopulation, GroupLife, GroupGenome, GroupMutation,
         SeeAllHabitats, HabitatOpenPlainTake, HabitatTheMireTake, HabitatTheWallTake,
-        HabitatChicaneTake, HabitatOwn,
+        HabitatChicaneTake, HabitatOwn, SetupTypeHint, FieldOutOfRange, SeedInvalid,
+        SettingsCode, SettingsCodeHint, CodeInvalid, CodeHabitat,
     ];
     "saves" => [
         NoSaves, SaveGenerations, SaveFile, PausedTitle, Resume, SaveExperiment, MainMenu, NameLabel, NameHint,
         Save, Saved, SaveFailed, LoadFailed, NameRequired, DataFolder,
+        ExperimentSettings, ExperimentSettingsNote, CopySeed, CopySettings, Copied,
     ];
     "achievements" => [
         AchievementsCount, AchievementLocked, AchievementUnlocked,
@@ -93,13 +101,19 @@ messages! {
         LazarusTaxonTitle, LazarusTaxonText, TotalAdaptationTitle, TotalAdaptationText,
         StasisTitle, StasisText, PunctuatedTitle, PunctuatedText, CenturyTitle, CenturyText,
         MillenniumTitle, MillenniumText, DeepTimeTitle, DeepTimeText, HecatombTitle,
-        HecatombText,
+        HecatombText, EonTitle, EonText, SupereonTitle, SupereonText, MegadeathTitle,
+        MegadeathText, GreatDyingTitle, GreatDyingText, CValueParadoxTitle, CValueParadoxText,
+        TarPitTitle, TarPitText, NicheConstructionTitle, NicheConstructionText,
+        AdaptiveRadiationTitle, AdaptiveRadiationText, CambrianExplosionTitle,
+        CambrianExplosionText, LongTermExperimentTitle, LongTermExperimentText,
+        TreeOfLifeTitle, TreeOfLifeText,
     ];
     "hud" => [
         Paused, HudLast, HudLastNone, HudBest, HudBestNone,
         HudAdaptation, HudAdaptationNone, TopSeed, TopGeneration, TopOverall, TopLife, TopRefuge,
         TopRefugeLabel, TopExtinctions, TopDeaths, ChartCaption, ChartLast, ControlUntil,
-        ControlSkip, ControlStop,     ];
+        ControlSkip, ControlStop, ControlSettings,
+    ];
     "census" => [
         TraitVigor, TraitAggression,
         TraitAltruism, LocusCarriers, SidePopulation, SideLegend, GeneName, GeneShare,
@@ -107,16 +121,16 @@ messages! {
     "inspector" => [
         InspectHint, InspectTitle,         InspectImpeded, InspectFounder, InspectLineage, InspectBirthCopy,
         InspectBirthChanged, InspectChangedGene, InspectChangedTemperament,
-        InspectGained, InspectAncestorsHint, InspectAncestor, InspectAncestorCopies, GeneActive, StateRefuge, StateRoaming, StateSince,
+        InspectGained, InspectAncestorsHint, InspectAncestor, InspectAncestorCopies, GeneActive, StateRefuge, StateRoaming, StateMired, StateSince,
         StateHeading, FamilyLine, HeadingRest, HeadingN, HeadingNE, HeadingE,
         HeadingSE, HeadingS, HeadingSW, HeadingW, HeadingNW,
     ];
     "fast_forward" => [
         FastTitle, FastGeneration, FastReached, FastTitleCounted, FastDone,
-        FastEntry,
+        FastEntry, FastEntryHint, FastEntryStart, FastEntryCancel,
     ];
     "creator" => [
-        ToolNursery, ToolRefuge, ToolBarrier, ToolImpediment, ToolMove, ToolErase, Selected,
+        ToolNursery, ToolRefuge, ToolBarrier, ToolImpediment, ToolTarPit, ToolMove, ToolErase, Selected,
         CreatorClear, CreatorLoad, CreatorEditing, BuiltIn, NameReserved, CreatorSave,
         CreatorHint, CreatorValid, FlawOutside, FlawTooSmall, FlawOverlap, FlawWalledIn,
         FlawThin, HabitatSaved,

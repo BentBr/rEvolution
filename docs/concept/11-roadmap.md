@@ -23,16 +23,20 @@ Not in M0: predation, energy, background fast-forward, any menu or chart.
 
 *Goal: set up an experiment, run it, save it and understand it without the command line.*
 
-- Main menu, pause menu, English and German with a language switch.
+- Main menu, pause menu, English and German with a language switch (now ten languages, chosen from a list).
 - Setup screen with every setting; founders and capacity default to 100.
 - Save under a name, load from a list; files carry format and game version.
-- Fast-forward in the window (key 6): counters only, stops at total adaptation.
+- Fast-forward in the window (key 6): counters only, stops at the next total adaptation.
 - Click an Evoly: its state, current action and whole genome.
 - Overall state: average and range of every trait, for the population and for the survivors.
 - Counters: best result so far, extinctions, generation count restarting per lineage.
 - Impediments (slow zones) and a fourth habitat, The Mire.
 - Habitat creator: draw, move and erase zones, barriers and impediments; save, load, change.
 - Achievements screen: unlocked ones named, the rest hidden; kept across experiments.
+- 23 achievements, among them achievements of the player (a saved habitat, adapted
+  experiments counted across experiments, one hour without a pause).
+- Tar pits: impediments that kill after 2 seconds inside; deaths in them are counted.
+- App icon: in the Windows `.exe`, on the running window, and in a macOS application bundle.
 - Workspace now 14 crates (`domain_census`, `domain_i18n` added).
 
 ## M1 — Make it readable
@@ -94,6 +98,9 @@ This is the riskiest milestone: the rules are a design hypothesis. Budget time t
   workflow belongs to the same step (its config is already in the repository).
 - **Localisation** of the command-line output, if wanted.
 - **Sound** — optional, late.
+- **Steam** [planned] — a release on Steam as an optional layer: Steam achievements and the
+  Workshop for sharing custom habitats and saved experiments (*Panspermia* waits for it).
+  The game stays complete without it and never needs a connection.
 
 ## Order rationale
 

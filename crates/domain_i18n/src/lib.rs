@@ -21,20 +21,49 @@ pub use size::size;
 /// A language the game can be shown in.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
 pub enum Locale {
+    /// British English.
     #[default]
     En,
     De,
+    Fr,
+    Es,
+    It,
+    Pt,
+    Nl,
+    Sv,
+    Pl,
+    Uk,
 }
 
 impl Locale {
-    pub const ALL: [Self; 2] = [Self::En, Self::De];
+    /// Every language, in the order the game lists them.
+    pub const ALL: [Self; 10] = [
+        Self::En,
+        Self::De,
+        Self::Fr,
+        Self::Es,
+        Self::It,
+        Self::Pt,
+        Self::Nl,
+        Self::Sv,
+        Self::Pl,
+        Self::Uk,
+    ];
 
-    /// The two-letter language code.
+    /// The two-letter language code: the name of its translation files and of its flag.
     #[must_use]
     pub const fn code(self) -> &'static str {
         match self {
             Self::En => "en",
             Self::De => "de",
+            Self::Fr => "fr",
+            Self::Es => "es",
+            Self::It => "it",
+            Self::Pt => "pt",
+            Self::Nl => "nl",
+            Self::Sv => "sv",
+            Self::Pl => "pl",
+            Self::Uk => "uk",
         }
     }
 
@@ -49,15 +78,14 @@ impl Locale {
         match self {
             Self::En => "English",
             Self::De => "Deutsch",
-        }
-    }
-
-    /// The language after this one, wrapping around: what a language switch selects.
-    #[must_use]
-    pub const fn next(self) -> Self {
-        match self {
-            Self::En => Self::De,
-            Self::De => Self::En,
+            Self::Fr => "Français",
+            Self::Es => "Español",
+            Self::It => "Italiano",
+            Self::Pt => "Português",
+            Self::Nl => "Nederlands",
+            Self::Sv => "Svenska",
+            Self::Pl => "Polski",
+            Self::Uk => "Українська",
         }
     }
 }
@@ -132,20 +160,10 @@ mod tests {
         for locale in Locale::ALL {
             assert_eq!(Locale::from_code(locale.code()), Some(locale), "code of {}", locale.name());
         }
-        assert_eq!(Locale::from_code("fr"), None, "unsupported language");
+        assert_eq!(Locale::from_code("xx"), None, "unsupported language");
+        let codes: BTreeSet<_> = Locale::ALL.into_iter().map(Locale::code).collect();
+        assert_eq!(codes.len(), Locale::ALL.len(), "every language has a code of its own");
         assert_eq!(Locale::default(), Locale::En, "English is the default");
-    }
-
-    #[test]
-    fn next_visits_every_locale() {
-        let mut seen = BTreeSet::new();
-        let mut locale = Locale::default();
-        for _ in Locale::ALL {
-            seen.insert(locale.code());
-            locale = locale.next();
-        }
-        assert_eq!(seen.len(), Locale::ALL.len(), "the switch reaches every language");
-        assert_eq!(locale, Locale::default(), "and comes back to the start");
     }
 
     #[test]
@@ -182,15 +200,63 @@ mod tests {
     }
 
     #[test]
-    fn german_is_actually_translated() {
-        let same =
-            Msg::ALL.iter().filter(|msg| msg.text(Locale::En) == msg.text(Locale::De)).count();
-        // A few words are the same in both languages (rEvolution, Aggression, N, S, W, ...).
-        assert!(
-            same * 5 < Msg::ALL.len(),
-            "{same} of {} texts are identical in en and de",
-            Msg::ALL.len()
-        );
+    fn every_language_is_actually_translated() {
+        for locale in Locale::ALL.into_iter().filter(|locale| *locale != Locale::En) {
+            let same =
+                Msg::ALL.iter().filter(|msg| msg.text(Locale::En) == msg.text(locale)).count();
+            // A few words are the same in two languages (rEvolution, Aggression, N, S, ...).
+            assert!(
+                same * 5 < Msg::ALL.len(),
+                "{same} of {} texts are identical in en and {}",
+                Msg::ALL.len(),
+                locale.code()
+            );
+        }
+    }
+
+    #[test]
+    fn every_language_has_the_same_number_of_keys_in_every_area() {
+        use crate::messages::SOURCES;
+        let keys = |toml: &str| {
+            toml::from_str::<std::collections::BTreeMap<String, String>>(toml)
+                .map_or_else(|_| BTreeSet::new(), |entries| entries.into_keys().collect())
+        };
+        let areas: BTreeSet<&str> = Msg::ALL.iter().map(|msg| msg.area()).collect();
+        for area in areas {
+            let wanted = Msg::ALL.iter().filter(|msg| msg.area() == area).count();
+            let of = |locale: Locale| {
+                SOURCES
+                    .iter()
+                    .find(|source| source.area == area && source.locale == locale)
+                    .map(|source| keys(source.toml))
+            };
+            let english = of(Locale::En);
+            assert_eq!(english.as_ref().map(BTreeSet::len), Some(wanted), "{area}/en.toml");
+            for locale in Locale::ALL {
+                let found = of(locale);
+                assert_eq!(
+                    found.as_ref().map(BTreeSet::len),
+                    Some(wanted),
+                    "{area}/{}.toml has another number of keys than the game has texts",
+                    locale.code()
+                );
+                assert_eq!(found, english, "{area}/{}.toml has other keys than en", locale.code());
+            }
+        }
+        let total = Msg::ALL.len();
+        for locale in Locale::ALL {
+            let count: usize = SOURCES
+                .iter()
+                .filter(|source| source.locale == locale)
+                .map(|source| keys(source.toml).len())
+                .sum();
+            assert_eq!(
+                count,
+                total,
+                "{} has {count} keys, the game has {total} texts",
+                locale.code()
+            );
+        }
     }
 
     #[test]
@@ -217,7 +283,11 @@ mod tests {
 
     #[test]
     fn with_fills_the_translated_text() {
-        assert_eq!(Msg::Language.with(Locale::De, &["Deutsch"]), "Sprache: Deutsch", "German");
-        assert_eq!(Msg::Language.with(Locale::En, &["English"]), "Language: English", "English");
+        assert_eq!(Msg::Version.with(Locale::De, &["1.2"]), "Version 1.2", "German");
+        assert_eq!(
+            Msg::TopSeed.with(Locale::En, &["K3"]),
+            Msg::TopSeed.text(Locale::En).replace("{0}", "K3"),
+            "English"
+        );
     }
 }

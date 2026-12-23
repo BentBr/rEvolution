@@ -9,7 +9,7 @@ The question the game exists to answer: **how long did it take, and what did it 
 
 - **Generations to total adaptation** — the first generation in which a full-capacity
   population got every single Evoly into the refuge.
-- **Deaths to get there** — everyone who perished or was eaten in the generations before.
+- **Deaths to get there** — everyone who perished, was eaten or was mired in the generations before.
 
 Both come from `Chronicle::total_adaptation()`.
 
@@ -25,6 +25,8 @@ One record per generation, kept for the whole experiment (10 000 records ≈ 250
 | `survivors` | in the refuge at the cull |
 | `perished` | outside the refuge at the cull |
 | `eaten` | killed by another Evoly (0 until M3) |
+| `mired` | died in a tar pit before the cull |
+| `longest_genome` | the most motor genes among the survivors (0 without survivors) |
 
 Derived: deaths, survival rate, is-extinction, is-flawless, is-total-adaptation.
 

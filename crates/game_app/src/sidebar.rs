@@ -207,16 +207,20 @@ pub(crate) fn sidebar(lab: &Lab, locale: Locale) -> Sidebar {
         evoly.action(generation.tick(), generation.lifecycle(), lab.experiment().habitat());
     // Shown per second, like every other time in the window.
     let pace = format!("{:.0}", action.pace * ratio(TICKS_PER_SECOND, 1));
-    let mut lines =
-        vec![Msg::StateHeading.with(locale, &[heading(action.thrust).text(locale), &pace])];
-    if let Some(tick) = evoly.arrival_tick() {
-        lines.push(Msg::StateSince.with(locale, &[&seconds(tick, locale)]));
-    }
-    if action.impeded {
-        lines.push(Msg::InspectImpeded.text(locale).to_owned());
-    }
+    let since = |tick: u32| Msg::StateSince.with(locale, &[&seconds(tick, locale)]);
     let sheltered = evoly.arrival_tick().is_some();
-    let state = if sheltered { Msg::StateRefuge } else { Msg::StateRoaming };
+    let alive = || {
+        let mut lines =
+            vec![Msg::StateHeading.with(locale, &[heading(action.thrust).text(locale), &pace])];
+        lines.extend(evoly.arrival_tick().map(since));
+        if action.impeded {
+            lines.push(Msg::InspectImpeded.text(locale).to_owned());
+        }
+        (if sheltered { Msg::StateRefuge } else { Msg::StateRoaming }, lines)
+    };
+    // Dead in the tar: it goes nowhere any more.
+    let (state, lines) =
+        evoly.mired_tick().map_or_else(alive, |tick| (Msg::StateMired, vec![since(tick)]));
     let (genes, traits) = of_genome(evoly.genome(), Some(action.gene_index), locale);
     let mut family =
         lab.experiment().ancestry(index).map_or_default(|note| lineage::note_lines(note, locale));
@@ -243,8 +247,9 @@ pub(crate) fn shown(value: f32) -> String {
 
 #[cfg(test)]
 mod tests {
-    use domain_experiment::ExperimentConfig;
+    use domain_experiment::{ExperimentConfig, HabitatChoice};
     use domain_habitat::HabitatId;
+    use domain_math::{Rect, Vec2};
 
     use super::*;
 
@@ -265,11 +270,33 @@ mod tests {
         // Long enough a lifespan for random founders to reach the refuge now and then.
         let mut lab = lab(30, 20);
         let found = (0..40).any(|_| {
-            lab.fast_forward(1);
+            lab.skip(1);
             lab.experiment().survivor_census().is_some()
         });
         assert!(found, "somebody survives on the open plain within 40 generations");
         lab
+    }
+
+    #[test]
+    fn an_evoly_that_died_in_the_tar_says_so_and_since_when() {
+        let everywhere = Rect::new(Vec2::new(0.0, 0.0), Vec2::new(1600.0, 900.0));
+        let habitat = HabitatId::OpenPlain.build().with_tar_pits(vec![everywhere]);
+        let config = ExperimentConfig {
+            habitat: HabitatChoice::Custom { name: "Tar".to_owned(), habitat },
+            founders: 5,
+            ..ExperimentConfig::default()
+        };
+        let mut lab = Lab::new(1, config);
+        let place = lab.generation().evolies()[0].position();
+        lab.select_at(place, 1.0);
+        let alive = sidebar(&lab, Locale::En).portrait.expect("somebody is selected");
+        assert_eq!(alive.state, "Roaming", "alive at birth");
+        for _ in 0..60 {
+            lab.tick();
+        }
+        let dead = sidebar(&lab, Locale::En).portrait.expect("still selected");
+        assert_eq!(dead.state, "Dead in a tar pit", "two seconds of tar");
+        assert_eq!(dead.lines, ["since second 2.0"], "and nothing about where it is heading");
     }
 
     #[test]
@@ -383,7 +410,7 @@ mod tests {
         };
         let mut lab = Lab::new(1, config);
         let found = (0..60).any(|_| {
-            lab.fast_forward(1);
+            lab.skip(1);
             lab.experiment().pedigree().is_some_and(|tree| tree.line(0).count() > 0)
         });
         assert!(found, "a line with an ancestor within 60 generations");

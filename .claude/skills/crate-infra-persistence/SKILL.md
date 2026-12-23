@@ -1,13 +1,13 @@
 ---
 name: crate-infra-persistence
-description: Use when touching crates/infra_persistence - SaveGame, SaveSummary, Library, SavedHabitat, Settings, save/load, PersistenceError, the JSON formats, save versioning. Symptoms - saves not loading or not listed, adding data to a save file, where files are stored, format or version mismatch, custom habitats missing from the setup.
+description: Use when touching crates/infra_persistence - SaveGame, SaveSummary, Library, SavedHabitat, Settings, Career, save/load, PersistenceError, the JSON formats, save versioning. Symptoms - saves not loading or not listed, adding data to a save file, where files are stored, format or version mismatch, custom habitats missing from the setup.
 paths:
   - "crates/infra_persistence/**"
 ---
 
 # crate-infra-persistence (`infra_persistence`)
 
-Save and load of what outlives a session. Experiments and achievements are binary
+Save and load of what outlives a session. Experiments, achievements and the career are binary
 (`.revo`: `postcard`, gzip-compressed with `flate2`); custom habitats and the settings are
 JSON (decided 2026-12-23: JSON for simplicity where files are small). `SaveSummary::bytes` is the size on disk.
 Depends on experiment, simulation, habitat, achievements, i18n, `serde`, `serde_json`,
@@ -15,10 +15,12 @@ Depends on experiment, simulation, habitat, achievements, i18n, `serde`, `serde_
 
 | File | Responsibility |
 |---|---|
-| `crates/infra_persistence/src/lib.rs` | `SaveGame`, `SaveSummary`, `SAVE_FORMAT`, `HABITAT_FORMAT`, `SETTINGS_FORMAT`, `GAME_VERSION`, `save`, `load`, `summary`, `PersistenceError`; JSON for habitats and settings. |
-| `crates/infra_persistence/src/binary.rs` | The binary layout: header (`rEvo`, format, packed flag) + postcard body; `encode`, `read`, `write`, `is_outdated`. |
-| `crates/infra_persistence/src/library.rs` | `Library` (the data folder): `save_game`, `games`, `save_habitat`, `habitats`, `settings`, `save_settings`, `achievements`, `save_achievements`, `discard_outdated`; `Unlocked` (achievement -> moment); `file_stem`. |
-| `crates/infra_persistence/tests/save_load.rs` | Integration tests against real files. |
+| `crates/infra_persistence/src/lib.rs` | `SaveGame`, `SaveSummary`, `Career`, `fingerprint`, `SAVE_FORMAT`, `ACHIEVEMENTS_FORMAT`, `CAREER_FORMAT`, `HABITAT_FORMAT`, `SETTINGS_FORMAT`, `GAME_VERSION`, `save`, `load`, `summary`, `PersistenceError`; JSON for habitats and settings. |
+| `crates/infra_persistence/src/binary.rs` | The binary layout: header (`rEvo`, format, packed flag) + postcard body; `encode`, `read`, `write`, `is_outdated` - each takes the format number of the kind of file. |
+| `crates/infra_persistence/src/library.rs` | `Library` (the data folder): `save_game`, `games`, `save_habitat`, `habitats`, `settings`, `save_settings`, `achievements`, `save_achievements`, `career`, `save_career`, `discard_outdated`; `Unlocked` (achievement -> moment); `file_stem`. |
+| `crates/infra_persistence/src/settings.rs` | `Settings`, `DisplayMode`, `Level`, `RESOLUTIONS`, `WINDOW_MIN`/`WINDOW_MAX`, `UI_SCALE_MIN`/`UI_SCALE_MAX`, `checked`. |
+| `crates/infra_persistence/tests/save_load.rs` | Integration tests against real files: saves, the pinned layout, habitats, removing other formats. |
+| `crates/infra_persistence/tests/player_files.rs` | The same for what belongs to the player: settings, achievements, career, fingerprint. |
 
 ## What a save holds
 
@@ -30,14 +32,18 @@ both continues **exactly** as the unsaved experiment would have
 
 ## Versioning
 
-- `SAVE_FORMAT` (a number) says whether a file can be read. `load` refuses another format
+- **Every kind of binary file has its own format number**: `SAVE_FORMAT` (3) for saves,
+  `ACHIEVEMENTS_FORMAT` (2) for `achievements.revo`, `CAREER_FORMAT` (1) for `career.revo`.
+  Raising one does not touch the other kinds: a change to what a save holds keeps the
+  unlocked achievements.
+- `SAVE_FORMAT` says whether a save can be read. `load` refuses another format
   with `PersistenceError::Incompatible { found, supported, game_version }` - never a guess.
 - `GAME_VERSION` is `CARGO_PKG_VERSION`: the workspace version in the root `Cargo.toml`,
   maintained by release-please (`git` skill). It is recorded for the player and for support;
   it does not decide compatibility.
-- **Raise `SAVE_FORMAT` when an old file can no longer be read**: a renamed or removed field,
-  a changed meaning, or a change to the random stream (the saved stream position would then
-  continue differently). Adding a field with `#[serde(default)]` does not need it.
+- **Raise `SAVE_FORMAT` when an old file can no longer be read**: any field added, removed,
+  moved or retyped inside what a save holds (see the invariants), a changed meaning, or a
+  change to the random stream (the saved stream position would then continue differently).
   A raised format is a breaking-change commit (`feat!` / `fix!`).
 
 ## The library folder
@@ -51,7 +57,9 @@ both continues **exactly** as the unsaved experiment would have
 | elsewhere | `dirs::data_dir()/rEvolution` |
 
 Inside: `saves/name.revo`, `habitats/name.json`, `settings.json`, `achievements.revo`
-(unlocked achievements over all experiments, each with the date and time it was unlocked). `game_app` can override the folder with `--data-dir`. Files written to
+(unlocked achievements over all experiments, each with the date and time it was unlocked)
+and `career.revo` (`Career { adapted }`: the `fingerprint` of every experiment that reached
+total adaptation - what the achievements counting experiments read). `game_app` can override the folder with `--data-dir`. Files written to
 an earlier location are not moved.
 File names come from `file_stem(name)`: lower-case letters and digits, everything else a
 dash - so a typed name can never leave the folder. Same stem = same file = replaced.
@@ -59,13 +67,14 @@ dash - so a typed name can never leave the folder. Same stem = same file = repla
 ## Invariants
 
 - **The binary layout has no field names and no defaults.** Adding, removing, moving or
-  retyping a field anywhere inside `SaveGame` (the whole `Experiment`) or `Unlocked`
-  changes it. **Then raise `SAVE_FORMAT`.** The test
+  retyping a field anywhere inside `SaveGame` (the whole `Experiment`) changes it.
+  **Then raise `SAVE_FORMAT`** (and `ACHIEVEMENTS_FORMAT` or `CAREER_FORMAT` when `Unlocked`
+  or `Career` change shape). The test
   `the_binary_layout_is_pinned_to_the_save_format` fails until you do and update its value.
   `#[serde(default)]`, `flatten` and `untagged` do nothing or fail here - do not rely on them.
 - **Another format is removed, not migrated.** `Library::discard_outdated` (called once at
-  start by `game_app`) deletes saves and achievements that are not in the current
-  format, the JSON files of earlier versions included. It never touches habitats, settings or files
+  start by `game_app`) deletes saves, achievements and the career that are not in the
+  current format of their kind, the JSON files of earlier versions included. It never touches habitats, settings or files
   that are not ours. This is a decision, not an accident: see the concept.
 - `SaveSummary` is read as the leading part of a save (`format`, `game_version`, `name`,
   `generations`): keep those four fields first in `SaveGame`.
@@ -75,15 +84,22 @@ dash - so a typed name can never leave the folder. Same stem = same file = repla
 - **Listings skip what they cannot read** (`games`, `habitats`): one broken file must not
   hide the others. `habitats` also drops habitats that fail `Habitat::validate`, so a
   hand-edited file cannot bring a tunnel-thin barrier into the game.
-- `settings()` and `achievements()` fall back to the defaults on any problem: a broken file
-  must not keep the game from starting.
+- `settings()`, `achievements()` and `career()` fall back to the defaults on any problem: a
+  broken file must not keep the game from starting.
+- **An achievement is stored as its position in `AchievementId`** - appending a variant
+  keeps every file readable, moving one would not
+  (`an_achievement_is_stored_as_its_position_which_never_changes`).
+- `fingerprint(&ExperimentConfig)` is FNV-1a over the stored form of the settings: the same
+  on every machine. A release that changes what the settings hold changes the numbers, so
+  an experiment adapted before and after it counts twice.
 - Habitats and settings (JSON): field and variant names are the format; `HABITAT_FORMAT`
   and `SETTINGS_FORMAT` guard it.
 - `Settings` (`crates/infra_persistence/src/settings.rs`: language, `DisplayMode`,
   window size, interface scale, three sound `Level`s) is `#[serde(default)]`: a new
   setting needs a default and no format bump, older files keep loading. `settings()`
-  returns them `checked()` - every value inside what the game offers (`RESOLUTIONS`,
-  `UI_SCALE_MIN`..`UI_SCALE_MAX`, 0..100).
+  returns them `checked()` - every value inside what the game offers (a window size
+  between `WINDOW_MIN` and `WINDOW_MAX` - one of `RESOLUTIONS` or the size of a window
+  resized by hand -, `UI_SCALE_MIN`..`UI_SCALE_MAX`, 0..100).
 
 ## Known gaps
 

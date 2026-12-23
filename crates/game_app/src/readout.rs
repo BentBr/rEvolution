@@ -2,7 +2,7 @@
 //! chart, and the summary shown while fast-forwarding. Pure: no engine.
 
 use domain_chronicle::GenerationRecord;
-use domain_experiment::HabitatChoice;
+use domain_experiment::{HabitatChoice, seed_text};
 use domain_i18n::{Locale, Msg};
 use domain_math::ratio;
 
@@ -32,7 +32,7 @@ pub(crate) fn tiles(lab: &Lab, locale: Locale) -> [Tile; 5] {
     };
     let tile = |value: String, label: String| Tile { value, label };
     [
-        tile(habitat, Msg::TopSeed.with(locale, &[&experiment.config().seed.to_string()])),
+        tile(habitat, Msg::TopSeed.with(locale, &[&seed_text(experiment.config().seed)])),
         tile(
             Msg::TopGeneration.with(locale, &[&lab.generation_number().to_string()]),
             Msg::TopOverall.with(locale, &[&chronicle.generations().saturating_add(1).to_string()]),
@@ -222,6 +222,8 @@ mod tests {
 
     fn record(generation: u32, survivors: u32) -> GenerationRecord {
         GenerationRecord {
+            mired: 0,
+            longest_genome: 4,
             generation,
             population: 100,
             capacity: 100,
@@ -241,7 +243,7 @@ mod tests {
         assert_eq!(
             pairs(&tiles(&lab, Locale::En)),
             [
-                ("Open Plain", "Seed 7"),
+                ("Open Plain", "Seed 0000000007"),
                 ("Generation 1", "1 overall"),
                 ("0 of 10", "in the refuge"),
                 ("0", "extinctions"),
@@ -260,7 +262,7 @@ mod tests {
     #[test]
     fn finished_generations_and_extinctions_are_counted() {
         let mut lab = lab();
-        lab.fast_forward(2);
+        lab.skip(2);
         let shown = tiles(&lab, Locale::En);
         let chronicle = lab.experiment().chronicle();
         assert_eq!(shown[1].label, "3 overall", "the third generation since the start");
@@ -337,7 +339,7 @@ mod tests {
     #[test]
     fn the_fast_forward_summary_carries_what_the_screen_shows() {
         let mut lab = lab();
-        lab.fast_forward(3);
+        lab.skip(3);
         let counted = summary(&lab, Some(40), Locale::En);
         assert!(counted.title.contains("40 more generations"), "what is left: {}", counted.title);
         assert_eq!(counted.generation, format!("generation {}", lab.generation_number()));

@@ -10,6 +10,10 @@ pub const UI_SCALE_MIN: u8 = 70;
 pub const UI_SCALE_MAX: u8 = 120;
 
 const DEFAULT_RESOLUTION: (u32, u32) = (1600, 900);
+/// The smallest and the largest window a settings file can ask for. A window dragged
+/// to any size in between is remembered as it is.
+pub const WINDOW_MIN: (u32, u32) = (640, 360);
+pub const WINDOW_MAX: (u32, u32) = (16_384, 16_384);
 
 /// How the window takes the screen.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -49,7 +53,8 @@ impl Level {
 pub struct Settings {
     pub locale: Locale,
     pub display: DisplayMode,
-    /// The size of the window, in logical pixels; used in [`DisplayMode::Window`].
+    /// The size of the window, in logical pixels; used in [`DisplayMode::Window`]. One
+    /// of [`RESOLUTIONS`], or whatever the player dragged the window to.
     pub resolution: (u32, u32),
     /// The size of texts, buttons and panels, in percent of what fits the window.
     pub ui_scale: u8,
@@ -77,11 +82,10 @@ impl Settings {
     /// hand must not open a window of no size or scale the interface away.
     #[must_use]
     pub fn checked(self) -> Self {
-        let resolution = if RESOLUTIONS.contains(&self.resolution) {
-            self.resolution
-        } else {
-            DEFAULT_RESOLUTION
-        };
+        let (width, height) = self.resolution;
+        let fits = (WINDOW_MIN.0..=WINDOW_MAX.0).contains(&width)
+            && (WINDOW_MIN.1..=WINDOW_MAX.1).contains(&height);
+        let resolution = if fits { self.resolution } else { DEFAULT_RESOLUTION };
         Self {
             resolution,
             ui_scale: self.ui_scale.clamp(UI_SCALE_MIN, UI_SCALE_MAX),
@@ -118,7 +122,17 @@ mod tests {
             ..Settings::default()
         };
         let checked = wild.checked();
-        assert_eq!(checked.resolution, DEFAULT_RESOLUTION, "an unknown size: the default one");
+        assert_eq!(checked.resolution, DEFAULT_RESOLUTION, "no size at all: the default one");
+        let dragged = Settings { resolution: (1437, 803), ..Settings::default() }.checked();
+        assert_eq!(dragged.resolution, (1437, 803), "a window dragged to its size keeps it");
+        for outside in [(639, 900), (1600, 359), (16_385, 900), (1600, 16_385)] {
+            let kept = Settings { resolution: outside, ..Settings::default() }.checked();
+            assert_eq!(kept.resolution, DEFAULT_RESOLUTION, "{outside:?} is no window");
+        }
+        for edge in [WINDOW_MIN, WINDOW_MAX] {
+            let kept = Settings { resolution: edge, ..Settings::default() }.checked();
+            assert_eq!(kept.resolution, edge, "{edge:?} is the edge of what is allowed");
+        }
         assert_eq!(checked.ui_scale, UI_SCALE_MIN, "never smaller than the smallest scale");
         assert_eq!(checked.overall, Level { percent: 100, muted: true }, "never above 100");
         let huge = Settings { ui_scale: 255, ..Settings::default() }.checked();

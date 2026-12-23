@@ -1,0 +1,24 @@
+# Nederlands (nl) - saves.
+# The keys are the `Msg` variants of this area in snake_case (`messages.rs`).
+# {0}, {1}, ... are filled in by the game; every language uses the same ones.
+
+no_saves = "Nog geen opgeslagen experimenten"
+paused_title = "Gepauzeerd"
+resume = "Verder"
+save_experiment = "Experiment opslaan"
+main_menu = "Hoofdmenu"
+name_label = "Naam: {0}_"
+name_hint = "Typ een naam, Enter slaat op, Esc annuleert"
+save = "Opslaan"
+saved = "Opgeslagen als \"{0}\" ({1})"
+save_failed = "Opslaan mislukt: {0}"
+load_failed = "Laden mislukt: {0}"
+name_required = "Een naam is nodig"
+data_folder = "Bestanden staan in {0}"
+save_generations = "{0} generaties"
+save_file = "v{0}, {1}"
+experiment_settings = "Instellingen van dit experiment"
+experiment_settings_note = "Gekozen bij de start van het experiment. Ze kunnen niet meer worden gewijzigd."
+copy_seed = "Seed kopiëren"
+copy_settings = "Alle instellingen als code kopiëren"
+copied = "Naar het klembord gekopieerd"

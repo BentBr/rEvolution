@@ -45,10 +45,30 @@ pub(crate) fn heading(thrust: Vec2) -> Msg {
     }
 }
 
-/// The line that asks how many generations to fast-forward, with what was typed so far.
-pub(crate) fn entry(typed: u32, locale: Locale) -> String {
-    let shown = if typed == 0 { String::new() } else { typed.to_string() };
-    Msg::FastEntry.with(locale, &[&shown])
+/// The question in front of the experiment: how many generations to skip.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Question {
+    pub(crate) title: String,
+    pub(crate) ask: String,
+    /// What was typed so far, with the mark where the next digit goes.
+    pub(crate) typed: String,
+    pub(crate) hint: String,
+    pub(crate) start: String,
+    pub(crate) cancel: String,
+}
+
+/// The question for a number of generations, with what was `typed` so far.
+pub(crate) fn question(typed: u32, locale: Locale) -> Question {
+    let digits = if typed == 0 { String::new() } else { typed.to_string() };
+    let said = |text: Msg| text.text(locale).to_owned();
+    Question {
+        title: said(Msg::ControlSkip),
+        ask: said(Msg::FastEntry),
+        typed: format!("{digits}_"),
+        hint: said(Msg::FastEntryHint),
+        start: said(Msg::FastEntryStart),
+        cancel: said(Msg::FastEntryCancel),
+    }
 }
 
 #[cfg(test)]
@@ -90,12 +110,15 @@ mod tests {
 
     #[test]
     fn the_question_for_a_number_shows_what_was_typed() {
-        assert!(
-            entry(0, Locale::En).contains("? _"),
-            "nothing typed yet: {}",
-            entry(0, Locale::En)
-        );
-        assert!(entry(250, Locale::En).contains("250_"), "what stands there so far");
-        assert!(entry(250, Locale::De).starts_with("Wie viele"), "in German too");
+        let empty = question(0, Locale::En);
+        assert_eq!(empty.typed, "_", "nothing typed yet: only the mark");
+        assert_eq!(empty.title, "Skip generations", "named like the button that opened it");
+        assert!(empty.ask.starts_with("How many generations"), "what is asked: {}", empty.ask);
+        assert_eq!((empty.start.as_str(), empty.cancel.as_str()), ("Start", "Cancel"), "buttons");
+        assert!(empty.hint.contains("Enter") && empty.hint.contains("Esc"), "the keys do the same");
+        assert_eq!(question(250, Locale::En).typed, "250_", "what stands there so far");
+        let german = question(250, Locale::De);
+        assert!(german.ask.starts_with("Wie viele"), "in German too");
+        assert_eq!(german.cancel, "Abbrechen", "and its buttons");
     }
 }

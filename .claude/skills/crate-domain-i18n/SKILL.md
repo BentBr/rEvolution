@@ -11,11 +11,11 @@ Every text the window shows, in every supported language. Depends on `serde` and
 
 | Path | Responsibility |
 |---|---|
-| `crates/domain_i18n/i18n/` | **The wording.** One folder per area (`menu`, `setup`, `saves`, `achievements`, `hud`, `census`, `inspector`, `fast_forward`, `creator`, `formats`), in each `en.toml` and `de.toml`. |
+| `crates/domain_i18n/i18n/` | **The wording.** One folder per area (`menu`, `setup`, `saves`, `achievements`, `hud`, `census`, `inspector`, `fast_forward`, `creator`, `formats`), in each one file per language (`en.toml`, `de.toml`, `fr.toml`, `es.toml`, `it.toml`, `pt.toml`, `nl.toml`, `sv.toml`, `pl.toml`, `uk.toml`). |
 | `crates/domain_i18n/src/messages.rs` | **The names.** `messages!` lists the `Msg` variants per area and builds `Msg`, `Msg::ALL`, `Msg::name`, `Msg::area` and the list of embedded files. |
 | `crates/domain_i18n/src/catalog.rs` | Reads the embedded files once into a `Catalog`; `key` (variant -> `snake_case`). |
 | `crates/domain_i18n/src/date.rs` | `DateTime` (stored as `2026-12-23T18:04:11`), `format(pattern)`, `localized(locale)`. |
-| `crates/domain_i18n/src/lib.rs` | `Locale` (`En`, `De`; `code`, `from_code`, `name`, `next`), `Msg::text`, `Msg::with`, `fill`, `problems`. |
+| `crates/domain_i18n/src/lib.rs` | `Locale` (`En`, `De`, `Fr`, `Es`, `It`, `Pt`, `Nl`, `Sv`, `Pl`, `Uk`; `ALL`, `code`, `from_code`, `name` - the language's own name for itself), `Msg::text`, `Msg::with`, `fill`, `problems`. |
 
 This is the same pattern as the sibling Rust projects: typed keys in code, text in TOML,
 embedded with `include_str!`, completeness enforced by a test.
@@ -25,7 +25,7 @@ embedded with `include_str!`, completeness enforced by a test.
 ```toml
 # crates/domain_i18n/i18n/menu/de.toml
 new_experiment = "Neues Experiment"
-language = "Sprache: {0}"
+version = "Version {0}"
 ```
 
 The key is the variant name in `snake_case` (`NewExperiment` -> `new_experiment`; a run of
@@ -55,7 +55,9 @@ argument stays visible on screen, so a mistake is seen instead of swallowed.
   (Kinderstube, Zuflucht, Barriere, Bremszone, ...). Use them identically everywhere.
 - The tests enforce: every file parses; every `Msg` has an entry in every language; no entry
   is left over (a misspelt key fails); texts are not empty; all languages use the same
-  placeholders; German is actually translated. Do not weaken them to add a text quickly.
+  placeholders; every language has the same number of keys in every area
+  (`every_language_has_the_same_number_of_keys_in_every_area`); every language is actually
+  translated. Do not weaken them to add a text quickly.
 - A text without an entry would show its variant name (`Quit`) instead of crashing;
   `problems()` lists such slips. The tests keep both from happening in a build.
 - This crate knows no other crate. Mapping a domain value to its text (`HabitatId` ->
@@ -77,7 +79,7 @@ the decimal sign from the same folder.
 ## Adding a text
 
 1. The variant in `messages.rs`, in the list of its area.
-2. Its key in **both** files of that area's folder.
+2. Its key in the file of **every** language in that area's folder (ten files).
 3. Use it through `Msg::X.text(locale)` or `.with(locale, &[...])`.
 4. Assert the wording where it matters (see the tests in `crates/game_app/src/texts.rs`).
 
@@ -88,13 +90,21 @@ language. The macro embeds the files by that folder name; a missing file fails t
 
 ## Adding a language
 
-Add the variant to `Locale` (and to `ALL`, `code`, `name`, `next`), a `Source` for it in the
-`messages!` macro, and `<code>.toml` in every area folder. The build and the tests then list
-everything that is missing.
+1. The variant in `Locale` (and in `ALL`, `code`, `name`).
+2. A `source!` line for it in the `SOURCES` list of the `messages!` macro.
+3. `<code>.toml` in every area folder, with the same keys and placeholders as `en.toml`.
+4. Its flag `assets/flags/<code>.png` (96 x 64; the settings list loads it by the code).
+5. The font check below; a language the design's fonts cannot write goes into
+   `theme::is_wide`.
+
+The build and the tests then list everything that is missing. The language is chosen from a
+list in the settings (`Row::Languages`); there is no "next language" any more.
 
 ## Fonts
 
 Bevy's built-in font has no umlauts. The window uses the design's two fonts from
 `assets/fonts` (`Fonts` in `crates/game_app/src/plugins/theme.rs`). They have no arrow
-characters: never put an arrow into a text. A language with another script needs a check
-that these fonts cover it.
+characters: never put an arrow into a text. Fredoka has no Cyrillic and lacks Polish
+letters, so `theme::is_wide` names the languages (Ukrainian, Polish) that are set in Nunito
+instead - the second set in `Fonts` - and the names of the languages are always in Nunito
+(`KeepFont`). A new language needs a check that one of the two sets covers it.

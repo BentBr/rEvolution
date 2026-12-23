@@ -2,6 +2,7 @@
 
 use domain_achievements::AchievementId;
 use domain_habitat::Habitat;
+use domain_i18n::Locale;
 
 use super::UiAction;
 use super::prefs::Dial;
@@ -41,10 +42,31 @@ pub(crate) enum Row {
     Stepper {
         label: String,
         value: String,
-        down: UiAction,
+        /// "Less"; a line without it has one button only.
+        down: Option<UiAction>,
         up: UiAction,
         /// What the tooltip says about this line.
         hint: String,
+        /// What a click on the value does: start typing it, where it can be typed.
+        edit: Option<UiAction>,
+        /// Whether the value is being typed right now.
+        typing: bool,
+    },
+    /// A box to type or paste a text into. `value` is what was typed so far, or what
+    /// the box is for while it is empty.
+    Entry {
+        label: String,
+        value: String,
+        edit: UiAction,
+        typing: bool,
+    },
+    /// Names and what they stand at, to read: side by side, two in a line.
+    Facts(Vec<(String, String)>),
+    /// The language in use; a click opens the list of all of them.
+    Languages {
+        label: String,
+        chosen: Locale,
+        open: bool,
     },
     Card(Card),
     /// A labelled choice of one among a few, all of them visible.

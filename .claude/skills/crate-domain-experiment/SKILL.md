@@ -15,6 +15,7 @@ Concept: `docs/concept/06-experiment-and-playback.md`.
 |---|---|
 | `crates/domain_experiment/src/lib.rs` | `Experiment`, constants. |
 | `crates/domain_experiment/src/config.rs` | `ExperimentConfig`, `HabitatChoice` (`Preset` / `Custom`), `AncestryRecord` (`Off` / `Note` / `Tree`). |
+| `crates/domain_experiment/src/seed.rs` | The seed as text: `seed_text` (10 characters, base 36, zero padded), `seed_from_text` (1-10 letters and digits, any case), `SEED_LENGTH`, `SEED_SPAN` (36^10). The seed itself stays a `u64`. |
 | `crates/domain_experiment/tests/evolution.rs` | Integration: the proof that evolution works. |
 
 ## The loop
@@ -46,6 +47,9 @@ advance()                   = begin + run_to_end + conclude
 - **`Experiment` is the save format** (`infra_persistence` serializes it whole, random stream
   included). Any change to its fields changes the binary save layout: raise `SAVE_FORMAT` (`crate-infra-persistence` skill).
 - `STRIDE` (6) must stay below the thinnest barrier (40).
+- `ExperimentConfig::lifecycle()` sets `tar_ticks` from `domain_habitat::TAR_PIT_SECONDS`
+  (2 s = 60 ticks). `conclude` writes `mired` and `longest_genome` (the most motor genes
+  among the survivors) into the record.
 
 ## Adding a setting
 
@@ -59,6 +63,6 @@ advance()                   = begin + run_to_end + conclude
 ## The integration tests
 
 They assert properties, not exact numbers: survival rises on the open plain, capacity is never
-exceeded, every Evoly has exactly one fate, every built-in habitat can be adapted to by at
+exceeded, every Evoly has exactly one fate (survived, perished, eaten or mired), every built-in habitat can be adapted to by at
 least one of five seeds. If a change to *any* domain crate breaks them, evolution stopped
 working - that is the finding, do not loosen the test to get green.

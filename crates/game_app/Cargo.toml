@@ -25,6 +25,11 @@ domain_math.workspace = true
 domain_selection.workspace = true
 domain_simulation.workspace = true
 infra_persistence.workspace = true
+arboard.workspace = true
+winit.workspace = true
+
+[build-dependencies]
+winresource.workspace = true
 
 [dev-dependencies]
 domain_prng.workspace = true

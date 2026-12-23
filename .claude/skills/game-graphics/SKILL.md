@@ -18,9 +18,10 @@ Bevy facts are in the `crate-game-app` skill.
 | File | Holds |
 |---|---|
 | `crates/game_app/src/plugins/theme.rs` | Colours, radii, `Fonts`, `Icon`, the interface scale. **The only place with colour values.** |
-| `crates/game_app/src/plugins/widgets.rs` | `Kit`, `Tone`, `look` (icon and main action of a `UiAction`), button, icon button, stepper, progress bar. |
-| `crates/game_app/src/plugins/cards.rs` | Cards: habitat with picture, achievement with badge, list line. `badge_path`. |
-| `crates/game_app/src/plugins/screens.rs` | One layout function per `Layout`: page, dialog, top bar. |
+| `crates/game_app/src/plugins/widgets.rs` | `Kit`, `Tone`, `look` (icon and main action of a `UiAction`), button, icon button, progress bar. |
+| `crates/game_app/src/plugins/stepper.rs` | The stepper of the setup form: name, value (clickable where it can be typed, with a caret), "less" and "more" - or, for the seed, one button with `Icon::Dice`. |
+| `crates/game_app/src/plugins/cards.rs` | Cards: habitat with picture, achievement with the badge above its centred texts, list line. `badge_path`. |
+| `crates/game_app/src/plugins/screens.rs` | One layout function per `Layout`: page, dialog, top bar. `card_width`: badges five abreast, habitats three or four, list lines two. |
 | `crates/game_app/src/plugins/opening.rs` | The main menu and the setup screen. |
 | `crates/game_app/src/plugins/bars.rs` | The bars around a running experiment: counters, controls, the fast-forward screen (texts: `crates/game_app/src/plugins/hud.rs`, chart: `crates/game_app/src/plugins/chart.rs`). |
 | `crates/game_app/src/plugins/sidepanel.rs` | The sidebar: population or one Evoly, gene rows with arrow pictures and W E N S meters. |
@@ -41,7 +42,10 @@ Bevy facts are in the `crate-game-app` skill.
   text; `ABYSS` < `WATER` < `HULL` < `LIFT` from deep to raised. One amber button per
   screen (`look` decides; a test checks it).
 - **Fonts**: `Fonts::display` (Fredoka) for titles, buttons, numbers; `Fonts::text`
-  (Atkinson Hyperlegible Next) for reading. Neither has arrows: a direction is a
+  (Atkinson Hyperlegible Next) for reading. Ukrainian and Polish are set in Nunito instead
+  (`theme::is_wide`, the `wide` set; `follow_language` swaps the fonts of every text), and
+  the names of the languages always are (`Fonts::names`, `KeepFont`). Check a new screen
+  with `--locale uk` too. No font has arrows: a direction is a
   rotated picture from `assets/genes` (`sidepanel::arrow_picture`), never a character.
 - **Designed for 1280 x 720.** All node sizes are in those pixels; `theme::scale` sets
   `UiScale` so the interface fills any window. A pointer position from the window must be
@@ -57,6 +61,14 @@ Bevy facts are in the `crate-game-app` skill.
   after a rebuild. A path that does not exist shows nothing and prints no error: the tests
   in `theme.rs` and `cards.rs` check that every icon, font and badge file exists.
 - Every sprite faces east; habitat surfaces tile at two pixels per habitat unit (`Layer::tile`).
+- **The achievements page holds 25 cards without scrolling**: five lines of five, sized so
+  that the 23 built ones fit a 1512 x 855 window with German two-line texts. A longer text
+  or a larger badge pushes the last line out: check with every achievement unlocked.
+- **A tar pit has no picture of its own yet**: it is drawn with the impediment's tile and
+  frame, tinted (`stage::TAR`), just above the impediments (`Layer::TarPit`); its tool in
+  the creator uses the `warning` icon. A mired Evoly is tinted and stands still.
+- `assets/icon/window.png` is the icon of the running window (`plugins/icon.rs`); the icons
+  of the `.exe` and the macOS bundle are in `packaging/icon` and are not loaded by the game.
 - New pictures, fonts or sounds need a credit: the `credits` skill.
 
 ## Checking a change

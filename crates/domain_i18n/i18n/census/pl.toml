@@ -1,0 +1,12 @@
+# Polski (pl) - census.
+# The keys are the `Msg` variants of this area in snake_case (`messages.rs`).
+# {0}, {1}, ... are filled in by the game; every language uses the same ones.
+
+trait_vigor = "wigor"
+trait_aggression = "agresja"
+trait_altruism = "altruizm"
+locus_carriers = " (ma go {0} z {1})"
+side_population = "Populacja teraz"
+side_legend = "Słupki: średnia żyjących. Zielona linia: ocalali z ostatniego pokolenia."
+gene_name = "Gen {0}"
+gene_share = "{0}% życia"

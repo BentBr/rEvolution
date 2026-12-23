@@ -1,0 +1,26 @@
+# Nederlands (nl) - creator.
+# The keys are the `Msg` variants of this area in snake_case (`messages.rs`).
+# {0}, {1}, ... are filled in by the game; every language uses the same ones.
+
+tool_nursery = "Kraamkamer"
+tool_refuge = "Toevluchtsoord"
+tool_barrier = "Barrière"
+tool_impediment = "Remzone"
+tool_tar_pit = "Teerput"
+tool_move = "Verplaatsen"
+tool_erase = "Wissen"
+selected = "[{0}]"
+creator_clear = "Herstellen"
+creator_load = "Habitat laden"
+creator_editing = "\"{0}\" bewerken"
+built_in = "{0} (ingebouwd)"
+name_reserved = "Ingebouwde habitats kunnen niet worden overschreven: kies een andere naam"
+creator_save = "Habitat opslaan"
+creator_hint = "Sleep om het gekozen onderdeel te tekenen. Verplaatsen versleept een onderdeel, Wissen verwijdert een barrière, remzone of teerput. Een teerput remt als een remzone en doodt na 2 seconden erin."
+creator_valid = "Dit habitat is bruikbaar"
+flaw_outside = "Kraamkamer en toevluchtsoord moeten binnen het habitat liggen"
+flaw_too_small = "Kraamkamer en toevluchtsoord moeten minstens 40 breed en hoog zijn"
+flaw_overlap = "Kraamkamer en toevluchtsoord mogen elkaar niet overlappen"
+flaw_walled_in = "Een barrière bedekt het midden van de kraamkamer of het toevluchtsoord"
+flaw_thin = "Barrières moeten minstens 40 dik zijn"
+habitat_saved = "Habitat opgeslagen als \"{0}\""

@@ -151,7 +151,7 @@ simulation, so recording it cannot change an experiment.
 - **Off**: nothing.
 - **Note per Evoly** (default): each Evoly carries the number of its founder, the number of
   births between them, how many of those births changed the genome, and what its own birth
-  changed. The note has a fixed size of 16 bytes however long the experiment runs.
+  changed. The note has a fixed, small size however long the experiment runs.
 - **Family tree**: in addition every ancestor of the living Evolies is kept with its genome.
   A line that dies out is forgotten at once, and a run of exact copies (heir after heir) is
   one entry that names the generations it spans. So the tree grows only with changes that

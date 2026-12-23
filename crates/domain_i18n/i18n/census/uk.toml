@@ -1,0 +1,12 @@
+# Українська (uk) - census.
+# The keys are the `Msg` variants of this area in snake_case (`messages.rs`).
+# {0}, {1}, ... are filled in by the game; every language uses the same ones.
+
+trait_vigor = "снага"
+trait_aggression = "агресія"
+trait_altruism = "альтруїзм"
+locus_carriers = " (є в {0} з {1})"
+side_population = "Популяція зараз"
+side_legend = "Стовпчики: середнє серед живих. Зелена лінія: вцілілі з останнього покоління."
+gene_name = "Ген {0}"
+gene_share = "{0}% життя"

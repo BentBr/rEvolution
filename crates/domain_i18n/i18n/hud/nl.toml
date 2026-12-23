@@ -1,0 +1,25 @@
+# Nederlands (nl) - hud.
+# The keys are the `Msg` variants of this area in snake_case (`messages.rs`).
+# {0}, {1}, ... are filled in by the game; every language uses the same ones.
+
+paused = "gepauzeerd"
+hud_last = "vorige generatie: {0} van {1} overleefden"
+hud_last_none = "vorige generatie: -"
+hud_best = "meeste overlevenden: {0} van {1} (generatie {2} in totaal)"
+hud_best_none = "meeste overlevenden: -"
+hud_adaptation = "volledige aanpassing: generatie {0} in totaal, na {1} doden"
+hud_adaptation_none = "volledige aanpassing: nog niet"
+top_seed = "Seed {0}"
+top_generation = "Generatie {0}"
+top_overall = "{0} in totaal"
+top_life = "{0} van {1} s"
+top_refuge = "{0} van {1}"
+top_refuge_label = "in het toevluchtsoord"
+top_extinctions = "keer uitgestorven"
+top_deaths = "doden"
+chart_caption = "Overlevenden, alle {0} generaties"
+chart_last = "vorige keer {0} van {1}"
+control_until = "Tot alle overleven"
+control_skip = "Generaties overslaan"
+control_stop = "Stop"
+control_settings = "Alle instellingen"

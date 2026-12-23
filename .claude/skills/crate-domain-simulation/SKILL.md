@@ -12,16 +12,22 @@ One generation, tick by tick. Depends on genetics, habitat, math, prng. All in
 
 | Type | Role |
 |---|---|
-| `Lifecycle { lifespan_ticks, stride }` | The fixed rules of one lifespan. |
-| `Evoly` | Genome + this lifespan's state (`position`, `arrival_tick`). `action(tick, lifecycle, habitat)` -> `Action`. |
+| `Lifecycle { lifespan_ticks, stride, tar_ticks }` | The fixed rules of one lifespan; `tar_ticks` is how many ticks of its life an Evoly lasts in tar pits. |
+| `Evoly` | Genome + this lifespan's state (`position`, `arrival_tick`, ticks in tar, `mired_tick`; `is_mired`). `action(tick, lifecycle, habitat)` -> `Action`. |
 | `Action { gene_index, thrust, pace, impeded }` | What an Evoly does this tick - the single source for both movement and the inspector. |
 | `Generation` | The population in progress: `spawn`, `step`, `run_to_end`, `is_finished`, `sheltered`, `conclude`. |
-| `Verdict { survivors, perished, eaten }` | Outcome; survivors ranked earliest arrival first. |
+| `Verdict { survivors, perished, eaten, mired }` | Outcome; survivors ranked earliest arrival first. `perished` are those alive but outside the refuge at the cull, `mired` those who died in tar before it. |
 
 ## One tick per Evoly
 
 phase = tick / lifespan -> `genome.gene_at(phase)` -> pace = `stride * (1 - 0.5 * vigor) *
-habitat.pace_factor(position)` (impediments slow) -> `habitat.travel` -> inside the refuge keeps or sets `arrival_tick`, outside clears it.
+habitat.pace_factor(position)` (impediments and tar pits slow) -> `habitat.travel` -> where
+`habitat.harms`, one more tick in tar; with `tar_ticks` of them the Evoly is **mired** ->
+inside the refuge keeps or sets `arrival_tick`, outside clears it.
+
+A mired Evoly is dead: it never moves again, is never sheltered (a tar pit inside the refuge
+kills there too) and is counted in `Verdict::mired`. Time in tar adds up over the whole
+life, over all visits and all pits. The rule draws no random numbers.
 
 ## Invariants
 
@@ -37,8 +43,9 @@ habitat.pace_factor(position)` (impediments slow) -> `habitat.travel` -> inside 
 - **Survival means being in the refuge at the cull**, not having touched it: leaving clears
   `arrival_tick`.
 - The survivor sort is stable; ties keep birth order.
-- `eaten` is always 0 today (roadmap M3). `perished + eaten + survivors == population` must
-  keep holding when predation lands - the experiment integration test asserts it.
+- `eaten` is always 0 today (roadmap M3). `perished + eaten + mired + survivors ==
+  population` must keep holding when predation lands - the experiment integration test
+  asserts it.
 
 ## Adding interaction (predation, crowding)
 
@@ -46,7 +53,7 @@ The plans are `docs/concept/13-predation-plan.md` and `docs/concept/14-crowding-
 
 - Per-Evoly state goes on `Evoly` (private fields + getters); it is never inherited.
 - Evolies currently update independently. `Generation::run_to_end` relies on that: above
-  `PARALLEL_FROM` Evoly-ticks it runs each Evoly's whole remaining lifespan on any core
+  `PARALLEL_FROM` (40 000) Evoly-ticks it runs each Evoly's whole remaining lifespan on any core
   (`rayon`), below it on one. `step` (watching) is always one tick on one core. The test
   `running_to_the_end_on_all_cores_equals_stepping_tick_by_tick` pins the equality.
 - Interaction makes order matter and breaks the whole-lifespan run. The decided shape is the

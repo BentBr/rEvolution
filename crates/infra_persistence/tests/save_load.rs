@@ -9,8 +9,8 @@ use domain_experiment::{Experiment, ExperimentConfig};
 use domain_habitat::HabitatId;
 use domain_i18n::{DateTime, Locale};
 use infra_persistence::{
-    BINARY, DisplayMode, GAME_VERSION, HABITAT_FORMAT, Level, Library, PersistenceError,
-    SAVE_FORMAT, SaveGame, Settings, UI_SCALE_MIN, Unlocked, load, save, summary,
+    ACHIEVEMENTS_FORMAT, BINARY, CAREER_FORMAT, Career, GAME_VERSION, HABITAT_FORMAT, Library,
+    PersistenceError, SAVE_FORMAT, SaveGame, Settings, Unlocked, load, save, summary,
 };
 
 /// A unique scratch folder per test, removed when the guard drops.
@@ -201,17 +201,27 @@ fn the_binary_layout_is_pinned_to_the_save_format() {
         game_version: "pinned".to_owned(),
         ..SaveGame::new("Layout", experiment, in_progress, BTreeSet::new())
     };
-    let plain = postcard::to_allocvec(&game).expect("encode");
-    let mut all = plain;
-    all.extend(postcard::to_allocvec(&unlocked).expect("encode"));
+    let saved = postcard::to_allocvec(&game).expect("encode");
     assert_eq!(
-        (SAVE_FORMAT, fingerprint(&all)),
-        (2, EXPECTED_LAYOUT),
+        (SAVE_FORMAT, fingerprint(&saved)),
+        (3, EXPECTED_LAYOUT),
         "the stored layout changed: raise SAVE_FORMAT and update EXPECTED_LAYOUT"
+    );
+    // The achievements and the career have formats of their own.
+    assert_eq!(
+        (ACHIEVEMENTS_FORMAT, postcard::to_allocvec(&unlocked).expect("encode")),
+        (2, [&[2, 0, 1, 19][..], b"2026-12-23T18:04:11", &[8, 0]].concat()),
+        "the achievements layout changed: raise ACHIEVEMENTS_FORMAT and update these bytes"
+    );
+    let career = Career { adapted: BTreeSet::from([1, 300]) };
+    assert_eq!(
+        (CAREER_FORMAT, postcard::to_allocvec(&career).expect("encode")),
+        (1, vec![2, 1, 172, 2]),
+        "the career layout changed: raise CAREER_FORMAT and update these bytes"
     );
 }
 
-const EXPECTED_LAYOUT: u64 = 10_134_416_381_741_109_170;
+const EXPECTED_LAYOUT: u64 = 3_084_692_766_796_875_704;
 
 #[test]
 fn a_file_that_is_not_ours_is_damaged_not_a_crash() {
@@ -308,76 +318,6 @@ fn the_library_lists_named_saves_and_skips_broken_files() {
 }
 
 #[test]
-fn settings_default_until_saved() {
-    let scratch = Scratch::new("settings");
-    let library = Library::new(scratch.0.join("fresh"));
-    assert_eq!(library.settings(), Settings::default(), "no file yet");
-    let chosen = Settings {
-        locale: Locale::De,
-        display: DisplayMode::Borderless,
-        resolution: (1920, 1080),
-        ui_scale: 115,
-        music: Level { percent: 35, muted: true },
-        ..Settings::default()
-    };
-    library.save_settings(chosen).expect("save");
-    assert_eq!(library.settings(), chosen, "everything chosen is remembered");
-    let stored = fs::read_to_string(scratch.0.join("fresh/settings.json")).expect("read");
-    assert_eq!(
-        stored,
-        concat!(
-            r#"{"format":1,"locale":"De","display":"borderless","resolution":[1920,1080],"#,
-            r#""ui_scale":115,"overall":{"percent":80,"muted":false},"#,
-            r#""music":{"percent":35,"muted":true},"effects":{"percent":70,"muted":false}}"#
-        ),
-        "plain JSON, readable and editable"
-    );
-    // A file from before the window and sound settings existed.
-    fs::write(scratch.0.join("fresh/settings.json"), r#"{"format":1,"locale":"De"}"#)
-        .expect("write");
-    assert_eq!(
-        library.settings(),
-        Settings { locale: Locale::De, ..Settings::default() },
-        "an older file keeps its language and gets the defaults for the rest"
-    );
-    // A file edited by hand to something the game does not offer.
-    fs::write(scratch.0.join("fresh/settings.json"), r#"{"format":1,"ui_scale":3}"#)
-        .expect("write");
-    assert_eq!(library.settings().ui_scale, UI_SCALE_MIN, "out of range: brought back");
-    fs::write(scratch.0.join("fresh/settings.json"), "garbage").expect("write");
-    assert_eq!(
-        library.settings(),
-        Settings::default(),
-        "an unreadable file falls back to the defaults"
-    );
-}
-
-#[test]
-fn unlocked_achievements_are_remembered_across_experiments() {
-    let scratch = Scratch::new("achievements");
-    let library = Library::new(scratch.0.join("fresh"));
-    assert_eq!(library.achievements(), Unlocked::new(), "nothing unlocked before the first save");
-    let moment = DateTime::new(2026, 12, 23, 18, 4, 11);
-    assert!(moment.is_some(), "a valid moment");
-    let unlocked =
-        Unlocked::from([(AchievementId::Abiogenesis, moment), (AchievementId::Century, None)]);
-    library.save_achievements(&unlocked).expect("save");
-    assert_eq!(library.achievements(), unlocked, "read back as stored, moments included");
-    let bytes = fs::read(scratch.0.join("fresh/achievements.revo")).expect("read");
-    assert_eq!(bytes.get(..4), Some(b"rEvo".as_slice()), "a binary file of ours");
-    assert_eq!(bytes.get(8), Some(&1), "with a compressed body");
-    library.save_achievements(&Unlocked::new()).expect("reset");
-    assert_eq!(library.achievements(), Unlocked::new(), "an empty set removes them all");
-    fs::write(scratch.0.join("fresh/achievements.revo"), "garbage").expect("write");
-    assert_eq!(library.achievements(), Unlocked::new(), "an unreadable file counts as none");
-    let blocked = Library::new(scratch.0.join("fresh/achievements.revo"));
-    assert!(
-        matches!(blocked.save_achievements(&unlocked), Err(PersistenceError::Io(_))),
-        "a folder that cannot be made is an io error"
-    );
-}
-
-#[test]
 fn files_of_another_version_are_removed_and_everything_else_stays() {
     let scratch = Scratch::new("outdated");
     let library = Library::new(&scratch.0);
@@ -398,6 +338,19 @@ fn files_of_another_version_are_removed_and_everything_else_stays() {
     let mut other = fs::read(&current).expect("read");
     other[4] = 1;
     fs::write(scratch.file("saves/other.revo"), other).expect("write");
+    // A career of another format goes; the achievements have their own format and stay
+    // even though the saves moved on.
+    library.save_career(&Career::default()).expect("career");
+    let mut career = fs::read(scratch.file("career.revo")).expect("read");
+    career[4] = 99;
+    fs::write(scratch.file("career.revo"), career).expect("write");
+    let achievements = fs::read(scratch.file("achievements.revo")).expect("read");
+    assert_eq!(
+        u32::from_le_bytes([achievements[4], achievements[5], achievements[6], achievements[7]]),
+        ACHIEVEMENTS_FORMAT,
+        "the achievements carry their own format number"
+    );
+    assert_ne!(ACHIEVEMENTS_FORMAT, SAVE_FORMAT, "which is not the one of the saves");
     fs::write(scratch.file("saves/fake.revo"), "not ours at all").expect("write");
     fs::write(scratch.file("saves/notes.txt"), "mine").expect("write");
 
@@ -413,6 +366,7 @@ fn files_of_another_version_are_removed_and_everything_else_stays() {
         removed,
         [
             "achievements.json",
+            "career.revo",
             "saves/fake.revo",
             "saves/old.json",
             "saves/older.json.gz",

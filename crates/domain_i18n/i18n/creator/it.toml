@@ -1,0 +1,26 @@
+# Italiano (it) - creator.
+# The keys are the `Msg` variants of this area in snake_case (`messages.rs`).
+# {0}, {1}, ... are filled in by the game; every language uses the same ones.
+
+tool_nursery = "Nido"
+tool_refuge = "Rifugio"
+tool_barrier = "Barriera"
+tool_impediment = "Zona lenta"
+tool_tar_pit = "Pozzo di catrame"
+tool_move = "Sposta"
+tool_erase = "Cancella"
+selected = "[{0}]"
+creator_clear = "Azzera"
+creator_load = "Carica habitat"
+creator_editing = "Modifica di \"{0}\""
+built_in = "{0} (predefinito)"
+name_reserved = "Gli habitat predefiniti non si possono sovrascrivere: scegli un altro nome"
+creator_save = "Salva habitat"
+creator_hint = "Trascina per disegnare l'elemento scelto. Sposta trascina un elemento, Cancella rimuove una barriera, una zona lenta o un pozzo di catrame. Un pozzo di catrame rallenta come una zona lenta e uccide dopo 2 secondi al suo interno."
+creator_valid = "Questo habitat si può usare"
+flaw_outside = "Nido e rifugio devono trovarsi dentro l'habitat"
+flaw_too_small = "Nido e rifugio devono essere larghi e alti almeno 40"
+flaw_overlap = "Nido e rifugio non devono sovrapporsi"
+flaw_walled_in = "Una barriera copre il centro del nido o del rifugio"
+flaw_thin = "Le barriere devono essere spesse almeno 40"
+habitat_saved = "Habitat salvato come \"{0}\""

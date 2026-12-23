@@ -30,9 +30,9 @@ impl From<LocusCount> for u8 {
 
 impl LocusCount {
     pub const MIN: Self = Self(1);
-    pub const MAX: Self = Self(16);
+    pub const MAX: Self = Self(100);
 
-    /// Clamps into `1..=16`.
+    /// Clamps into `1..=100`.
     #[must_use]
     pub const fn new(count: u8) -> Self {
         if count < Self::MIN.0 {
@@ -309,7 +309,7 @@ mod tests {
         let json = serde_json::to_string(&genome).unwrap();
         assert_eq!(serde_json::from_str::<Genome>(&json).unwrap(), genome, "round trip");
         assert_eq!(
-            serde_json::from_str::<LocusCount>("99").unwrap(),
+            serde_json::from_str::<LocusCount>("201").unwrap(),
             LocusCount::MAX,
             "locus count is clamped"
         );

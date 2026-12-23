@@ -6,13 +6,12 @@ use domain_math::ratio;
 
 use super::menu::Clickable;
 use super::theme::{
-    ABYSS, EDGE, EMBER, EMBER_BRIGHT, EVOLY, EVOLY_BRIGHT, Fonts, HULL, INK, Icon, KELP, LIFT,
+    EDGE, EMBER, EMBER_BRIGHT, EVOLY, EVOLY_BRIGHT, Fonts, HULL, INK, Icon, KELP, LIFT,
     RADIUS_CARD, RADIUS_CONTROL, SHELL,
 };
-use super::tooltip::Hint;
 use crate::shell::{Screen, Tool, UiAction};
 
-const VALUE_WIDTH: f32 = 118.0;
+pub(crate) const VALUE_WIDTH: f32 = 118.0;
 
 /// What drawing a menu needs besides its rows.
 pub(crate) struct Kit<'a> {
@@ -63,11 +62,13 @@ pub(crate) const fn look(action: UiAction) -> (Option<Icon>, bool) {
         UiAction::Open(Screen::Load | Screen::HabitatList) => (Some(Icon::Open), false),
         UiAction::Open(Screen::Creator) => (Some(Icon::Barrier), false),
         UiAction::Open(Screen::Achievements) => (Some(Icon::Trophy), false),
-        UiAction::Open(Screen::Settings) => (Some(Icon::Settings), false),
+        UiAction::Open(Screen::Settings | Screen::ExperimentSettings) => {
+            (Some(Icon::Settings), false)
+        }
         UiAction::Open(Screen::Credits) => (Some(Icon::Info), false),
         UiAction::Open(Screen::SaveDialog | Screen::HabitatNameDialog) => (Some(Icon::Save), false),
         UiAction::Open(Screen::MainMenu) => (Some(Icon::Menu), false),
-        UiAction::SwitchLocale => (Some(Icon::Language), false),
+        UiAction::Languages | UiAction::Locale(_) => (Some(Icon::Language), false),
         UiAction::Quit => (Some(Icon::Quit), false),
         UiAction::Cancel => (Some(Icon::Back), false),
         UiAction::ClearDraft => (Some(Icon::Undo), false),
@@ -77,6 +78,7 @@ pub(crate) const fn look(action: UiAction) -> (Option<Icon>, bool) {
                 Tool::Refuge => Icon::Refuge,
                 Tool::Barrier => Icon::Barrier,
                 Tool::Impediment => Icon::Impediment,
+                Tool::TarPit => Icon::TarPit,
                 Tool::Move => Icon::Move,
                 Tool::Erase => Icon::Erase,
             }),
@@ -84,12 +86,17 @@ pub(crate) const fn look(action: UiAction) -> (Option<Icon>, bool) {
         ),
         UiAction::Open(_)
         | UiAction::Adjust(..)
+        | UiAction::Edit(_)
+        | UiAction::EditCode
+        | UiAction::Reseed
+        | UiAction::Copy(_)
         | UiAction::Load(_)
         | UiAction::LoadHabitat(_)
         | UiAction::PickHabitat(_)
         | UiAction::Type(_)
         | UiAction::Display(_)
         | UiAction::Resolution(_)
+        | UiAction::Sized(..)
         | UiAction::Dial(..)
         | UiAction::Mute(_)
         | UiAction::Erase => (None, false),
@@ -207,40 +214,6 @@ pub(crate) fn icon_button(
             inside.spawn(icon(kit, picture, size * 0.55, ink));
         },
     );
-}
-
-/// A labelled value with "less" and "more" to either side; the line explains itself
-/// in a tooltip.
-pub(crate) fn stepper(
-    parent: &mut ChildSpawnerCommands,
-    kit: &Kit,
-    (label, value, hint): (&str, &str, &str),
-    (down, up): (UiAction, UiAction),
-) {
-    let row = Node { min_height: Val::Px(52.0), ..line(8.0) };
-    parent.spawn((row, Hint(hint.to_owned()))).with_children(|row| {
-        let name = Node { flex_grow: 1.0, flex_basis: Val::Px(0.0), ..default() };
-        row.spawn(name).with_children(|name| {
-            name.spawn(words(label, kit.fonts.text(16.0), SHELL));
-        });
-        let well = Node { flex_shrink: 0.0, border_radius: rounded(RADIUS_CONTROL), ..line(0.0) };
-        row.spawn((well, BackgroundColor(ABYSS))).with_children(|well| {
-            icon_button(well, kit, Icon::Minus, down, (38.0, Tone::Raised));
-            let shown = Node {
-                width: Val::Px(VALUE_WIDTH),
-                justify_content: JustifyContent::Center,
-                padding: UiRect::horizontal(Val::Px(4.0)),
-                ..default()
-            };
-            well.spawn(shown).with_children(|shown| {
-                shown.spawn((
-                    words(value, kit.fonts.strong(16.0), SHELL),
-                    TextLayout { justify: Justify::Center, ..default() },
-                ));
-            });
-            icon_button(well, kit, Icon::Plus, up, (38.0, Tone::Raised));
-        });
-    });
 }
 
 /// A bar that is `part` of `whole` full.

@@ -14,54 +14,66 @@ it. It contains **no rules of evolution**.
 
 | File | Responsibility |
 |---|---|
-| `crates/game_app/src/cli.rs` | Argument parsing -> `Options`. |
+| `crates/game_app/src/cli.rs` | Argument parsing -> `Options`. `--seed <SEED>` is text (`seed_from_text`) and sets `seed_given`. |
 | `crates/game_app/src/headless.rs` | `--headless N`: fast-forward, print chronicle, optional `--until-adapted` (stop when all survive) and `--save`. |
-| `crates/game_app/src/lab.rs` | `Lab` (experiment + generation on screen + census + selection), `Playback`, `Speed`; `tick`, `fast_forward`, `restore`, `select_at`. |
-| `crates/game_app/src/shell/mod.rs` | `Shell`: which `Screen` is open. `UiAction` in, `Effect`s out (`Shell::apply`). `Notice`. |
-| `crates/game_app/src/shell/form.rs` | `SetupForm`: the new-experiment settings in whole steps, limits, `config()`. |
+| `crates/game_app/src/lab.rs` | `Lab` (experiment + generation on screen + census + selection), `Playback`, `Speed`; `tick`, `advance` (holds still while the question for a number is open), `skip`, `restore`, `select_at`. |
+| `crates/game_app/src/shell/mod.rs` | `Shell`: its state and `Shell::apply` (`UiAction` in, `Effect`s out). |
+| `crates/game_app/src/shell/action.rs` | `Screen`, `UiAction`, `Copied`, `Effect`. |
+| `crates/game_app/src/shell/moves.rs` | Moving between screens: `open`, `cancel`, `confirm`, and the keys that are text (`text_action`). |
+| `crates/game_app/src/shell/form.rs` | `SetupForm`: the new-experiment settings in whole steps (`adjust`; the seed is not stepped), `config()`, `Refused`. |
+| `crates/game_app/src/shell/entry.rs` | What the form takes when typed: limits (`range`), `enter` takes a value or refuses it, `reseed`. |
+| `crates/game_app/src/shell/typing.rs` | Typing into the setup form: `Editing` (`field: None` is the settings code), `Shell::edit`, `edit_code`, `type_value`, `erase_value`, `commit` (refused: a `Notice`, and the value stays open); `setup_action` (adjust, edit, `Reseed`, `Copy`, start, pick habitat) and the code box `code_entry` (`Row::Entry`). |
+| `crates/game_app/src/shell/code.rs` | The settings code: `code(config)` writes every setting as one base64 string (own base64, version prefix `1`), `form(code, customs)` reads it back through `SetupForm::enter` or says why not (`BadCode`). A custom habitat travels by name and must be saved locally. |
+| `crates/game_app/src/shell/overview.rs` | `value`: one setting of a running experiment as text; `experiment_settings`: the read-only `Screen::ExperimentSettings` (`Row::Facts`) with the buttons that copy the seed and the settings code (`UiAction::Copy` -> `Effect::Copy`, `Notice::Copied`). |
 | `crates/game_app/src/shell/field.rs` | `Field` (one line of the form), its label and tooltip text, `Step`, names of the built-in habitats. |
 | `crates/game_app/src/shell/panel.rs` | What a screen is made of: `Panel`, `Layout`, `Row`, `Card`, `Picture`. |
 | `crates/game_app/src/shell/credits.rs` | The credits screen; its tests keep it and `CREDITS.md` complete (`credits` skill). |
-| `crates/game_app/src/shell/rows.rs` | `Shell::panel()`: what each screen shows as `Row`s (title, text, group heading, button, stepper with its tooltip `hint`, card, progress) and in which `Layout`. |
-| `crates/game_app/src/shell/creator.rs` | `Creator`: draft, `Tool`, the name being edited, press / drag / release, `load`. |
+| `crates/game_app/src/shell/rows.rs` | `Shell::panel()`: what each screen shows as `Row`s (title, text, group heading, button, stepper with its tooltip `hint`, card, progress) and in which `Layout`. The main menu's achievements button carries the count ("3/23"). |
+| `crates/game_app/src/shell/creator.rs` | `Creator`: draft, `Tool` (nursery, refuge, barrier, impediment, tar pit, move, erase), the name being edited, press / drag / release, `load`. |
 | `crates/game_app/src/shell/notice.rs` | `Notice` (one-line messages), `flaw_text`, the reserved built-in habitat names. |
 | `crates/game_app/src/shell/awards.rs` | The achievements screen as badge cards with dates and a progress bar, the reset question; achievement -> title and text. |
 | `crates/game_app/src/texts.rs` | Small formats shared by the run screen: seconds, counts, percent, compass heading, the question for a number. |
 | `crates/game_app/src/readout.rs` | The run screen's bars as data: the five counters (`tiles`), time and pace, result lines, the survival chart over the whole history (`chart`: every generation in one of at most `COLUMNS` columns, each with its worst generation), the fast-forward `Summary` the worker reports. |
 | `crates/game_app/src/sidebar.rs` | The sidebar as data (`Sidebar`): the population's averages or the selected Evoly or one of its ancestors - gene rows with W E N S pushes, temperament, family line. |
 | `crates/game_app/src/lineage.rs` | The sidebar's lines about descent: the note, one ancestor of the family tree with its genome. |
-| `crates/game_app/src/worker.rs` | `Worker`: fast-forward on its own thread towards a `Goal` (all survive / n generations); `status`, `is_done`, `finish`. No Bevy. |
-| `crates/game_app/src/session.rs` | Save / load of the lab and of habitats through the library; `unlock` for achievements (stamped with a passed-in moment). |
+| `crates/game_app/src/worker.rs` | `Worker`: fast-forward on its own thread towards a `Goal`; `status`, `is_done`, `finish`. `Goal::Adapted` stops at the next total adaptation after a generation that was not one (an adapted population runs on), `Goal::Generations(n)` after n. The summary for the screen is made only when the window has read the previous one, and less often the longer the history is (`pace`). No Bevy. |
+| `crates/game_app/src/session.rs` | Save / load of the lab and of habitats through the library. Achievements: `Watch::follow` (the `Progress` of the experiment on screen, kept up to date), `note_adapted` (the career), `earned_now` (experiment + player), `unlock` (stamped with a passed-in moment). |
 
 ## Bevy side (thin)
 
 | File | Responsibility |
 |---|---|
 | `crates/game_app/src/main.rs` | CLI dispatch, library folder, window, resources. |
+| `crates/game_app/build.rs` | For Windows targets only: embeds `packaging/icon/revolution.ico` in the `.exe` (`winresource`). |
 | `crates/game_app/src/plugins/mod.rs` | The one place that orders all systems; `font`. |
 | `crates/game_app/src/plugins/pointer.rs` | Pointer position in habitat coordinates. |
-| `crates/game_app/src/plugins/menu.rs` | Redraws the panel when it changed; hit-tests `Clickable`s and colours them on hover; keys -> `UiAction`. |
-| `crates/game_app/src/plugins/theme.rs` | Colours, radii, `Fonts`, `Icon`, `UiScale` for the window size. |
-| `crates/game_app/src/plugins/widgets.rs` | Buttons, steppers, progress bars; `look`: icon and main action of a `UiAction`. |
+| `crates/game_app/src/plugins/menu.rs` | Redraws the panel when it changed; hit-tests `Clickable`s and colours them on hover; keys -> `UiAction`; Cmd/Ctrl+V while typing pastes the clipboard (`arboard`) as `UiAction::Type` per character. |
+| `crates/game_app/src/plugins/theme.rs` | Colours, radii, `Fonts` (a `latin` and a `wide` set; `follow_language` switches every text when `is_wide(locale)` changes, except those marked `KeepFont`), `Icon`, `UiScale` for the window size. |
+| `crates/game_app/src/plugins/widgets.rs` | Buttons, progress bars; `look`: icon and main action of a `UiAction`. |
+| `crates/game_app/src/plugins/stepper.rs` | The stepper widget of the setup form; the seed's has one button, the die (`UiAction::Reseed`). |
 | `crates/game_app/src/plugins/cards.rs` | Habitat, badge and list cards. |
 | `crates/game_app/src/plugins/screens.rs` | One layout per `Layout`: page, dialog, top bar. |
 | `crates/game_app/src/plugins/opening.rs` | Main menu and setup screen. |
 | `crates/game_app/src/plugins/backdrop.rs` | The Evolies drifting behind the main menu. |
-| `crates/game_app/src/plugins/effects.rs` | Carries out `Effect`s: start, load, save, settings, quit. |
+| `crates/game_app/src/plugins/effects.rs` | Carries out `Effect`s: start, load, save, settings, quit; `Effect::NewSeed` draws the seed of a new experiment from the clock (`entropy`, the one allowed use); `Effect::Copy` puts a text on the clipboard (`arboard`) and takes the "copied" notice back if that fails. |
 | `crates/game_app/src/shell/prefs.rs` | The settings screen as rows (`Row::Choice`, `Row::Slider`), the `Dial`s with their ranges and steps, and what each control changes (`changed`). `Shell::settings` holds everything but the language. |
-| `crates/game_app/src/plugins/controls.rs` | Draws choices and sliders; `drag` lets a slider follow the pointer while the button is held. |
-| `crates/game_app/src/plugins/display.rs` | Applies display mode and window size when the settings change (`window_mode`); the interface scale is applied in `theme::scale` (`chosen_scale`). |
+| `crates/game_app/src/plugins/controls.rs` | Draws choices, sliders, the language button with its list of flags (`languages`, `assets/flags`) and `facts`; `drag` lets a slider follow the pointer while the button is held. |
+| `crates/game_app/src/plugins/display.rs` | Applies display mode and window size when the settings change (`window_mode`); `follow` goes the other way: a window resized by hand, once it has stood still (`Steady`), becomes the stored size (`UiAction::Sized`), and the size of the screen is noted for borderless and full screen (`Shell::screen_size`). The interface scale is applied in `theme::scale` (`chosen_scale`). |
 | `crates/game_app/src/plugins/playback.rs` | Fixed-rate ticking, keys (Space, 1-5, 6, 7 + typed number), fast-forward until all survive or for a count (`forward`). |
+| `crates/game_app/src/plugins/ask.rs` | The small window over the habitat that asks how many generations to skip (key 7): what was typed, Start (Enter) and Cancel (Esc) as `Press` buttons. While it is open the keys belong to it (`menu::key_actions`) and the simulation holds still. |
+| `crates/game_app/src/plugins/icon.rs` | Sets the icon of the running window from `assets/icon/window.png` (`WINIT_WINDOWS`, main thread; macOS ignores it). |
 | `crates/game_app/src/plugins/creator.rs` | Mouse press / drag / release for the creator. |
-| `crates/game_app/src/plugins/awards.rs` | Checks the chronicle once per generation, announces unlocks; the only place that reads the wall clock (`now`). |
-| `crates/game_app/src/plugins/view.rs` | The systems of the habitat view: camera (`frame`), stage sprites, one turning sprite per Evoly, the selection ring, selection by click. |
+| `crates/game_app/src/plugins/awards.rs` | `record` checks what was earned once per finished generation, per saved habitat and when the hour is full, and announces unlocks; `clock` adds up the frame time while the simulation runs without a pause (`Unpaused`, `simulating`, `counted`). The only place that reads the wall clock (`now`). |
+| `crates/game_app/src/plugins/view.rs` | The systems of the habitat view: camera (`frame`), stage sprites, one turning sprite per Evoly. |
+| `crates/game_app/src/plugins/selection.rs` | The selected Evoly: `select` by click, the ring (`mark_selected`), the arrow keys along its line (`trace`). |
 | `crates/game_app/src/plugins/stage.rs` | Pure: what is drawn of a habitat (`Layer`, `Patch`, `stage`) and `framing` - the habitat fitted into what the panels leave free. |
-| `crates/game_app/src/plugins/art.rs` | `Art`: every picture of the habitat view. Pure helpers: `facing`, `turned`, `Pose`, frame and body build. |
+| `crates/game_app/src/plugins/art.rs` | `Art`: every picture of the habitat view. Pure helpers: `facing`, `turned`, `Pose`, frame and body build, `depth` (a depth of its own per Evoly). |
 | `crates/game_app/src/plugins/hud.rs` | What the bars around an experiment say (`Slot`, `Shown`, from `readout.rs`), which panel is visible, the lifespan bar; `insets` for the camera. |
-| `crates/game_app/src/plugins/bars.rs` | Their layout: counters and lifespan bar on top; below the habitat the pause button, speeds, "until all survive", "skip generations" and the chart; the full-window fast-forward screen. |
+| `crates/game_app/src/plugins/bars.rs` | Their layout: counters and lifespan bar on top; below the habitat the pause button, speeds, "until all survive", "skip generations", "all settings" and the chart; the full-window fast-forward screen. |
 | `crates/game_app/src/plugins/chart.rs` | The survival chart: redrawn when a generation was added; a column is as high as its average and solid up to its worst generation. |
 | `crates/game_app/src/plugins/sidepanel.rs` | Draws `sidebar::Sidebar`: rebuilt only when the model changes; gene arrows are rotated pictures (`arrow_picture`). |
-| `crates/game_app/src/plugins/press.rs` | The run screen's own buttons (`Press`, `Control`): each does what its key does (`playback::after_keys`), plus close and older/younger in the sidebar. Runs right after `menu::clicks`. |
+| `crates/game_app/src/plugins/scroll.rs` | The gene list of the sidebar scrolls with the mouse wheel (`GeneList`, `GeneScroll`, `scrolled`): a genome can have 100 genes. The position is a resource because the sidebar is rebuilt. |
+| `crates/game_app/src/plugins/press.rs` | The run screen's own buttons (`Press`, `Control`): each does what its key does (`playback::after_keys`), plus close and older/younger in the sidebar, and `Control::Settings`, which opens `Screen::ExperimentSettings`. Runs right after `menu::clicks`. |
 | `crates/game_app/src/plugins/toast.rs` | The achievement pop-up: `Toasts` queue, slide in / hold / slide out, fed by `awards::record`. |
 | `crates/game_app/src/plugins/tooltip.rs` | The tooltip next to the pointer: shows the `Hint` of the menu row under it. |
 | `crates/game_app/src/plugins/screenshot.rs` | `--screenshot FILE`: capture the window, then exit. |
@@ -84,7 +96,7 @@ cargo run -p game_app -- --start lab --screenshot /tmp/shot.png   # capture afte
 ```
 
 The window never exits by itself. To check rendering non-interactively use `--screenshot` and
-read the PNG; `--start menu|setup|picker|load|lab|creator|habitats|achievements|settings|credits`, `--locale en|de` and `--data-dir DIR`
+read the PNG; `--start menu|setup|picker|load|lab|creator|habitats|achievements|settings|credits`, `--locale <code>` (ten languages) and `--data-dir DIR`
 select what is captured. OS-level screen capture is usually blocked for agents. Clicks and
 drags cannot be scripted yet: the systems feeding them are checked by hand.
 
@@ -101,7 +113,7 @@ drags cannot be scripted yet: the systems feeding them are checked by hand.
   system, every frame, also outside the lab screen) takes the `Lab` out of the world, shows
   the worker's counters from the `Forward` resource and puts the `Lab` back when the worker
   is done, stopped, or the screen is left. Ticking, fast-forward and headless must produce
-  the same chronicle (`fast_forward_matches_ticking_and_headless`, the worker tests).
+  the same chronicle (`skipping_matches_ticking_and_headless`, the worker tests).
 - **While `Forward` exists there is no `Lab`.** `playback::playing` is still true then: a
   system in that group takes `Option<ResMut<Lab>>`, never `ResMut<Lab>`.
 - **Mutate `Shell` only when something happened.** `menu::render` skips work by comparing
@@ -120,6 +132,15 @@ drags cannot be scripted yet: the systems feeding them are checked by hand.
   layout is respected.
 - `ScalingMode` lives in `bevy::camera`; the camera uses `ScalingMode::AutoMin` so the whole
   habitat fits any window. Evolies at z = 0, stage layers below (`Layer::depth`).
+- **Two overlapping sprites at the same depth flicker**: their order changes from frame to
+  frame. Every Evoly, in the habitat and behind the main menu, gets its own depth from
+  `art::depth(base, index)`.
+- The window icon: `bevy::winit::WINIT_WINDOWS` (a thread-local, so the system takes
+  `NonSendMarker`), `get_window(entity)`, `set_window_icon` with a `winit::window::Icon`.
+  On macOS the icon belongs to the bundle: `scripts/bundle-macos.sh` builds
+  `target/bundle/rEvolution.app` with `packaging/macos/Info.plist`; `cargo run` has none.
+- Window size: `window.resolution.width()` is in logical pixels (what the settings store),
+  `physical_width()` in physical ones (what the whole-screen modes show).
 - Pointer -> habitat: `Camera::viewport_to_world_2d`, then `view::to_habitat`.
 - Screenshots: `bevy::render::view::window::screenshot::{Screenshot, save_to_disk}`; needs the
   `png` feature.

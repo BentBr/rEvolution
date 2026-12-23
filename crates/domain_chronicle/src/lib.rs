@@ -19,12 +19,16 @@ pub struct GenerationRecord {
     pub perished: u32,
     /// Evolies eaten during the lifespan.
     pub eaten: u32,
+    /// Evolies that died in a tar pit during the lifespan.
+    pub mired: u32,
+    /// The most motor genes any survivor carries; 0 when nobody survived.
+    pub longest_genome: u32,
 }
 
 impl GenerationRecord {
     #[must_use]
     pub const fn deaths(&self) -> u32 {
-        self.perished.saturating_add(self.eaten)
+        self.perished.saturating_add(self.eaten).saturating_add(self.mired)
     }
 
     /// Share of the population that survived, `0.0..=1.0`.
@@ -64,19 +68,75 @@ pub struct Adaptation {
     pub deaths: u64,
 }
 
+/// What the records add up to. Kept while recording, so that a question about a
+/// million generations does not read a million records.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+struct Totals {
+    deaths: u64,
+    extinctions: u32,
+    adaptation: Option<Adaptation>,
+    best: Option<GenerationRecord>,
+    lineage: u32,
+    stasis: u32,
+}
+
+impl Totals {
+    fn with(mut self, record: &GenerationRecord) -> Self {
+        if self.adaptation.is_none() && record.is_total_adaptation() {
+            self.adaptation =
+                Some(Adaptation { generation: record.generation, deaths: self.deaths });
+        }
+        self.deaths = self.deaths.saturating_add(u64::from(record.deaths()));
+        if record.is_extinction() {
+            self.extinctions = self.extinctions.saturating_add(1);
+            self.lineage = 0;
+        } else {
+            self.lineage = self.lineage.saturating_add(1);
+        }
+        self.stasis = if record.is_total_adaptation() { self.stasis.saturating_add(1) } else { 0 };
+        // The earliest one on a tie: only strictly more survivors replace the best.
+        if self.best.is_none_or(|best| record.survivors > best.survivors) {
+            self.best = Some(*record);
+        }
+        self
+    }
+}
+
+/// A chronicle as it is stored: the records alone. Everything else follows from them.
+#[derive(Serialize, Deserialize)]
+struct Stored {
+    records: Vec<GenerationRecord>,
+}
+
+impl From<Stored> for Chronicle {
+    fn from(stored: Stored) -> Self {
+        let totals = stored.records.iter().fold(Totals::default(), Totals::with);
+        Self { records: stored.records, totals }
+    }
+}
+
+impl From<Chronicle> for Stored {
+    fn from(chronicle: Chronicle) -> Self {
+        Self { records: chronicle.records }
+    }
+}
+
 /// Every generation of one experiment, in order.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(from = "Stored", into = "Stored")]
 pub struct Chronicle {
     records: Vec<GenerationRecord>,
+    totals: Totals,
 }
 
 impl Chronicle {
     #[must_use]
-    pub const fn new() -> Self {
-        Self { records: Vec::new() }
+    pub fn new() -> Self {
+        Self::default()
     }
 
     pub fn record(&mut self, record: GenerationRecord) {
+        self.totals = self.totals.with(&record);
         self.records.push(record);
     }
 
@@ -92,8 +152,8 @@ impl Chronicle {
 
     /// The generation with the most survivors so far (the earliest one on a tie).
     #[must_use]
-    pub fn best(&self) -> Option<&GenerationRecord> {
-        self.records.iter().rev().max_by_key(|record| record.survivors)
+    pub const fn best(&self) -> Option<&GenerationRecord> {
+        self.totals.best.as_ref()
     }
 
     /// Number of finished generations.
@@ -102,50 +162,36 @@ impl Chronicle {
         u32::try_from(self.records.len()).unwrap_or(u32::MAX)
     }
 
-    /// Every Evoly that ever died, culled or eaten.
+    /// Every Evoly that ever died: culled, eaten or mired.
     #[must_use]
-    pub fn total_deaths(&self) -> u64 {
-        self.records.iter().map(|record| u64::from(record.deaths())).sum()
+    pub const fn total_deaths(&self) -> u64 {
+        self.totals.deaths
     }
 
     /// How many generations ended with no survivor at all.
     #[must_use]
-    pub fn extinctions(&self) -> u32 {
-        u32::try_from(self.records.iter().filter(|record| record.is_extinction()).count())
-            .unwrap_or(u32::MAX)
+    pub const fn extinctions(&self) -> u32 {
+        self.totals.extinctions
     }
 
     /// Finished generations of the current lineage: those since the last extinction.
     ///
     /// After an extinction the habitat is recolonised and the lineage count starts over.
     #[must_use]
-    pub fn lineage_generations(&self) -> u32 {
-        u32::try_from(
-            self.records.iter().rev().take_while(|record| !record.is_extinction()).count(),
-        )
-        .unwrap_or(u32::MAX)
+    pub const fn lineage_generations(&self) -> u32 {
+        self.totals.lineage
     }
 
     /// The first generation in which every Evoly survived, and what it cost to get there.
     #[must_use]
-    pub fn total_adaptation(&self) -> Option<Adaptation> {
-        let mut deaths = 0_u64;
-        for record in &self.records {
-            if record.is_total_adaptation() {
-                return Some(Adaptation { generation: record.generation, deaths });
-            }
-            deaths = deaths.saturating_add(u64::from(record.deaths()));
-        }
-        None
+    pub const fn total_adaptation(&self) -> Option<Adaptation> {
+        self.totals.adaptation
     }
 
     /// Length of the run of total-adaptation generations at the end of the chronicle.
     #[must_use]
-    pub fn current_stasis(&self) -> u32 {
-        u32::try_from(
-            self.records.iter().rev().take_while(|record| record.is_total_adaptation()).count(),
-        )
-        .unwrap_or(u32::MAX)
+    pub const fn current_stasis(&self) -> u32 {
+        self.totals.stasis
     }
 }
 
@@ -162,6 +208,8 @@ mod tests {
             survivors,
             perished,
             eaten,
+            mired: 0,
+            longest_genome: 0,
         }
     }
 
@@ -177,6 +225,8 @@ mod tests {
     fn record_derivations() {
         let entry = record(1, 100, 25, 5);
         assert_eq!(entry.deaths(), 75, "perished + eaten");
+        let with_tar = GenerationRecord { perished: 60, mired: 10, ..entry };
+        assert_eq!(with_tar.deaths(), 75, "a death in a tar pit is a death like the others");
         assert!((entry.survival_rate() - 0.25).abs() < 1e-6, "quarter survived");
         assert!(!entry.is_extinction() && !entry.is_total_adaptation(), "ordinary generation");
         assert!(record(2, 100, 0, 0).is_extinction(), "no survivors is an extinction");
@@ -246,6 +296,28 @@ mod tests {
             Some(Adaptation { generation: 3, deaths: 100 }),
             "generation 3 is the first without deaths; 90 + 10 died before"
         );
+    }
+
+    #[test]
+    fn the_totals_are_the_same_whether_recorded_or_read_from_the_records() {
+        // What a loaded chronicle says must not depend on how it came to be.
+        let outcomes = [(100, 10), (100, 0), (100, 4), (100, 100), (100, 100), (100, 60)];
+        let recorded = chronicle(
+            &outcomes
+                .iter()
+                .zip(1..)
+                .map(|((population, survivors), n)| record(n, *population, *survivors, 0))
+                .collect::<Vec<_>>(),
+        );
+        let reread = Chronicle::from(Stored { records: recorded.records().to_vec() });
+        assert_eq!(reread, recorded, "records and totals alike");
+        let scan = recorded.records();
+        let deaths: u64 = scan.iter().map(|entry| u64::from(entry.deaths())).sum();
+        assert_eq!(recorded.total_deaths(), deaths, "the deaths, counted one by one");
+        assert_eq!(recorded.extinctions(), 1, "one generation without a survivor");
+        assert_eq!(recorded.lineage_generations(), 4, "four generations since it");
+        assert_eq!(recorded.current_stasis(), 0, "the last generation lost some");
+        assert_eq!(recorded.best().map(|best| best.generation), Some(4), "the first full house");
     }
 
     #[test]

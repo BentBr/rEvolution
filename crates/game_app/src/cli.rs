@@ -2,7 +2,7 @@
 
 use std::path::PathBuf;
 
-use domain_experiment::ExperimentConfig;
+use domain_experiment::{ExperimentConfig, seed_from_text};
 use domain_genetics::LocusCount;
 use domain_habitat::HabitatId;
 use domain_i18n::Locale;
@@ -17,9 +17,10 @@ USAGE: game_app [OPTIONS]
 The window opens on the main menu. The experiment flags below preset the
 New experiment form there, and define the experiment for --headless.
 
-  --seed <N>         random seed (default 1); the same seed replays the same evolution
+  --seed <SEED>      up to 10 letters and digits (default 0000000001); the same seed
+                     replays the same evolution
   --habitat <NAME>   open-plain | the-mire | the-wall | chicane (default the-wall)
-  --loci <N>         motor genes per Evoly, 1-16: the degrees of freedom (default 4)
+  --loci <N>         motor genes per Evoly, 1-100: the degrees of freedom (default 4)
   --lifespan <SECS>  length of one generation in seconds (default 20)
   --capacity <N>     carrying capacity: the largest population (default 100)
   --founders <N>     size of the founder population (default 100)
@@ -28,7 +29,8 @@ New experiment form there, and define the experiment for --headless.
   --until-adapted    (headless) stop as soon as every Evoly of a full population survives;
                      N is then the most generations to try
   --save <FILE>      (headless) write the experiment to FILE; it can be loaded in the game
-  --locale <CODE>    (window) en | de; default: the language chosen in the main menu
+  --locale <CODE>    (window) en | de | fr | es | it | pt | nl | sv | pl | uk; default: the
+                     language chosen in the settings
   --data-dir <DIR>   (window) folder for saves, habitats and settings
   --start <SCREEN>   (window) open on menu | setup | picker | load | lab | creator |
                      habitats | achievements | settings | credits (default menu)
@@ -52,6 +54,8 @@ pub(crate) enum Mode {
 pub(crate) struct Options {
     pub(crate) mode: Mode,
     pub(crate) config: ExperimentConfig,
+    /// Whether `--seed` was given: the setup form then keeps it.
+    pub(crate) seed_given: bool,
     /// Whether a headless run stops as soon as every Evoly survives.
     pub(crate) until_adapted: bool,
     /// Where a headless run writes its save file, if anywhere.
@@ -92,6 +96,7 @@ pub(crate) fn parse(mut args: impl Iterator<Item = String>) -> Result<Options, S
     let mut options = Options {
         mode: Mode::Window,
         config: ExperimentConfig::default(),
+        seed_given: false,
         save: None,
         until_adapted: false,
         screenshot: None,
@@ -113,7 +118,13 @@ pub(crate) fn parse(mut args: impl Iterator<Item = String>) -> Result<Options, S
                 options.screenshot =
                     Some(PathBuf::from(args.next().ok_or("--screenshot needs a value")?));
             }
-            "--seed" => options.config.seed = number(&flag, args.next())?,
+            "--seed" => {
+                let text = args.next().ok_or("--seed needs a value")?;
+                options.config.seed = seed_from_text(&text).ok_or_else(|| {
+                    format!("--seed: '{text}' is not a seed (up to 10 letters and digits)")
+                })?;
+                options.seed_given = true;
+            }
             "--loci" => options.config.loci = LocusCount::new(number(&flag, args.next())?),
             "--lifespan" => options.config.lifespan_seconds = number(&flag, args.next())?,
             "--capacity" => {
@@ -190,7 +201,8 @@ mod tests {
         ])
         .unwrap();
         assert_eq!(options.mode, Mode::Headless { generations: 500 }, "headless with a count");
-        assert_eq!(options.config.seed, 42, "seed");
+        assert_eq!(options.config.seed, 4 * 36 + 2, "the seed as written: base 36");
+        assert!(options.seed_given, "and the form will keep it");
         assert_eq!(options.config.habitat, HabitatId::Chicane.into(), "habitat");
         assert_eq!(options.config.loci, LocusCount::new(6), "loci");
         assert_eq!(options.config.lifespan_seconds, 30, "lifespan");
@@ -240,8 +252,8 @@ mod tests {
             assert_eq!(parse_str(&["--start", name]).unwrap().start, expected, "--start {name}");
         }
         assert_eq!(
-            parse_str(&["--locale", "fr"]).unwrap_err(),
-            "--locale: unknown language 'fr'",
+            parse_str(&["--locale", "xx"]).unwrap_err(),
+            "--locale: unknown language 'xx'",
             "language"
         );
         assert_eq!(
@@ -287,10 +299,21 @@ mod tests {
         );
         assert_eq!(parse_str(&["--seed"]).unwrap_err(), "--seed needs a value", "missing value");
         assert_eq!(
-            parse_str(&["--seed", "x"]).unwrap_err(),
-            "--seed: 'x' is not a valid number",
-            "not a number"
+            parse_str(&["--seed", "x-1"]).unwrap_err(),
+            "--seed: 'x-1' is not a seed (up to 10 letters and digits)",
+            "not a seed"
         );
+        assert_eq!(
+            parse_str(&["--seed", "ABCDEFGHIJK"]).unwrap_err(),
+            "--seed: 'ABCDEFGHIJK' is not a seed (up to 10 letters and digits)",
+            "too long"
+        );
+        assert_eq!(
+            parse_str(&["--seed", "k3x9q2m7ab"]).map(|options| options.config.seed),
+            Ok(seed_from_text("K3X9Q2M7AB").unwrap()),
+            "letters and digits, any case"
+        );
+        assert!(!parse_str(&[]).unwrap().seed_given, "no seed asked for: the form picks one");
         assert_eq!(
             parse_str(&["--headless", "-3"]).unwrap_err(),
             "--headless: '-3' is not a valid number",
@@ -311,7 +334,7 @@ mod tests {
     #[test]
     fn out_of_range_loci_are_clamped() {
         assert_eq!(
-            parse_str(&["--loci", "99"]).unwrap().config.loci,
+            parse_str(&["--loci", "200"]).unwrap().config.loci,
             LocusCount::MAX,
             "clamped to the maximum"
         );
