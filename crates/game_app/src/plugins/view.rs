@@ -113,7 +113,11 @@ pub(crate) fn stage(shell: &Shell, lab: Option<&Lab>) -> Vec<(Layer, Area)> {
         Screen::Lab | Screen::Pause | Screen::SaveDialog => {
             lab.map_or_else(Vec::new, |lab| habitat_stage(lab.experiment().habitat()))
         }
-        Screen::MainMenu | Screen::Setup | Screen::Load | Screen::Achievements => Vec::new(),
+        Screen::MainMenu
+        | Screen::Setup
+        | Screen::Load
+        | Screen::Achievements
+        | Screen::AchievementsReset => Vec::new(),
     }
 }
 
@@ -273,6 +277,15 @@ pub(crate) fn select(
         && let Some(point) = pointer.habitat
     {
         lab.select_at(point, PICK_REACH);
+    }
+}
+
+/// Arrow up and down step through the ancestors of the selected Evoly.
+pub(crate) fn trace(keys: Res<ButtonInput<KeyCode>>, mut lab: ResMut<Lab>) {
+    for (key, older) in [(KeyCode::ArrowUp, true), (KeyCode::ArrowDown, false)] {
+        if keys.just_pressed(key) {
+            lab.step_ancestor(older);
+        }
     }
 }
 

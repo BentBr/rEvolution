@@ -14,6 +14,7 @@ domain_experiment   consecutive generations of one population         ┐
 domain_simulation   one generation, tick by tick                      │
 domain_selection    survivors → next generation                       │ pure:
 domain_census       average and range of traits in a group            │
+domain_ancestry     where an Evoly comes from: note, family tree      │
 domain_i18n         every text, in English and German                 │
 domain_achievements unlock rules                                      │ no engine,
 domain_chronicle    records and long-run measurements                 │ no I/O,
@@ -92,8 +93,9 @@ bodies, and fails below 95 % lines.
 
 ## The gate
 
-There is no CI yet, so the local gate **is** the gate — `scripts/gate.sh`, also run by the
-pre-push hook:
+One script is the gate — `scripts/gate.sh`. The pre-push hook runs it locally, and CI
+(`.github/workflows/ci.yml`, GitHub Actions) runs it on macOS and Windows for every pull
+request and every push to `main`:
 
 1. `cargo fmt --all -- --check`
 2. `cargo clippy --workspace --all-targets --all-features -- -D warnings`
@@ -122,6 +124,7 @@ Windows runners — Windows especially, since that build is otherwise only check
 | who reproduces and how much | `domain_selection` |
 | something to record or measure | `domain_chronicle` |
 | a summary of a group of genomes | `domain_census` |
+| something to remember about descent | `domain_ancestry` |
 | a text the player reads | `domain_i18n` |
 | a milestone | `domain_achievements` |
 | a setting, or the generation loop | `domain_experiment` |

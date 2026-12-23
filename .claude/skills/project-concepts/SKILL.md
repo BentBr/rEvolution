@@ -56,6 +56,7 @@ Full glossary with reasons: `docs/concept/02-glossary.md`.
 | `domain_chronicle` | records and measurements | `crate-domain-chronicle` |
 | `domain_achievements` | milestones | `crate-domain-achievements` |
 | `domain_census` | average and range of traits in a group | `crate-domain-census` |
+| `domain_ancestry` | where an Evoly comes from: note, family tree | `crate-domain-ancestry` |
 | `domain_i18n` | every text, English and German | `crate-domain-i18n` |
 | `domain_experiment` | settings, the generation loop | `crate-domain-experiment` |
 | `infra_persistence` | versioned saves, habitats, settings | `crate-infra-persistence` |

@@ -1,0 +1,18 @@
+[package]
+name = "domain_ancestry"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "rEvolution ancestry: where an Evoly comes from, as a small note or a family tree"
+
+[lints]
+workspace = true
+
+[dependencies]
+domain_genetics.workspace = true
+serde.workspace = true
+
+[dev-dependencies]
+domain_prng.workspace = true
+serde_json.workspace = true

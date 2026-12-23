@@ -60,6 +60,11 @@ pub(crate) fn perform(
                     shell.notice = Some(Notice::SaveFailed(error.to_string()));
                 }
             }
+            Effect::ResetAchievements => {
+                if let Err(error) = store.0.save_achievements(&shell.achievements) {
+                    shell.notice = Some(Notice::SaveFailed(error.to_string()));
+                }
+            }
             Effect::RefreshLibrary => {
                 shell.saves = store.0.games().unwrap_or_default();
                 shell.customs = store.0.habitats().unwrap_or_default();

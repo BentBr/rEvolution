@@ -1,7 +1,7 @@
 //! The new-experiment form: whole numbers the player steps up and down.
 
-use domain_experiment::{ExperimentConfig, HabitatChoice};
-use domain_genetics::{LocusCount, MutationConfig};
+use domain_experiment::{AncestryRecord, ExperimentConfig, HabitatChoice};
+use domain_genetics::{Burst, Growth, LocusCount, MutationConfig};
 use domain_habitat::HabitatId;
 use domain_i18n::{Locale, Msg};
 use domain_math::ratio;
@@ -17,22 +17,30 @@ pub(crate) enum Field {
     Capacity,
     Brood,
     Loci,
+    LociLimit,
+    GrowthChance,
+    GrowthBurst,
     Lifespan,
     MutationRate,
     MutationStep,
+    Ancestry,
 }
 
 impl Field {
-    pub(crate) const ALL: [Self; 9] = [
+    pub(crate) const ALL: [Self; 13] = [
         Self::Habitat,
         Self::Seed,
         Self::Founders,
         Self::Capacity,
         Self::Brood,
         Self::Loci,
+        Self::LociLimit,
+        Self::GrowthChance,
+        Self::GrowthBurst,
         Self::Lifespan,
         Self::MutationRate,
         Self::MutationStep,
+        Self::Ancestry,
     ];
 
     pub(crate) const fn label(self) -> Msg {
@@ -43,9 +51,13 @@ impl Field {
             Self::Capacity => Msg::FieldCapacity,
             Self::Brood => Msg::FieldBrood,
             Self::Loci => Msg::FieldLoci,
+            Self::LociLimit => Msg::FieldLociLimit,
+            Self::GrowthChance => Msg::FieldGrowthChance,
+            Self::GrowthBurst => Msg::FieldGrowthBurst,
             Self::Lifespan => Msg::FieldLifespan,
             Self::MutationRate => Msg::FieldMutationRate,
             Self::MutationStep => Msg::FieldMutationStep,
+            Self::Ancestry => Msg::FieldAncestry,
         }
     }
 }
@@ -75,10 +87,19 @@ pub(crate) struct SetupForm {
     capacity: u32,
     brood: u32,
     loci: u8,
+    /// The most motor genes a genome may grow to; growth is off while it equals `loci`.
+    loci_limit: u8,
+    growth_percent: u32,
+    /// Index into [`BURSTS`].
+    burst: usize,
     lifespan: u32,
     rate_percent: u32,
     step_percent: u32,
+    ancestry: AncestryRecord,
 }
+
+/// The choices for how many genes are gained at once.
+const BURSTS: [Burst; 4] = [Burst::One, Burst::Several(2), Burst::Several(3), Burst::UpTo(3)];
 
 fn stepped(value: u32, step: Step, by: u32, min: u32, max: u32) -> u32 {
     match step {
@@ -104,9 +125,13 @@ impl SetupForm {
             capacity: config.reproduction.carrying_capacity.max(config.founders),
             brood: config.reproduction.max_brood,
             loci: config.loci.get(),
+            loci_limit: config.reproduction.growth.limit.get().max(config.loci.get()),
+            growth_percent: 5,
+            burst: 0,
             lifespan: config.lifespan_seconds,
             rate_percent: 10,
             step_percent: 5,
+            ancestry: config.ancestry,
         }
     }
 
@@ -143,10 +168,60 @@ impl SetupForm {
                 let loci =
                     stepped(u32::from(self.loci), step, 1, 1, u32::from(LocusCount::MAX.get()));
                 self.loci = u8::try_from(loci).unwrap_or(self.loci);
+                // A genome cannot start longer than it may ever get.
+                self.loci_limit = self.loci_limit.max(self.loci);
+            }
+            Field::LociLimit => {
+                let most = u32::from(LocusCount::MAX.get());
+                let limit =
+                    stepped(u32::from(self.loci_limit), step, 1, u32::from(self.loci), most);
+                self.loci_limit = u8::try_from(limit).unwrap_or(self.loci_limit);
+            }
+            Field::GrowthChance => {
+                self.growth_percent = stepped(self.growth_percent, step, 1, 0, 100);
+            }
+            Field::GrowthBurst => {
+                let moved = match step {
+                    Step::Up => self.burst.saturating_add(1),
+                    Step::Down => {
+                        self.burst.checked_sub(1).unwrap_or(BURSTS.len().saturating_sub(1))
+                    }
+                };
+                self.burst = if moved >= BURSTS.len() { 0 } else { moved };
             }
             Field::Lifespan => self.lifespan = stepped(self.lifespan, step, 5, 5, 120),
             Field::MutationRate => self.rate_percent = stepped(self.rate_percent, step, 1, 0, 100),
             Field::MutationStep => self.step_percent = stepped(self.step_percent, step, 1, 0, 50),
+            Field::Ancestry => {
+                self.ancestry = match (self.ancestry, step) {
+                    (AncestryRecord::Off, Step::Up) | (AncestryRecord::Tree, Step::Down) => {
+                        AncestryRecord::Note
+                    }
+                    (AncestryRecord::Note, Step::Up) | (AncestryRecord::Off, Step::Down) => {
+                        AncestryRecord::Tree
+                    }
+                    (AncestryRecord::Tree, Step::Up) | (AncestryRecord::Note, Step::Down) => {
+                        AncestryRecord::Off
+                    }
+                };
+            }
+        }
+    }
+
+    fn burst(&self) -> Burst {
+        BURSTS.get(self.burst).copied().unwrap_or_default()
+    }
+
+    /// Growth as set - or none at all while genomes may not get longer than they start.
+    fn growth(&self) -> Growth {
+        if self.loci_limit > self.loci {
+            Growth {
+                chance: ratio(self.growth_percent, 100),
+                limit: LocusCount::new(self.loci_limit),
+                burst: self.burst(),
+            }
+        } else {
+            Growth::NONE
         }
     }
 
@@ -174,9 +249,21 @@ impl SetupForm {
             Field::Capacity => self.capacity.to_string(),
             Field::Brood => self.brood.to_string(),
             Field::Loci => self.loci.to_string(),
+            Field::LociLimit => self.loci_limit.to_string(),
+            Field::GrowthChance => self.growth_percent.to_string(),
+            Field::GrowthBurst => match self.burst() {
+                Burst::One => 1.to_string(),
+                Burst::Several(count) => count.to_string(),
+                Burst::UpTo(most) => Msg::GrowthRandom.with(locale, &[&most.to_string()]),
+            },
             Field::Lifespan => self.lifespan.to_string(),
             Field::MutationRate => self.rate_percent.to_string(),
             Field::MutationStep => self.step_percent.to_string(),
+            Field::Ancestry => match self.ancestry {
+                AncestryRecord::Off => Msg::AncestryOff.text(locale).to_owned(),
+                AncestryRecord::Note => Msg::AncestryNote.text(locale).to_owned(),
+                AncestryRecord::Tree => Msg::AncestryTree.text(locale).to_owned(),
+            },
         }
     }
 
@@ -195,7 +282,9 @@ impl SetupForm {
                     rate: ratio(self.rate_percent, 100),
                     step: ratio(self.step_percent, 100),
                 },
+                growth: self.growth(),
             },
+            ancestry: self.ancestry,
         }
     }
 }
@@ -331,5 +420,103 @@ mod tests {
             "never a dangling index"
         );
         assert_eq!(form.config(&customs).habitat.name(), "My Bog", "while it exists it is used");
+    }
+
+    #[test]
+    fn genomes_grow_only_when_the_limit_is_above_the_start() {
+        let mut form = form();
+        assert_eq!(form.value(Field::LociLimit, Locale::En, &[]), "4", "starts at the start count");
+        form.adjust(Field::GrowthChance, Step::Up, 0);
+        assert_eq!(form.config(&[]).reproduction.growth, Growth::NONE, "no room, no growth");
+        form.adjust(Field::LociLimit, Step::Down, 0);
+        assert_eq!(form.value(Field::LociLimit, Locale::En, &[]), "4", "never below the start");
+        for _ in 0..3 {
+            form.adjust(Field::LociLimit, Step::Up, 0);
+        }
+        assert_eq!(
+            form.config(&[]).reproduction.growth,
+            Growth { chance: 0.06, limit: LocusCount::new(7), burst: Burst::One },
+            "limit 7, six percent, one gene at a time"
+        );
+        for _ in 0..20 {
+            form.adjust(Field::LociLimit, Step::Up, 0);
+        }
+        assert_eq!(form.value(Field::LociLimit, Locale::En, &[]), "16", "sixteen is the most");
+    }
+
+    #[test]
+    fn raising_the_start_count_takes_the_limit_along() {
+        let mut form = form();
+        for _ in 0..3 {
+            form.adjust(Field::Loci, Step::Up, 0);
+        }
+        assert_eq!(form.value(Field::Loci, Locale::En, &[]), "7", "seven genes at start");
+        assert_eq!(form.value(Field::LociLimit, Locale::En, &[]), "7", "the limit follows");
+        form.adjust(Field::Loci, Step::Down, 0);
+        assert_eq!(
+            form.value(Field::LociLimit, Locale::En, &[]),
+            "7",
+            "but does not come back down"
+        );
+        assert_eq!(form.config(&[]).loci, LocusCount::new(6), "start");
+        assert_eq!(form.config(&[]).reproduction.growth.limit, LocusCount::new(7), "limit");
+    }
+
+    #[test]
+    fn the_burst_cycles_through_one_two_three_and_random() {
+        let mut form = form();
+        form.adjust(Field::LociLimit, Step::Up, 0);
+        let mut seen = Vec::new();
+        for _ in 0..5 {
+            seen.push((
+                form.value(Field::GrowthBurst, Locale::En, &[]),
+                form.config(&[]).reproduction.growth.burst,
+            ));
+            form.adjust(Field::GrowthBurst, Step::Up, 0);
+        }
+        assert_eq!(
+            seen,
+            [
+                ("1".to_owned(), Burst::One),
+                ("2".to_owned(), Burst::Several(2)),
+                ("3".to_owned(), Burst::Several(3)),
+                ("random, 1 to 3".to_owned(), Burst::UpTo(3)),
+                ("1".to_owned(), Burst::One),
+            ],
+            "and round again"
+        );
+        form.adjust(Field::GrowthBurst, Step::Down, 0);
+        form.adjust(Field::GrowthBurst, Step::Down, 0);
+        assert_eq!(
+            form.value(Field::GrowthBurst, Locale::De, &[]),
+            "zufällig, 1 bis 3",
+            "backwards from one is the random choice, in German"
+        );
+        for _ in 0..200 {
+            form.adjust(Field::GrowthChance, Step::Down, 0);
+        }
+        assert_eq!(form.value(Field::GrowthChance, Locale::En, &[]), "0", "the chance stops at 0");
+        for _ in 0..200 {
+            form.adjust(Field::GrowthChance, Step::Up, 0);
+        }
+        assert_eq!(form.value(Field::GrowthChance, Locale::En, &[]), "100", "and at 100");
+    }
+
+    #[test]
+    fn ancestry_cycles_through_off_note_and_tree() {
+        let mut form = form();
+        let mut seen = Vec::new();
+        for _ in 0..3 {
+            seen.push(form.value(Field::Ancestry, Locale::En, &[]));
+            form.adjust(Field::Ancestry, Step::Up, 0);
+        }
+        assert_eq!(seen, ["note per Evoly", "family tree (larger saves)", "off"], "upwards");
+        assert_eq!(form.config(&[]).ancestry, AncestryRecord::Note, "and round to the note again");
+        form.adjust(Field::Ancestry, Step::Down, 0);
+        assert_eq!(form.config(&[]).ancestry, AncestryRecord::Off, "downwards");
+        form.adjust(Field::Ancestry, Step::Down, 0);
+        assert_eq!(form.config(&[]).ancestry, AncestryRecord::Tree, "the tree");
+        form.adjust(Field::Ancestry, Step::Down, 0);
+        assert_eq!(form.value(Field::Ancestry, Locale::De, &[]), "Notiz je Evoly", "in German");
     }
 }

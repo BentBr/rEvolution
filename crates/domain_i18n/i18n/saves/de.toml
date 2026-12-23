@@ -3,7 +3,7 @@
 # {0}, {1}, ... are filled in by the game; every language uses the same ones.
 
 no_saves = "Noch keine gespeicherten Experimente"
-save_entry = "{0} - Generation {1} (v{2})"
+save_entry = "{0} - Generation {1} (v{2}, {3})"
 paused_title = "Pausiert"
 resume = "Weiter"
 save_experiment = "Experiment speichern"
@@ -11,7 +11,7 @@ main_menu = "Hauptmenü"
 name_label = "Name: {0}_"
 name_hint = "Namen eingeben, Enter speichert, Esc bricht ab"
 save = "Speichern"
-saved = "Gespeichert als \"{0}\""
+saved = "Gespeichert als \"{0}\" ({1})"
 save_failed = "Speichern fehlgeschlagen: {0}"
 load_failed = "Laden fehlgeschlagen: {0}"
 name_required = "Ein Name wird benötigt"

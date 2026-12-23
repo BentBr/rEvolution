@@ -8,6 +8,7 @@
 mod cli;
 mod headless;
 mod lab;
+mod lineage;
 mod plugins;
 mod session;
 mod shell;

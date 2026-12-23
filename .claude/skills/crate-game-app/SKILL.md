@@ -22,9 +22,10 @@ it. It contains **no rules of evolution**.
 | `crates/game_app/src/shell/rows.rs` | `Shell::panel()`: what each screen shows as `Row`s (title, text, button, stepper). |
 | `crates/game_app/src/shell/creator.rs` | `Creator`: draft, `Tool`, the name being edited, press / drag / release, `load`. |
 | `crates/game_app/src/shell/notice.rs` | `Notice` (one-line messages), `flaw_text`, the reserved built-in habitat names. |
-| `crates/game_app/src/shell/awards.rs` | The achievements screen; achievement -> title and text. |
+| `crates/game_app/src/shell/awards.rs` | The achievements screen with dates, the reset question; achievement -> title and text. |
 | `crates/game_app/src/texts.rs` | HUD texts: counters, census, inspector, fast-forward, compass heading. |
-| `crates/game_app/src/session.rs` | Save / load of the lab and of habitats through the library; `unlock` for achievements. |
+| `crates/game_app/src/lineage.rs` | The inspector's lines about descent: the note, the genome lines, one ancestor of the family tree. |
+| `crates/game_app/src/session.rs` | Save / load of the lab and of habitats through the library; `unlock` for achievements (stamped with a passed-in moment). |
 
 ## Bevy side (thin)
 
@@ -37,7 +38,7 @@ it. It contains **no rules of evolution**.
 | `crates/game_app/src/plugins/effects.rs` | Carries out `Effect`s: start, load, save, settings, quit. |
 | `crates/game_app/src/plugins/playback.rs` | Fixed-rate ticking, keys (Space, 1-5, 6), fast-forward. |
 | `crates/game_app/src/plugins/creator.rs` | Mouse press / drag / release for the creator. |
-| `crates/game_app/src/plugins/awards.rs` | Checks the chronicle once per generation, announces unlocks. |
+| `crates/game_app/src/plugins/awards.rs` | Checks the chronicle once per generation, announces unlocks; the only place that reads the wall clock (`now`). |
 | `crates/game_app/src/plugins/view.rs` | Camera and its `framing` (the creator canvas sits below the tool bar), the stage (habitat or draft), Evoly sprites, selection by click. |
 | `crates/game_app/src/plugins/hud.rs` | Four text blocks (`Slot`) fed by `texts.rs`. |
 | `crates/game_app/src/plugins/screenshot.rs` | `--screenshot FILE`: capture the window, then exit. |

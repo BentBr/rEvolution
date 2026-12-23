@@ -28,8 +28,10 @@ cargo test -p <crate>                                # one crate
 
 ## Gates
 
-- **No CI yet: `scripts/gate.sh` is the gate** - fmt check, clippy, all tests, `cargo machete`,
-  file size. The pre-push hook runs it. That is intended. Never `--no-verify`.
+- **`scripts/gate.sh` is the gate** - fmt check, clippy, all tests, `cargo machete`, file
+  size. The pre-push hook runs it locally; CI (`.github/workflows/ci.yml`) runs the same
+  script on macOS and Windows for every pull request and every push to `main`. A change counts
+  as tested once CI is green. Never `--no-verify`.
 - Clippy: `cargo clippy --workspace --all-targets --all-features -- -D warnings`. Lint levels
   live in `[workspace.lints]` in `Cargo.toml`; do not add `-D clippy::pedantic`/`nursery` on
   the command line (it would override that table).
@@ -50,6 +52,7 @@ cargo test -p <crate>                                # one crate
 | `domain_chronicle` | per-generation records, long-run measurements (pure) |
 | `domain_achievements` | achievement ids and unlock rules (pure) |
 | `domain_census` | average and range of traits in a group of genomes (pure) |
+| `domain_ancestry` | where an Evoly comes from: a note per Evoly, an optional family tree (pure) |
 | `domain_i18n` | every text of the window, English and German (pure) |
 | `domain_experiment` | settings and the generation loop (pure) |
 | `infra_persistence` | versioned saves, custom habitats, settings (I/O, no engine) |
@@ -124,7 +127,8 @@ do not pick silently. Build order: `docs/concept/11-roadmap.md`.
 - Conventional Commits (`type(scope): subject`, enforced by `.githooks/commit-msg`); details
   in the `git` skill. No `Co-Authored-By` or other AI attribution in commits or PRs.
 - Never commit or push unless asked. Leave changes in the working tree for review.
-- While there is no CI, work happens directly on `main` (no feature branches); see the `git` skill.
+- Work happens on `type/kebab-name` branches and reaches `main` through a pull request with
+  green CI; see the `git` skill.
 - Be precise and brief. Lead with the result; say what you did, did not do, or are unsure of.
 - Use the latest stable dependencies; after a major bump verify APIs instead of trusting old
   examples.

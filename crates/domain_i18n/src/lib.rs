@@ -9,10 +9,14 @@
 //! missing, no entry is left over and placeholders agree across languages.
 
 mod catalog;
+mod date;
 mod messages;
+mod size;
 
+pub use date::{DateTime, InvalidDateTime};
 pub use messages::Msg;
 use serde::{Deserialize, Serialize};
+pub use size::size;
 
 /// A language the game can be shown in.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]

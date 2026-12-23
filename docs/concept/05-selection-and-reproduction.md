@@ -110,6 +110,46 @@ on evolution takes over. The count of extinctions before first success is itself
 An alternative ending — the experiment simply **ends** at extinction ("hardcore") — is
 [planned M5] as a setting.
 
+## Growing genomes: gene duplication [built]
+
+Optional (off by default): genomes start with few motor genes and may grow up to a limit.
+
+- Gaining genes is a mutation of the individual, not a schedule. Each mutating child (never
+  the heir) gains genes with the chance set for the experiment - as long as its genome is
+  below the limit.
+- A gained gene is a **copy of one of its own genes**, chosen at random and inserted right
+  behind the original. At first this only lengthens one piece of behaviour; afterwards the
+  copy mutates on its own, which is what gives the genome a new degree of freedom.
+- How many at once is a setting: one, a fixed number, or a random number.
+- Genomes of different length live side by side; whether the longer one is worth it is
+  decided by the cull alone. Nothing steers which gene is copied or who gains one.
+- Switched off, or at the limit, no random number is drawn for it: experiments without
+  growth replay exactly as before.
+- The ancestry note of such a child says how many genes it gained instead of naming changed
+  genes (the positions no longer line up with the parent's).
+
+## Ancestry [built]
+
+Clonal reproduction gives every Evoly exactly one parent, so every line leads back to exactly
+one founder. How much of that is remembered is a setting; none of it is ever read by the
+simulation, so recording it cannot change an experiment.
+
+- **Off**: nothing.
+- **Note per Evoly** (default): each Evoly carries the number of its founder, the number of
+  births between them, how many of those births changed the genome, and what its own birth
+  changed. The note has a fixed size of 16 bytes however long the experiment runs.
+- **Family tree**: in addition every ancestor of the living Evolies is kept with its genome.
+  A line that dies out is forgotten at once, and a run of exact copies (heir after heir) is
+  one entry that names the generations it spans. So the tree grows only with changes that
+  survive: while a population still adapts, by some entries per generation; once its gene
+  pool is frozen, not at all. Measured: 3 000 generations on The Wall, 100 Evolies - 144
+  entries, the compressed save 18 kB instead of 13 kB. Without folding the copies the same
+  save was several megabytes.
+
+Founders are numbered in birth order; an extinction ends all lines, and the recolonising
+founders start new ones at 1. An experiment saved without ancestry has none: it is never made
+up afterwards.
+
 ## Sexual reproduction [open]
 
 Recombination (two parents, crossover of motor programmes) would let two partial solutions

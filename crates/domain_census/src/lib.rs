@@ -26,6 +26,10 @@ pub struct LocusSpread {
     pub north: Spread,
     /// Share of the lifespan this gene is expressed for, `0.0..=1.0`.
     pub share: Spread,
+    /// How many genomes of the group have a gene at this locus at all. Genomes
+    /// can differ in length; the spreads describe the carriers only.
+    #[serde(default)]
+    pub carriers: u32,
 }
 
 /// The traits of a group of genomes, summarised.
@@ -68,19 +72,22 @@ impl Census {
     #[must_use]
     pub fn of<'a>(genomes: impl IntoIterator<Item = &'a Genome>) -> Option<Self> {
         let group: Vec<&Genome> = genomes.into_iter().collect();
-        let first = group.first()?;
+        let longest = group.iter().map(|g| g.motor().len()).max()?;
         let counted = count(group.len());
         let trait_spread =
             |read: fn(&Genome) -> f32| Tally::of(group.iter().map(|g| read(g))).spread(counted);
-        let loci = (0..first.motor().len())
+        let loci = (0..longest)
             .map(|locus| {
+                let carrying = || group.iter().filter(move |g| g.motor().len() > locus);
                 let thrusts = || {
-                    group.iter().filter_map(move |g| g.motor().get(locus)).map(|gene| gene.thrust())
+                    carrying().filter_map(move |g| g.motor().get(locus)).map(|gene| gene.thrust())
                 };
+                let carriers = count(carrying().count());
                 LocusSpread {
-                    east: Tally::of(thrusts().map(|thrust| thrust.x)).spread(counted),
-                    north: Tally::of(thrusts().map(|thrust| thrust.y)).spread(counted),
-                    share: Tally::of(group.iter().map(|g| g.span_share(locus))).spread(counted),
+                    east: Tally::of(thrusts().map(|thrust| thrust.x)).spread(carriers),
+                    north: Tally::of(thrusts().map(|thrust| thrust.y)).spread(carriers),
+                    share: Tally::of(carrying().map(|g| g.span_share(locus))).spread(carriers),
+                    carriers,
                 }
             })
             .collect();
@@ -182,5 +189,30 @@ mod tests {
         }
         let shares: f32 = census.loci.iter().map(|locus| locus.share.mean).sum();
         assert!(close(shares, 1.0), "mean shares add up to the whole lifespan, got {shares}");
+    }
+
+    #[test]
+    fn genomes_of_different_length_are_described_by_who_carries_each_gene() {
+        use domain_genetics::LocusCount;
+        let mut prng = Prng::from_seed(21);
+        let short = Genome::random(LocusCount::new(2), &mut prng);
+        let long = Genome::random(LocusCount::new(4), &mut prng);
+        for group in [vec![&short, &long, &short], vec![&long, &short, &short]] {
+            let census = Census::of(group).unwrap();
+            assert_eq!(census.loci.len(), 4, "as many loci as the longest genome, in any order");
+            assert_eq!(
+                census.loci.iter().map(|locus| locus.carriers).collect::<Vec<_>>(),
+                [3, 3, 1, 1],
+                "everybody has the first two genes, one genome the last two"
+            );
+            let rare = census.loci[3];
+            let gene = long.motor()[3].thrust();
+            assert_eq!(
+                (rare.east.min, rare.east.mean, rare.east.max),
+                (gene.x, gene.x, gene.x),
+                "a gene only one carries is described by that one, not averaged over all"
+            );
+            assert_eq!(rare.share.mean, long.span_share(3), "its share of life as well");
+        }
     }
 }

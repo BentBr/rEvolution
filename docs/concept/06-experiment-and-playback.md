@@ -12,12 +12,16 @@ An experiment is fully defined by these values. Same values → same history.
 | **Seed** | 1 | any number | [built] |
 | **Habitat** | The Wall | Open Plain, The Mire, The Wall, Chicane, any saved custom habitat | [built] |
 | **Lifespan** | 20 s | 5–120 s in the setup screen | [built] |
-| **Locus count** (degrees of freedom) | 4 | 1–16 | [built] |
+| **Locus count at start** (degrees of freedom) | 4 | 1–16 | [built] |
+| **Locus count at most** | same as at start (no growth) | start–16 | [built] |
+| **Chance of a new gene per birth** | 5 % | 0–100 %; only matters when genomes may grow | [built] |
+| **Genes gained at once** | 1 | 1, 2, 3, or a random number from 1 to 3 | [built] |
 | **Founders** | 100 | 10–1000 in the setup screen | [built] |
 | **Carrying capacity K** | 100 | 10–2000; never below the founders | [built] |
 | **Fecundity cap** (max brood) | 4 | 1–8: how fast a population grows back | [built] |
 | **Mutation rate** | 10 % | 0–100 % | [built] |
 | **Mutation step** | 5 % | 0–50 % | [built] |
+| **Ancestry** | note per Evoly | off / note per Evoly / family tree ([heredity](05-selection-and-reproduction.md)) | [built] |
 | **On extinction** | recolonise | recolonise / end | recolonise [built], end [planned M5] |
 | Predation, crowding | off | off / on | [planned M3] |
 
@@ -64,10 +68,16 @@ drawn every frame. Pause with Space, speeds on keys 1–5.
 **Click an Evoly** to inspect it [built]: its number, position, whether it is roaming or in
 the refuge (and since when), what it is doing right now (which gene is expressed, its heading
 and pace, whether an impediment slows it), its three traits and its whole motor programme.
+With ancestry recorded it also shows where the Evoly comes from: the founder of its line, how
+many generations the line is long, how many of those births mutated, and what its own birth
+changed (which genes, the temperament, or nothing: an exact copy). With the family tree kept,
+arrow up and down step back through its ancestors one by one, each with its whole genome and
+what its birth changed, down to the founder.
 
 The **overall state** is shown next to the counters [built]: for the living population, and
 for the survivors of the last cull, the average and the lowest and highest value of every
-trait and of every motor gene - the range of genomes that made it.
+trait and of every motor gene - the range of genomes that made it. Where genomes differ in
+length, a gene's line says how many have it, and its numbers describe those only.
 
 The counters [built]: generation of the current lineage, tick, population, how many are in
 the refuge now, the last result, the **highest survivor count so far**, extinctions,
@@ -115,8 +125,13 @@ the previous), but *replicate experiments* with different seeds can — see
   replaces that save. The whole experiment is written, including the generation on screen at
   its current tick and the position of the random stream: a loaded experiment continues
   exactly as the unsaved one would have.
-- **Load** from the main menu: the list shows name, generations and the game version that
-  wrote the save.
+- **Load** from the main menu: the list shows name, generations, the game version that
+  wrote the save and the size of the file on disk. Saving reports the size as well.
+- **Format**: a saved experiment is gzip-compressed JSON (`name.json.gz`), roughly a tenth of
+  the plain text. JSON stays because it tolerates fields added by later versions (a compact
+  binary layout would not) and can be read with any tool after unpacking. Plain `.json` saves
+  of earlier versions still load; saving again under the same name replaces them. Habitats,
+  settings and achievements are small and stay plain JSON.
 - **Versioning**: every file records its save format number and the game version. The game
   version is the workspace version that release-please maintains
   (`release-please-config.json`). A file in another format is refused with a message naming
@@ -125,6 +140,7 @@ the previous), but *replicate experiments* with different seeds can — see
   Windows and in `~/.local/share/rEvolution` on Linux - or in the folder given with
   `--data-dir`. Inside: `saves/`, `habitats/`, `settings.json`, `achievements.json`. The load
   screen names the folder.
-- `--headless N --save file.json` writes the same kind of file; it can be loaded in the game.
+- `--headless N --save file.json` writes the same kind of file (compressed when the name ends
+  in `.gz`); it can be loaded in the game.
 
 Planned [M4]: migrating old formats instead of refusing them, settings presets, personal bests.

@@ -108,7 +108,7 @@ git config core.hooksPath .githooks   # once per clone: commit-msg + pre-push ho
 
 | Script | Purpose |
 |---|---|
-| `scripts/gate.sh` | the local quality gate (there is no CI yet) |
+| `scripts/gate.sh` | the quality gate: run locally and by CI on macOS and Windows |
 | `scripts/coverage.sh` | `cargo llvm-cov` wrapper: exclusions and threshold in one place |
 | `scripts/check-file-size.sh` | source files: soft 300 / hard 500 lines |
 
@@ -119,6 +119,7 @@ crates/
   domain_math  domain_prng  domain_genetics  domain_habitat      pure rules of the game:
   domain_simulation  domain_selection  domain_chronicle          no engine, no I/O,
   domain_achievements  domain_census  domain_experiment          deterministic
+  domain_ancestry
   domain_i18n                                                    texts, English + German
   infra_persistence                                              saves, habitats, settings
   game_app                                                       Bevy window, menus, HUD, CLI

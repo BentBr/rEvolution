@@ -7,9 +7,10 @@ use std::path::PathBuf;
 use domain_achievements::AchievementId;
 use domain_experiment::{Experiment, ExperimentConfig};
 use domain_habitat::HabitatId;
-use domain_i18n::Locale;
+use domain_i18n::{DateTime, Locale};
 use infra_persistence::{
-    GAME_VERSION, Library, PersistenceError, SAVE_FORMAT, SaveGame, Settings, load, save, summary,
+    GAME_VERSION, Library, PersistenceError, SAVE_FORMAT, SaveGame, Settings, Unlocked, load, save,
+    summary,
 };
 
 /// A unique scratch folder per test, removed when the guard drops.
@@ -165,13 +166,76 @@ fn an_unwritable_path_is_an_io_error() {
 }
 
 #[test]
+fn saved_experiments_are_compressed_and_say_how_big_they_are() {
+    let scratch = Scratch::new("compressed");
+    let library = Library::new(&scratch.0);
+    let game = sample("Big");
+    let path = library.save_game(&game).expect("save");
+    let packed = fs::read(&path).expect("read");
+    assert_eq!(packed.get(..2), Some([0x1f_u8, 0x8b].as_slice()), "a gzip file");
+    save(&scratch.file("plain.json"), &game).expect("plain save");
+    let plain = fs::metadata(scratch.file("plain.json")).expect("metadata").len();
+    let on_disk = fs::metadata(&path).expect("metadata").len();
+    assert!(
+        on_disk.saturating_mul(3) < plain,
+        "at most a third of the plain file: {on_disk} of {plain} bytes"
+    );
+    assert_eq!(load(&path).expect("load"), Some(game), "and it reads back unchanged");
+    let listed = library.games().expect("list");
+    assert_eq!(listed.len(), 1, "one save");
+    assert_eq!(listed[0].1.bytes, on_disk, "the listing knows the size on disk");
+    assert_eq!(
+        summary(&scratch.file("plain.json")).expect("summary").map(|found| found.bytes),
+        Some(plain),
+        "of a plain file as well"
+    );
+}
+
+#[test]
+fn a_save_from_before_compression_still_loads_and_is_replaced_by_the_next_save() {
+    let scratch = Scratch::new("legacy");
+    let library = Library::new(&scratch.0);
+    fs::create_dir_all(scratch.0.join("saves")).expect("folder");
+    let old = scratch.0.join("saves/old-run.json");
+    save(&old, &sample("Old run")).expect("plain save, as earlier versions wrote it");
+    let listed = library.games().expect("list");
+    assert_eq!(listed.len(), 1, "the plain save is listed");
+    assert_eq!(load(&listed[0].0).expect("load"), Some(sample("Old run")), "and loads");
+    let path = library.save_game(&sample("Old run")).expect("save again");
+    assert!(path.ends_with("saves/old-run.json.gz"), "now compressed: {}", path.display());
+    assert!(!old.exists(), "the plain file does not stay behind as a second entry");
+    assert_eq!(library.games().expect("list").len(), 1, "still one save");
+}
+
+#[test]
+fn a_damaged_compressed_file_is_an_error_not_a_crash() {
+    let scratch = Scratch::new("damaged");
+    let library = Library::new(&scratch.0);
+    let path = library.save_game(&sample("Cut")).expect("save");
+    let bytes = fs::read(&path).expect("read");
+    fs::write(&path, bytes.get(..bytes.len() / 2).expect("half")).expect("write");
+    assert!(
+        matches!(load(&path), Err(PersistenceError::Damaged(_))),
+        "a file cut in half: {:?}",
+        load(&path)
+    );
+    fs::write(&path, [0xff_u8, 0xfe, 0x00]).expect("write");
+    assert!(
+        matches!(load(&path), Err(PersistenceError::Damaged(_))),
+        "bytes that are no text: {:?}",
+        load(&path)
+    );
+    assert!(library.games().expect("list").is_empty(), "the listing leaves it out");
+}
+
+#[test]
 fn the_library_lists_named_saves_and_skips_broken_files() {
     let scratch = Scratch::new("library");
     let library = Library::new(&scratch.0);
     assert!(library.games().expect("empty library").is_empty(), "nothing saved yet");
     let path = library.save_game(&sample("Wall Run #2")).expect("save");
     assert!(
-        path.ends_with("saves/wall-run-2.json"),
+        path.ends_with("saves/wall-run-2.json.gz"),
         "file name from the save name: {}",
         path.display()
     );
@@ -238,16 +302,46 @@ fn settings_default_until_saved() {
 fn unlocked_achievements_are_remembered_across_experiments() {
     let scratch = Scratch::new("achievements");
     let library = Library::new(scratch.0.join("fresh"));
-    assert_eq!(library.achievements(), BTreeSet::new(), "nothing unlocked before the first save");
-    let unlocked = BTreeSet::from([AchievementId::Abiogenesis, AchievementId::Century]);
+    assert_eq!(library.achievements(), Unlocked::new(), "nothing unlocked before the first save");
+    let moment = DateTime::new(2026, 12, 23, 18, 4, 11);
+    assert!(moment.is_some(), "a valid moment");
+    let unlocked =
+        Unlocked::from([(AchievementId::Abiogenesis, moment), (AchievementId::Century, None)]);
     library.save_achievements(&unlocked).expect("save");
     assert_eq!(library.achievements(), unlocked, "read back as stored");
+    let stored = fs::read_to_string(scratch.0.join("fresh/achievements.json")).expect("read");
+    assert!(
+        stored.contains("\"Abiogenesis\":\"2026-12-23T18:04:11\""),
+        "date and time are in the file, readable: {stored}"
+    );
+    library.save_achievements(&Unlocked::new()).expect("reset");
+    assert_eq!(library.achievements(), Unlocked::new(), "an empty set removes them all");
     fs::write(scratch.0.join("fresh/achievements.json"), "garbage").expect("write");
-    assert_eq!(library.achievements(), BTreeSet::new(), "an unreadable file counts as none");
+    assert_eq!(library.achievements(), Unlocked::new(), "an unreadable file counts as none");
     let blocked = Library::new(scratch.file("fresh/achievements.json"));
     assert!(
         matches!(blocked.save_achievements(&unlocked), Err(PersistenceError::Io(_))),
         "a folder that cannot be created is an I/O error"
+    );
+}
+
+#[test]
+fn achievements_stored_without_moments_are_still_read() {
+    let scratch = Scratch::new("plain-achievements");
+    let library = Library::new(&scratch.0);
+    let old = r#"{"format":1,"achievements":["Abiogenesis","MassExtinction"]}"#;
+    fs::write(scratch.file("achievements.json"), old).expect("write");
+    assert_eq!(
+        library.achievements(),
+        Unlocked::from([(AchievementId::Abiogenesis, None), (AchievementId::MassExtinction, None)]),
+        "the first way of storing them is understood; the moment is unknown"
+    );
+    let wrong = r#"{"format":1,"achievements":{"Abiogenesis":"some day"}}"#;
+    fs::write(scratch.file("achievements.json"), wrong).expect("write");
+    assert_eq!(
+        library.achievements(),
+        Unlocked::new(),
+        "a moment that is none counts as unreadable"
     );
 }
 

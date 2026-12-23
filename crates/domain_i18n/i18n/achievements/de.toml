@@ -4,8 +4,13 @@
 
 achievements_count = "{0} von {1} freigeschaltet"
 achievement_entry = "{0} - {1}"
+achievement_entry_dated = "{0} - {1} ({2})"
 achievement_hidden = "??? - noch nicht freigeschaltet"
 achievement_unlocked = "Erfolg freigeschaltet: {0}"
+achievements_reset = "Erfolge zurücksetzen"
+achievements_reset_confirm = "Das entfernt alle freigeschalteten Erfolge. Es kann nicht rückgängig gemacht werden."
+achievements_reset_yes = "Ja, zurücksetzen"
+achievements_reset_done = "Erfolge zurückgesetzt"
 abiogenesis_title = "Abiogenese"
 abiogenesis_text = "Die erste Generation abschließen"
 first_refuge_title = "Erste Zuflucht"

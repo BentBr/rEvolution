@@ -3,7 +3,7 @@
 use domain_achievements::AchievementId;
 use domain_i18n::Msg;
 
-use super::{Row, Shell};
+use super::{Row, Screen, Shell, UiAction};
 
 /// Title and description of an achievement.
 pub(super) const fn texts(id: AchievementId) -> (Msg, Msg) {
@@ -32,18 +32,33 @@ impl Shell {
             Row::Text(Msg::AchievementsCount.with(self.locale, &[&count[0], &count[1]])),
         ];
         rows.extend(AchievementId::ALL.into_iter().map(|id| {
-            if self.achievements.contains(&id) {
-                let (title, text) = texts(id);
-                Row::Text(
-                    Msg::AchievementEntry
-                        .with(self.locale, &[title.text(self.locale), text.text(self.locale)]),
-                )
-            } else {
-                Row::Text(self.label(Msg::AchievementHidden))
-            }
+            let (title, text) = texts(id);
+            let (title, text) = (title.text(self.locale), text.text(self.locale));
+            Row::Text(match self.achievements.get(&id) {
+                Some(Some(moment)) => Msg::AchievementEntryDated
+                    .with(self.locale, &[title, text, &moment.localized(self.locale)]),
+                // Unlocked before moments were recorded.
+                Some(None) => Msg::AchievementEntry.with(self.locale, &[title, text]),
+                None => self.label(Msg::AchievementHidden),
+            })
         }));
+        if !self.achievements.is_empty() {
+            rows.push(
+                self.button(Msg::AchievementsReset, UiAction::Open(Screen::AchievementsReset)),
+            );
+        }
         rows.push(self.back());
         rows
+    }
+
+    /// The question before every unlocked achievement is removed.
+    pub(super) fn achievement_reset_rows(&self) -> Vec<Row> {
+        vec![
+            Row::Title(self.label(Msg::AchievementsReset)),
+            Row::Text(self.label(Msg::AchievementsResetConfirm)),
+            self.button(Msg::AchievementsResetYes, UiAction::ResetAchievements),
+            self.back(),
+        ]
     }
 }
 
@@ -54,13 +69,12 @@ mod tests {
     use domain_experiment::ExperimentConfig;
     use domain_i18n::Locale;
 
-    use super::super::Screen;
     use super::*;
 
     fn shell(unlocked: &[AchievementId]) -> Shell {
         let mut shell = Shell::new(Locale::En, &ExperimentConfig::default());
         shell.screen = Screen::Achievements;
-        shell.achievements = unlocked.iter().copied().collect();
+        shell.achievements = unlocked.iter().map(|id| (*id, None)).collect();
         shell
     }
 
@@ -133,5 +147,52 @@ mod tests {
             }
             assert_eq!(title.text(Locale::En), id.title(), "the English title matches the domain");
         }
+    }
+
+    #[test]
+    fn an_unlocked_achievement_shows_when_in_the_way_the_language_writes_dates() {
+        let mut shell = shell(&[]);
+        let moment = domain_i18n::DateTime::new(2026, 12, 23, 18, 4, 11);
+        shell.achievements.insert(AchievementId::Abiogenesis, moment);
+        assert_eq!(
+            lines(&shell).get(1).map(String::as_str),
+            Some("Abiogenesis - Finish the first generation (23/12/2026 18:04)"),
+            "English: day/month/year"
+        );
+        shell.locale = Locale::De;
+        assert_eq!(
+            lines(&shell).get(1).map(String::as_str),
+            Some("Abiogenese - Die erste Generation abschließen (23.12.2026 18:04)"),
+            "German: day.month.year"
+        );
+    }
+
+    #[test]
+    fn reset_is_offered_only_when_there_is_something_to_reset_and_asks_first() {
+        let labels = |shell: &Shell| -> Vec<String> {
+            shell
+                .panel()
+                .rows
+                .into_iter()
+                .filter_map(|row| if let Row::Button(label, _) = row { Some(label) } else { None })
+                .collect()
+        };
+        assert_eq!(labels(&shell(&[])), ["Back"], "nothing unlocked, nothing to reset");
+        let mut some = shell(&[AchievementId::Century]);
+        assert_eq!(labels(&some), ["Reset achievements", "Back"], "the button appears");
+        assert!(
+            some.panel().rows.contains(&Row::Button(
+                "Reset achievements".to_owned(),
+                UiAction::Open(Screen::AchievementsReset)
+            )),
+            "it opens the question, it does not reset by itself"
+        );
+        some.screen = Screen::AchievementsReset;
+        assert_eq!(labels(&some), ["Yes, reset", "Back"], "yes or back");
+        assert!(
+            lines(&some).iter().any(|line| line.contains("cannot be undone")),
+            "the question says what is at stake: {:?}",
+            lines(&some)
+        );
     }
 }

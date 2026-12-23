@@ -67,7 +67,9 @@ messages! {
     ];
     "setup" => [
         SetupTitle, StartExperiment, FieldHabitat, FieldSeed, FieldFounders, FieldCapacity,
-        FieldBrood, FieldLoci, FieldLifespan, FieldMutationRate, FieldMutationStep,
+        FieldBrood, FieldLoci, FieldLociLimit, FieldGrowthChance, FieldGrowthBurst, GrowthRandom,
+        FieldLifespan, FieldMutationRate, FieldMutationStep, FieldAncestry,
+        AncestryOff, AncestryNote, AncestryTree,
         HabitatOpenPlain, HabitatTheMire, HabitatTheWall, HabitatChicane,
     ];
     "saves" => [
@@ -75,7 +77,8 @@ messages! {
         Save, Saved, SaveFailed, LoadFailed, NameRequired, DataFolder,
     ];
     "achievements" => [
-        AchievementsCount, AchievementEntry, AchievementHidden, AchievementUnlocked,
+        AchievementsCount, AchievementEntry, AchievementEntryDated, AchievementHidden, AchievementUnlocked,
+        AchievementsReset, AchievementsResetConfirm, AchievementsResetYes, AchievementsResetDone,
         AbiogenesisTitle, AbiogenesisText, FirstRefugeTitle, FirstRefugeText,
         MassExtinctionTitle, MassExtinctionText, BottleneckTitle, BottleneckText,
         LazarusTaxonTitle, LazarusTaxonText, TotalAdaptationTitle, TotalAdaptationText,
@@ -89,11 +92,13 @@ messages! {
     ];
     "census" => [
         CensusPopulation, CensusSurvivors, CensusNoSurvivors, TraitVigor, TraitAggression,
-        TraitAltruism, TraitLine, LocusLine,
+        TraitAltruism, TraitLine, LocusLine, LocusCarriers,
     ];
     "inspector" => [
         InspectHint, InspectTitle, InspectPosition, StatusRoaming, StatusSheltered,
-        InspectAction, InspectImpeded, InspectGene, HeadingRest, HeadingN, HeadingNE, HeadingE,
+        InspectAction, InspectImpeded, InspectFounder, InspectLineage, InspectBirthCopy,
+        InspectBirthChanged, InspectChangedGene, InspectChangedTemperament,
+        InspectGained, InspectAncestorsHint, InspectAncestor, InspectAncestorCopies, InspectGene, HeadingRest, HeadingN, HeadingNE, HeadingE,
         HeadingSE, HeadingS, HeadingSW, HeadingW, HeadingNW,
     ];
     "fast_forward" => [
@@ -104,5 +109,8 @@ messages! {
         CreatorClear, CreatorLoad, CreatorEditing, BuiltIn, NameReserved, CreatorSave,
         CreatorHint, CreatorValid, FlawOutside, FlawTooSmall, FlawOverlap, FlawWalledIn,
         FlawThin, HabitatSaved,
+    ];
+    "formats" => [
+        DateTime, DecimalPoint, SizeBytes, SizeKilobytes, SizeMegabytes,
     ];
 }

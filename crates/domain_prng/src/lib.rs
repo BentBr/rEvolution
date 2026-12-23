@@ -61,6 +61,15 @@ impl Prng {
         (high - low).mul_add(self.unit(), low)
     }
 
+    /// A whole number in `0..bound`; `0` when `bound` is `0`.
+    ///
+    /// Integer arithmetic only, so it is the same on every machine. The remainder
+    /// favours low numbers by less than one part in four billion.
+    pub fn below(&mut self, bound: u32) -> u32 {
+        let drawn = self.next_u64().checked_rem(u64::from(bound)).unwrap_or(0);
+        u32::try_from(drawn).unwrap_or(0)
+    }
+
     /// `true` with the given probability (`<= 0` never, `>= 1` always).
     pub fn chance(&mut self, probability: f32) -> bool {
         self.unit() < probability
@@ -168,5 +177,24 @@ mod tests {
         let mut parent = Prng::from_seed(5);
         let mut child = parent.fork();
         assert_ne!(parent.next_u64(), child.next_u64(), "fork must not mirror the parent");
+    }
+
+    #[test]
+    fn below_stays_under_its_bound_and_reaches_every_number() {
+        let mut prng = Prng::from_seed(3);
+        let mut seen = [0_u32; 5];
+        for _ in 0..5000 {
+            let drawn = prng.below(5);
+            assert!(drawn < 5, "{drawn} is not below 5");
+            seen[usize::try_from(drawn).unwrap()] += 1;
+        }
+        assert!(seen.iter().all(|count| (850..=1150).contains(count)), "evenly spread: {seen:?}");
+        assert_eq!(prng.below(1), 0, "below one there is only zero");
+        assert_eq!(prng.below(0), 0, "an empty range gives zero instead of failing");
+        assert_eq!(
+            Prng::from_seed(8).below(1000),
+            Prng::from_seed(8).below(1000),
+            "the same seed draws the same number"
+        );
     }
 }

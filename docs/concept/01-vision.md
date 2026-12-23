@@ -60,5 +60,5 @@ part toy, part lab bench. Sessions range from "watch three generations at 1×" t
 ## Platforms
 
 macOS and Windows desktop, built with Bevy. Developed on macOS; the Windows build is done by
-checking the repository out there. No CI for now — the local gate is the gate
+checking the repository out there. CI runs the gate on both systems
 ([architecture](10-architecture.md)).

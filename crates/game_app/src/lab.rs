@@ -50,6 +50,8 @@ pub(crate) struct Lab {
     /// Census of the generation on screen. Genomes do not change within a lifespan.
     population: Option<Census>,
     selected: Option<usize>,
+    /// How many generations back the inspector looks: 0 is the selected Evoly itself.
+    ancestor: usize,
 }
 
 fn census_of(generation: &Generation) -> Option<Census> {
@@ -70,7 +72,7 @@ impl Lab {
     ) -> Self {
         let generation = in_progress.unwrap_or_else(|| experiment.begin());
         let population = census_of(&generation);
-        Self { id, experiment, generation, population, selected: None }
+        Self { id, experiment, generation, population, selected: None, ancestor: 0 }
     }
 
     pub(crate) const fn id(&self) -> u32 {
@@ -97,6 +99,7 @@ impl Lab {
     fn enter(&mut self, generation: Generation) {
         self.population = census_of(&generation);
         self.selected = None;
+        self.ancestor = 0;
         self.generation = generation;
     }
 
@@ -148,6 +151,7 @@ impl Lab {
             let (dx, dy) = (evoly.position().x - point.x, evoly.position().y - point.y);
             dx.mul_add(dx, dy * dy)
         };
+        self.ancestor = 0;
         self.selected = self
             .generation
             .evolies()
@@ -157,6 +161,25 @@ impl Lab {
             .filter(|(_, distance)| *distance <= reach * reach)
             .min_by(|a, b| a.1.total_cmp(&b.1))
             .map(|(index, _)| index);
+    }
+
+    /// How many generations back the inspector looks: 0 is the selected Evoly itself.
+    pub(crate) const fn ancestor(&self) -> usize {
+        self.ancestor
+    }
+
+    /// Looks one ancestor further back (`older`) or one step towards the selected
+    /// Evoly again. Needs a selection and a family tree; stops at both ends.
+    pub(crate) fn step_ancestor(&mut self, older: bool) {
+        let depth = self
+            .selected
+            .zip(self.experiment.pedigree())
+            .map_or(0, |(index, pedigree)| pedigree.line(index).count());
+        self.ancestor = if older {
+            self.ancestor.saturating_add(1).min(depth)
+        } else {
+            self.ancestor.saturating_sub(1)
+        };
     }
 
     /// The selected Evoly and its index in the generation on screen.

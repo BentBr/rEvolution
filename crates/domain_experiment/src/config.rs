@@ -42,6 +42,19 @@ impl From<HabitatId> for HabitatChoice {
     }
 }
 
+/// How much an experiment remembers about where each Evoly comes from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub enum AncestryRecord {
+    /// Nothing.
+    Off,
+    /// A small note per Evoly: its founder, the length of its line, what changed at birth.
+    #[default]
+    Note,
+    /// The note, and the family tree of everyone alive: every ancestor with its genome.
+    /// Memory and save size grow with every change that survives.
+    Tree,
+}
+
 /// Everything that defines an experiment. Same config, same evolution.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ExperimentConfig {
@@ -54,6 +67,9 @@ pub struct ExperimentConfig {
     /// Length of one generation in simulated seconds.
     pub lifespan_seconds: u32,
     pub reproduction: Reproduction,
+    /// What is remembered about descent. It never influences the evolution itself.
+    #[serde(default)]
+    pub ancestry: AncestryRecord,
 }
 
 impl Default for ExperimentConfig {
@@ -65,6 +81,7 @@ impl Default for ExperimentConfig {
             loci: LocusCount::new(4),
             lifespan_seconds: 20,
             reproduction: Reproduction::default(),
+            ancestry: AncestryRecord::default(),
         }
     }
 }

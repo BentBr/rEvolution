@@ -11,7 +11,9 @@ workspace = true
 
 [dependencies]
 bevy.workspace = true
+chrono.workspace = true
 domain_achievements.workspace = true
+domain_ancestry.workspace = true
 domain_census.workspace = true
 domain_chronicle.workspace = true
 domain_experiment.workspace = true
@@ -22,3 +24,6 @@ domain_math.workspace = true
 domain_selection.workspace = true
 domain_simulation.workspace = true
 infra_persistence.workspace = true
+
+[dev-dependencies]
+domain_prng.workspace = true

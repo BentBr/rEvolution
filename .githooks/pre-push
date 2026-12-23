@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Runs the full local gate before every push. There is no CI yet, so this is
-# the last line of defence: never bypass it.
+# Runs the full local gate before every push, so CI is not the first to find a
+# red build: never bypass it.
 set -e
 exec "$(git rev-parse --show-toplevel)/scripts/gate.sh"

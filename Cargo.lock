@@ -1621,6 +1621,17 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f079e83a288787bcd14a6aea84cee5c87a67c5a3e660c30f557a3d24761b3527"
 
 [[package]]
+name = "chrono"
+version = "0.4.46"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "5431821880927e54cba8ee9780c01a498b96e7ae3e8fc9916bdd85c073c1e8cb"
+dependencies = [
+ "iana-time-zone",
+ "num-traits",
+ "windows-link 0.2.1",
+]
+
+[[package]]
 name = "codespan-reporting"
 version = "0.13.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1920,6 +1931,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "domain_ancestry"
+version = "0.1.0"
+dependencies = [
+ "domain_genetics",
+ "domain_prng",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "domain_census"
 version = "0.1.0"
 dependencies = [
@@ -1941,6 +1962,7 @@ dependencies = [
 name = "domain_experiment"
 version = "0.1.0"
 dependencies = [
+ "domain_ancestry",
  "domain_census",
  "domain_chronicle",
  "domain_genetics",
@@ -1978,6 +2000,7 @@ name = "domain_i18n"
 version = "0.1.0"
 dependencies = [
  "serde",
+ "serde_json",
  "toml",
 ]
 
@@ -2298,7 +2321,9 @@ name = "game_app"
 version = "0.1.0"
 dependencies = [
  "bevy",
+ "chrono",
  "domain_achievements",
+ "domain_ancestry",
  "domain_census",
  "domain_chronicle",
  "domain_experiment",
@@ -2306,6 +2331,7 @@ dependencies = [
  "domain_habitat",
  "domain_i18n",
  "domain_math",
+ "domain_prng",
  "domain_selection",
  "domain_simulation",
  "infra_persistence",
@@ -2459,6 +2485,30 @@ dependencies = [
  "constgebra",
  "glam",
  "tinyvec",
+]
+
+[[package]]
+name = "iana-time-zone"
+version = "0.1.65"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e31bc9ad994ba00e440a8aa5c9ef0ec67d5cb5e5cb0cc7f8b744a35b389cc470"
+dependencies = [
+ "android_system_properties",
+ "core-foundation-sys",
+ "iana-time-zone-haiku",
+ "js-sys",
+ "log",
+ "wasm-bindgen",
+ "windows-core",
+]
+
+[[package]]
+name = "iana-time-zone-haiku"
+version = "0.1.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f31827a206f56af32e590ba56d5d2d085f558508192593743f16b2306495269f"
+dependencies = [
+ "cc",
 ]
 
 [[package]]
@@ -2625,6 +2675,7 @@ dependencies = [
  "domain_habitat",
  "domain_i18n",
  "domain_simulation",
+ "flate2",
  "serde",
  "serde_json",
  "thiserror 2.0.24",

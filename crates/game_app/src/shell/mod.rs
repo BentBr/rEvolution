@@ -12,17 +12,15 @@ mod form;
 mod notice;
 mod rows;
 
-use std::collections::BTreeSet;
 use std::path::PathBuf;
 
 use bevy::prelude::Resource;
 pub(crate) use creator::{Creator, Tool};
-use domain_achievements::AchievementId;
 use domain_experiment::ExperimentConfig;
 use domain_habitat::{Habitat, HabitatId};
 use domain_i18n::Locale;
 pub(crate) use form::{Field, SetupForm, Step};
-use infra_persistence::{SaveSummary, SavedHabitat};
+use infra_persistence::{SaveSummary, SavedHabitat, Unlocked};
 use notice::is_reserved;
 pub(crate) use notice::{Notice, flaw_text};
 pub(crate) use rows::{Layout, Panel, Row};
@@ -45,6 +43,8 @@ pub(crate) enum Screen {
     /// The habitats that can be put on the creator's canvas.
     HabitatList,
     Achievements,
+    /// Asks whether every unlocked achievement should really be removed.
+    AchievementsReset,
 }
 
 /// Something the player did.
@@ -66,6 +66,8 @@ pub(crate) enum UiAction {
     Erase,
     Tool(Tool),
     ClearDraft,
+    /// Remove every unlocked achievement (asked for on the confirmation screen).
+    ResetAchievements,
 }
 
 /// Something the outside world has to do after an action.
@@ -76,6 +78,8 @@ pub(crate) enum Effect {
     Save(String),
     SaveHabitat(String, Habitat),
     SaveSettings,
+    /// Forget every unlocked achievement, on disk as well.
+    ResetAchievements,
     /// Re-read the saved experiments and custom habitats from disk.
     RefreshLibrary,
     /// Drop the running experiment.
@@ -96,8 +100,8 @@ pub(crate) struct Shell {
     pub(crate) name: String,
     pub(crate) notice: Option<Notice>,
     pub(crate) creator: Creator,
-    /// Achievements unlocked so far, over all experiments.
-    pub(crate) achievements: BTreeSet<AchievementId>,
+    /// Achievements unlocked so far, over all experiments, with their moments.
+    pub(crate) achievements: Unlocked,
     /// Where saves, habitats and settings are stored, for the player to read.
     pub(crate) folder: String,
 }
@@ -113,7 +117,7 @@ impl Shell {
             name: String::new(),
             notice: None,
             creator: Creator::default(),
-            achievements: BTreeSet::new(),
+            achievements: Unlocked::new(),
             folder: String::new(),
         }
     }
@@ -152,6 +156,7 @@ impl Shell {
             Screen::Lab | Screen::SaveDialog => Screen::Pause,
             Screen::Pause => Screen::Lab,
             Screen::HabitatNameDialog | Screen::HabitatList => Screen::Creator,
+            Screen::AchievementsReset => Screen::Achievements,
         };
         self.screen = back;
         Vec::new()
@@ -251,12 +256,19 @@ impl Shell {
                 self.creator.clear();
                 Vec::new()
             }
+            UiAction::ResetAchievements => {
+                self.achievements.clear();
+                self.screen = Screen::Achievements;
+                self.notice = Some(Notice::AchievementsReset);
+                vec![Effect::ResetAchievements]
+            }
         }
     }
 }
 
 #[cfg(test)]
 mod tests {
+    use domain_achievements::AchievementId;
     use domain_habitat::HabitatFlaw;
     use domain_math::Vec2;
 
@@ -306,6 +318,7 @@ mod tests {
             (Screen::HabitatNameDialog, Screen::Creator),
             (Screen::HabitatList, Screen::Creator),
             (Screen::Achievements, Screen::MainMenu),
+            (Screen::AchievementsReset, Screen::Achievements),
             (Screen::MainMenu, Screen::MainMenu),
         ] {
             shell.screen = from;
@@ -384,6 +397,7 @@ mod tests {
             game_version: "0.1.0".to_owned(),
             name: "A".to_owned(),
             generations: 3,
+            bytes: 0,
         };
         shell.saves = vec![(PathBuf::from("/saves/a.json"), summary)];
         assert_eq!(
@@ -448,7 +462,7 @@ mod tests {
     #[test]
     fn an_action_clears_the_previous_notice() {
         let mut shell = shell();
-        shell.notice = Some(Notice::Saved("x".to_owned()));
+        shell.notice = Some(Notice::Saved("x".to_owned(), 1));
         shell.apply(UiAction::Open(Screen::Creator));
         assert_eq!(shell.notice, None, "notices last until the next action");
         assert_eq!(shell.apply(UiAction::Quit), vec![Effect::Quit], "quit asks the app to exit");
@@ -457,7 +471,7 @@ mod tests {
     #[test]
     fn every_notice_has_a_text_in_every_language() {
         let notices = [
-            Notice::Saved("a".to_owned()),
+            Notice::Saved("a".to_owned(), 1),
             Notice::SaveFailed("b".to_owned()),
             Notice::LoadFailed("c".to_owned()),
             Notice::NameRequired,
@@ -466,6 +480,7 @@ mod tests {
             Notice::AllSurvived(12),
             Notice::NameReserved,
             Notice::Unlocked(AchievementId::Stasis),
+            Notice::AchievementsReset,
         ];
         for notice in notices {
             for locale in Locale::ALL {
@@ -570,5 +585,30 @@ mod tests {
         assert_eq!(shell.creator.name.as_deref(), Some("Plain two"), "now it is being edited");
         shell.apply(UiAction::ClearDraft);
         assert_eq!(shell.creator.name, None, "reset starts a new habitat");
+    }
+
+    #[test]
+    fn resetting_achievements_asks_first_and_then_forgets_them_all() {
+        let mut shell = shell();
+        shell.achievements = Unlocked::from([(AchievementId::Century, None)]);
+        shell.screen = Screen::Achievements;
+        assert_eq!(
+            shell.apply(UiAction::Open(Screen::AchievementsReset)),
+            Vec::new(),
+            "asking changes nothing yet"
+        );
+        assert_eq!(shell.achievements.len(), 1, "still there while the question is open");
+        shell.apply(UiAction::Cancel);
+        assert_eq!(shell.screen, Screen::Achievements, "backing out returns to the list");
+        assert_eq!(shell.achievements.len(), 1, "and keeps everything");
+        shell.apply(UiAction::Open(Screen::AchievementsReset));
+        assert_eq!(
+            shell.apply(UiAction::ResetAchievements),
+            vec![Effect::ResetAchievements],
+            "the file has to be emptied as well"
+        );
+        assert!(shell.achievements.is_empty(), "nothing is unlocked any more");
+        assert_eq!(shell.screen, Screen::Achievements, "back on the list");
+        assert_eq!(shell.notice, Some(Notice::AchievementsReset), "and it says so");
     }
 }

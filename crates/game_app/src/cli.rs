@@ -34,7 +34,8 @@ New experiment form there, and define the experiment for --headless.
   --help             show this text
 
 KEYS (experiment): Space pause | 1 2 3 4 5 = speed 1x 3x 5x 10x 20x
-                   6 fast-forward until every Evoly survives | click an Evoly | Esc menu";
+                   6 fast-forward until every Evoly survives | click an Evoly |\n\
+                   Up/Down its ancestors (with a family tree) | Esc menu";
 
 /// What the process should do.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
