@@ -89,6 +89,15 @@ impl MotorGene {
         SPAN_FLOOR + self.span.get()
     }
 
+    /// One of the two genes this gene becomes when it is duplicated: the same
+    /// drives, half the time. Two halves in a row steer exactly like the original,
+    /// as long as it was long enough to be halved - a gene already near the
+    /// shortest possible share keeps that share, so the pair then lasts a little longer.
+    #[must_use]
+    pub(crate) fn halved(self) -> Self {
+        Self { span: Allele::new(self.weight() / 2.0 - SPAN_FLOOR), ..self }
+    }
+
     fn copied(self, config: MutationConfig, prng: &mut Prng) -> Self {
         Self {
             west: copy_allele(self.west, config, prng),

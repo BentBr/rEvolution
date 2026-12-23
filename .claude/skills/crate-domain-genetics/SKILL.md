@@ -20,8 +20,10 @@ Heredity: what an Evoly inherits and how copies differ. Depends on `domain_math`
 ## Growth (gene duplication)
 
 `crates/domain_genetics/src/growth.rs`: `Growth { chance, limit, burst }`, `Burst`
-(`One` / `Several(n)` / `UpTo(n)`), `Genome::grown`. A mutating child may gain copies of its
-own motor genes, each inserted behind its original, never past `limit`. `Growth::NONE` (the
+(`One` / `Several(n)` / `UpTo(n)`), `Genome::grown`. A mutating child may gain motor genes by
+splitting its own: the gene and a copy behind it each get half the original's time
+(`MotorGene::halved`), so the child moves exactly as before - a test compares the thrust over
+the whole lifespan. Never past `limit`. `Growth::NONE` (the
 default, also for older saves) and a genome at its limit draw **no** random number - that is
 what keeps experiments without growth replaying identically; a test asserts the untouched
 stream. Applied in `domain_selection::offspring` after `mutated`, never to the heir. Genomes

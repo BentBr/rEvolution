@@ -117,9 +117,15 @@ Optional (off by default): genomes start with few motor genes and may grow up to
 - Gaining genes is a mutation of the individual, not a schedule. Each mutating child (never
   the heir) gains genes with the chance set for the experiment - as long as its genome is
   below the limit.
-- A gained gene is a **copy of one of its own genes**, chosen at random and inserted right
-  behind the original. At first this only lengthens one piece of behaviour; afterwards the
-  copy mutates on its own, which is what gives the genome a new degree of freedom.
+- A gained gene comes from **splitting one of its own genes in two**: the gene, chosen at
+  random, and a copy right behind it, each lasting half as long as the original did. The
+  child therefore moves exactly like one without the split - the extra gene costs nothing at
+  first and can spread by chance; afterwards the two halves mutate on their own, which is
+  what gives the genome a new degree of freedom. (A gene already at the shortest possible
+  share keeps it, so that pair lasts slightly longer.)
+- Earlier the copy kept the full length of its original. That stretched one piece of
+  behaviour at the cost of all others, and an adapted population culled almost every such
+  child: in 10 000 generations hardly a new gene spread. Changed on 2026-12-23.
 - How many at once is a setting: one, a fixed number, or a random number.
 - Genomes of different length live side by side; whether the longer one is worth it is
   decided by the cull alone. Nothing steers which gene is copied or who gains one.

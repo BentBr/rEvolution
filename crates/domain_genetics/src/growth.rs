@@ -1,10 +1,11 @@
 //! Gene duplication: how a genome gains motor genes between generations.
 //!
-//! A child may be born with a copy of one of its parent's motor genes inserted
-//! right behind the original. At first that only stretches one piece of
-//! behaviour; from then on the copy mutates on its own, so the genome has one
-//! more degree of freedom. Which gene is copied, and whether any is, is pure
-//! chance - selection decides afterwards whether the longer genome was worth it.
+//! A child may be born with one of its parent's motor genes split in two: the
+//! gene and a copy right behind it, each lasting half as long as the original
+//! did. The child moves exactly like one without the split; from then on the
+//! two halves mutate on their own, so the genome has one more degree of
+//! freedom. Which gene is split, and whether any is, is pure chance - selection
+//! decides afterwards whether the longer genome was worth it.
 
 use domain_prng::Prng;
 use serde::{Deserialize, Serialize};
@@ -68,8 +69,10 @@ impl Genome {
             }
             let carried = u32::try_from(motor.len()).unwrap_or(u32::MAX);
             let source = usize::try_from(prng.below(carried)).unwrap_or(0);
-            if let Some(original) = motor.get(source).copied() {
-                motor.insert(source.saturating_add(1), original);
+            if let Some(original) = motor.get_mut(source) {
+                let half = original.halved();
+                *original = half;
+                motor.insert(source.saturating_add(1), half);
             }
         }
         Self::new(motor, temperament)
@@ -79,6 +82,7 @@ impl Genome {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::{Allele, MotorGene};
 
     fn genome(loci: u8, seed: u64) -> Genome {
         Genome::random(LocusCount::new(loci), &mut Prng::from_seed(seed))
@@ -105,7 +109,7 @@ mod tests {
     }
 
     #[test]
-    fn a_gained_gene_is_a_copy_right_behind_its_original() {
+    fn a_gained_gene_is_one_gene_split_into_two_equal_halves() {
         let original = genome(3, 2);
         for seed in 0..40 {
             let grown = original.clone().grown(always(16, Burst::One), &mut Prng::from_seed(seed));
@@ -114,10 +118,62 @@ mod tests {
             let twin = (0..3).find(|&at| grown.motor()[at] == grown.motor()[at + 1]);
             let at =
                 twin.unwrap_or_else(|| panic!("seed {seed}: two equal genes next to each other"));
+            let (source, half) = (original.motor()[at], grown.motor()[at]);
+            assert_eq!(half.thrust(), source.thrust(), "seed {seed}: the halves steer as it did");
+            assert!(
+                half.weight().mul_add(2.0, -source.weight()).abs() < 1e-6,
+                "seed {seed}: together they last as long as it did: 2 x {} vs {}",
+                half.weight(),
+                source.weight()
+            );
             let mut without = grown.motor().to_vec();
             without.remove(at);
-            assert_eq!(without, original.motor(), "seed {seed}: the rest is in its old order");
+            without[at] = source;
+            assert_eq!(without, original.motor(), "seed {seed}: the rest is untouched, in order");
         }
+    }
+
+    #[test]
+    fn a_child_with_a_split_gene_moves_exactly_like_one_without() {
+        for seed in 0..40 {
+            let original = genome(4, seed);
+            if original.motor().iter().any(|gene| gene.weight() < 0.1) {
+                // Too short to be halved exactly: covered by the next test.
+                continue;
+            }
+            let grown = original.clone().grown(always(16, Burst::One), &mut Prng::from_seed(seed));
+            assert_eq!(grown.motor().len(), 5, "seed {seed}: one gene gained");
+            for step in 0..997_u16 {
+                // Between the points where one gene hands over to the next.
+                let phase = (f32::from(step) + 0.37) / 997.0;
+                let (before, after) = (original.gene_at(phase), grown.gene_at(phase));
+                let on_a_handover =
+                    original.gene_at(phase - 1e-4) != original.gene_at(phase + 1e-4);
+                assert!(
+                    on_a_handover
+                        || before.map(|gene| gene.thrust()) == after.map(|gene| gene.thrust()),
+                    "seed {seed}, phase {phase}: the same thrust at every moment of its life"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn a_gene_at_the_shortest_share_keeps_it_when_split() {
+        let shortest = MotorGene {
+            west: Allele::new(0.2),
+            east: Allele::new(0.9),
+            north: Allele::new(0.4),
+            south: Allele::new(0.1),
+            span: Allele::new(0.0),
+        };
+        let half = shortest.halved();
+        assert_eq!(half, shortest, "nothing shorter exists: both halves keep the shortest share");
+        let long = MotorGene { span: Allele::new(1.0), ..shortest };
+        assert!(
+            (long.halved().weight() - long.weight() / 2.0).abs() < 1e-6,
+            "the longest gene halves exactly"
+        );
     }
 
     #[test]
