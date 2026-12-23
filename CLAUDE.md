@@ -124,6 +124,7 @@ do not pick silently. Build order: `docs/concept/11-roadmap.md`.
 - Conventional Commits (`type(scope): subject`, enforced by `.githooks/commit-msg`); details
   in the `git` skill. No `Co-Authored-By` or other AI attribution in commits or PRs.
 - Never commit or push unless asked. Leave changes in the working tree for review.
+- While there is no CI, work happens directly on `main` (no feature branches); see the `git` skill.
 - Be precise and brief. Lead with the result; say what you did, did not do, or are unsure of.
 - Use the latest stable dependencies; after a major bump verify APIs instead of trusting old
   examples.

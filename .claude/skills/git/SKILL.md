@@ -102,9 +102,13 @@ remote. Consequences:
 
 ## Branches
 
-`main` is the default branch. Work happens on `type/kebab-name` branches
-(`feat/habitat-creator`, `fix/refuge-overshoot`) and reaches `main` through a pull request
-once a remote exists.
+`main` is the default branch. **As long as there is no CI, work happens directly on `main`**
+(decided 2026-12-23): a pull request without a pipeline checks nothing the pre-push hook has
+not already checked. The gate before every commit and the hook before every push are what
+protect `main`, so they matter even more.
+
+Once CI exists: `type/kebab-name` branches (`feat/habitat-creator`, `fix/refuge-overshoot`)
+and pull requests again.
 
 ## Versioning and releases
 
