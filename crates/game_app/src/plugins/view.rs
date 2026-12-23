@@ -6,27 +6,26 @@
 )]
 
 use bevy::camera::ScalingMode;
+use bevy::ecs::system::SystemParam;
 use bevy::prelude::*;
 use bevy::ui::ComputedNode;
 use bevy::window::PrimaryWindow;
 use domain_habitat::{Habitat, PieceKind, STANDARD_HEIGHT, STANDARD_WIDTH};
 use domain_math::{Rect as Area, Vec2 as Point};
 
+use super::art::{Art, EVOLY_SIZE, Pose, Surface, facing, turned};
 use super::menu::MenuRoot;
 use super::playback::Forward;
 use super::pointer::Pointer;
 use crate::lab::{Lab, Playback};
 use crate::shell::{Screen, Shell};
 
-const EVOLY_SIZE: f32 = 8.0;
-const SELECTED_SCALE: f32 = 2.0;
+const SELECTED_SCALE: f32 = 1.5;
+/// How far an Evoly turns towards its new heading per frame, in radians.
+const TURN: f32 = 0.25;
 /// How far from an Evoly a click may land and still select it, in habitat units.
 const PICK_REACH: f32 = 16.0;
 const Z_EVOLY: f32 = 0.0;
-
-const ROAMING: Color = Color::srgb(0.95, 0.80, 0.35);
-const SHELTERED: Color = Color::srgb(0.45, 0.95, 0.55);
-const SELECTED: Color = Color::srgb(1.0, 1.0, 1.0);
 
 /// What a rectangle of the stage is, which decides its colour and depth.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -43,11 +42,11 @@ pub(crate) enum Layer {
 impl Layer {
     pub(crate) const fn color(self) -> Color {
         match self {
-            Self::Ground => Color::srgb(0.10, 0.12, 0.10),
-            Self::Impediment => Color::srgb(0.30, 0.22, 0.12),
-            Self::Nursery => Color::srgba(0.16, 0.26, 0.48, 0.85),
-            Self::Refuge => Color::srgba(0.14, 0.42, 0.20, 0.85),
-            Self::Barrier => Color::srgb(0.42, 0.40, 0.38),
+            Self::Ground => Color::srgb(0.071, 0.220, 0.251),
+            Self::Impediment => Color::srgb(0.435, 0.322, 0.188),
+            Self::Nursery => Color::srgb(0.220, 0.271, 0.549),
+            Self::Refuge => Color::srgb(0.141, 0.416, 0.282),
+            Self::Barrier => Color::srgb(0.486, 0.541, 0.549),
             Self::Preview => Color::srgba(1.0, 1.0, 1.0, 0.35),
         }
     }
@@ -60,6 +59,17 @@ impl Layer {
             Self::Refuge => -3.0,
             Self::Barrier => -2.0,
             Self::Preview => -1.0,
+        }
+    }
+
+    /// The picture this layer is drawn with; the others are plain colours.
+    const fn surface(self) -> Option<Surface> {
+        match self {
+            Self::Nursery => Some(Surface::Nursery),
+            Self::Refuge => Some(Surface::Refuge),
+            Self::Barrier => Some(Surface::Barrier),
+            Self::Impediment => Some(Surface::Impediment),
+            Self::Ground | Self::Preview => None,
         }
     }
 
@@ -79,6 +89,14 @@ pub(crate) struct StageSprite;
 /// Index of the Evoly a sprite shows, within the generation on screen.
 #[derive(Debug, Component)]
 pub(crate) struct EvolySprite(usize);
+
+/// The direction a sprite currently faces, in radians counter-clockwise from east.
+#[derive(Debug, Component)]
+pub(crate) struct Heading(f32);
+
+/// The ring around the selected Evoly.
+#[derive(Debug, Component)]
+pub(crate) struct SelectionRing;
 
 /// Habitat coordinates to world coordinates: the habitat is centred on the camera.
 pub(crate) fn to_world(point: Point) -> (f32, f32) {
@@ -156,6 +174,12 @@ pub(crate) fn setup(mut commands: Commands) {
     commands.spawn((Camera2d, Projection::Orthographic(projection)));
 }
 
+pub(crate) fn spawn_ring(mut commands: Commands, art: Res<Art>) {
+    let size = Vec2::splat(EVOLY_SIZE * SELECTED_SCALE);
+    let sprite = Sprite { image: art.ring.clone(), custom_size: Some(size), ..default() };
+    commands.spawn((SelectionRing, sprite, Visibility::Hidden));
+}
+
 /// How the camera has to look at the habitat when a bar of height `bar` covers the top of a
 /// `width` x `height` window: the world height that must be visible, and how far the camera
 /// moves north, so that the whole habitat lies below the bar.
@@ -210,10 +234,20 @@ pub(crate) fn frame(
     }
 }
 
+/// The sprites of one rectangle, back to front.
+fn sprites_of(art: &Art, layer: Layer, size: Vec2) -> Vec<Sprite> {
+    match layer.surface() {
+        Some(surface) => art.piece(surface, size).to_vec(),
+        None if layer == Layer::Ground => vec![art.ground(size)],
+        None => vec![Sprite::from_color(layer.color(), size)],
+    }
+}
+
 /// Redraws the habitat whenever the rectangles to show have changed.
 pub(crate) fn draw_stage(
     mut commands: Commands,
     shell: Res<Shell>,
+    art: Res<Art>,
     lab: Option<Res<Lab>>,
     forward: Option<Res<Forward>>,
     mut drawn: Local<Vec<(Layer, Area)>>,
@@ -232,11 +266,11 @@ pub(crate) fn draw_stage(
     }
     for (layer, area) in &wanted {
         let (x, y) = to_world(area.center());
-        commands.spawn((
-            StageSprite,
-            Sprite::from_color(layer.color(), Vec2::new(area.width(), area.height())),
-            Transform::from_xyz(x, y, layer.depth()),
-        ));
+        let mut depth = layer.depth();
+        for sprite in sprites_of(&art, *layer, Vec2::new(area.width(), area.height())) {
+            commands.spawn((StageSprite, sprite, Transform::from_xyz(x, y, depth)));
+            depth += 0.1;
+        }
     }
     *drawn = wanted;
 }
@@ -246,16 +280,30 @@ const fn evolies_visible(screen: Screen, playback: Playback) -> bool {
     matches!(screen, Screen::Lab | Screen::Pause | Screen::SaveDialog) && !playback.fast
 }
 
+/// The generation on screen, if there is one to look at.
+#[derive(SystemParam)]
+pub(crate) struct OnScreen<'w> {
+    shell: Res<'w, Shell>,
+    playback: Res<'w, Playback>,
+    lab: Option<Res<'w, Lab>>,
+}
+
+impl OnScreen<'_> {
+    fn lab(&self) -> Option<&Lab> {
+        self.lab.as_deref().filter(|_| evolies_visible(self.shell.screen, *self.playback))
+    }
+}
+
 /// Keeps one sprite per Evoly: respawns them when a new generation starts, moves them otherwise.
 pub(crate) fn sync(
     mut commands: Commands,
-    shell: Res<Shell>,
-    playback: Res<Playback>,
-    lab: Option<Res<Lab>>,
+    scene: OnScreen,
+    art: Res<Art>,
+    time: Res<Time>,
     mut shown: Local<Option<(u32, u32)>>,
-    mut sprites: Query<(Entity, &EvolySprite, &mut Transform, &mut Sprite)>,
+    mut sprites: Query<(Entity, &EvolySprite, &mut Heading, &mut Transform, &mut Sprite)>,
 ) {
-    let visible = lab.as_deref().filter(|_| evolies_visible(shell.screen, *playback));
+    let visible = scene.lab();
     let key =
         visible.map(|on_screen| (on_screen.id(), on_screen.experiment().upcoming_generation()));
     if *shown != key {
@@ -263,33 +311,72 @@ pub(crate) fn sync(
         for (entity, ..) in &sprites {
             commands.entity(entity).despawn();
         }
-        for (index, evoly) in
-            visible.map_or(&[][..], |on_screen| on_screen.generation().evolies()).iter().enumerate()
-        {
-            let (x, y) = to_world(evoly.position());
-            commands.spawn((
-                EvolySprite(index),
-                Sprite::from_color(ROAMING, Vec2::splat(EVOLY_SIZE)),
-                Transform::from_xyz(x, y, Z_EVOLY),
-            ));
+        if let Some(on_screen) = visible {
+            hatch(&mut commands, &art, on_screen);
         }
         return;
     }
     let Some(on_screen) = visible else { return };
+    let generation = on_screen.generation();
+    let habitat = on_screen.experiment().habitat();
     let selected = on_screen.selected().map(|(index, _)| index);
-    for (_, marker, mut transform, mut sprite) in &mut sprites {
-        if let Some(evoly) = on_screen.generation().evolies().get(marker.0) {
-            let (x, y) = to_world(evoly.position());
-            let chosen = selected == Some(marker.0);
-            transform.translation = Vec3::new(x, y, if chosen { Z_EVOLY + 1.0 } else { Z_EVOLY });
-            transform.scale = Vec3::splat(if chosen { SELECTED_SCALE } else { 1.0 });
-            sprite.color = if chosen {
-                SELECTED
-            } else if evoly.is_sheltered() {
-                SHELTERED
-            } else {
-                ROAMING
-            };
+    let millis = time.elapsed().as_millis();
+    for (_, marker, mut heading, mut transform, mut sprite) in &mut sprites {
+        let Some(evoly) = generation.evolies().get(marker.0) else { continue };
+        let action = evoly.action(generation.tick(), generation.lifecycle(), habitat);
+        if let Some(wanted) = facing(action.thrust) {
+            heading.0 = turned(heading.0, wanted, TURN);
+        }
+        let (x, y) = to_world(evoly.position());
+        let chosen = selected == Some(marker.0);
+        transform.translation = Vec3::new(x, y, if chosen { Z_EVOLY + 1.0 } else { Z_EVOLY });
+        transform.rotation = Quat::from_rotation_z(heading.0);
+        transform.scale = Vec3::splat(if chosen { SELECTED_SCALE } else { 1.0 });
+        let pose = Pose::at(generation.tick(), evoly.is_sheltered());
+        let vigor = evoly.genome().temperament().vigor.get();
+        let (image, atlas) = art.evoly(pose, vigor, millis, marker.0);
+        sprite.image = image;
+        sprite.texture_atlas = Some(atlas);
+    }
+}
+
+/// One sprite per newborn Evoly, already facing where its first gene pushes.
+fn hatch(commands: &mut Commands, art: &Art, lab: &Lab) {
+    let generation = lab.generation();
+    for (index, evoly) in generation.evolies().iter().enumerate() {
+        let action =
+            evoly.action(generation.tick(), generation.lifecycle(), lab.experiment().habitat());
+        let heading = facing(action.thrust).unwrap_or(0.0);
+        let vigor = evoly.genome().temperament().vigor.get();
+        let pose = Pose::at(generation.tick(), evoly.is_sheltered());
+        let (image, atlas) = art.evoly(pose, vigor, 0, index);
+        let (x, y) = to_world(evoly.position());
+        commands.spawn((
+            EvolySprite(index),
+            Heading(heading),
+            Sprite {
+                image,
+                texture_atlas: Some(atlas),
+                custom_size: Some(Vec2::splat(EVOLY_SIZE)),
+                ..default()
+            },
+            Transform::from_xyz(x, y, Z_EVOLY).with_rotation(Quat::from_rotation_z(heading)),
+        ));
+    }
+}
+
+/// Puts the ring on the selected Evoly, and hides it while there is none.
+pub(crate) fn mark_selected(
+    scene: OnScreen,
+    time: Res<Time>,
+    mut rings: Query<(&mut Transform, &mut Visibility), With<SelectionRing>>,
+) {
+    let place = scene.lab().and_then(Lab::selected).map(|(_, evoly)| to_world(evoly.position()));
+    for (mut transform, mut visibility) in &mut rings {
+        *visibility = if place.is_some() { Visibility::Visible } else { Visibility::Hidden };
+        if let Some((x, y)) = place {
+            transform.translation = Vec3::new(x, y, Z_EVOLY + 2.0);
+            transform.rotation = Quat::from_rotation_z(-0.6 * time.elapsed_secs());
         }
     }
 }

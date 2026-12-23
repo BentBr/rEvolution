@@ -1,0 +1,266 @@
+//! The look of the habitat and its Evolies: which picture, which frame, which way it faces.
+//!
+//! Every sprite in `assets/` faces east. Rotation is counter-clockwise from east in the
+//! world (`+y` is north) and clockwise in the UI (`+y` is down).
+
+#![expect(
+    clippy::needless_pass_by_value,
+    reason = "Bevy system parameters (Res, Query, ...) are taken by value by design"
+)]
+
+use std::f32::consts::{PI, TAU};
+
+use bevy::prelude::*;
+use bevy::sprite::{BorderRect, TextureSlicer};
+use domain_math::Vec2 as Point;
+
+/// Edge length of one cell in the Evoly sheets, in pixels.
+const CELL: u32 = 128;
+/// Frames per row in the swimming and sheltered sheets.
+const FRAMES: usize = 8;
+/// Frames in the hatching sheet.
+const HATCH_FRAMES: u32 = 6;
+/// Simulation ticks each hatching frame is shown for.
+const HATCH_TICKS: u32 = 3;
+/// How large a cell is drawn, in habitat units. The body fills about 40 % of it.
+pub(crate) const EVOLY_SIZE: f32 = 66.0;
+/// Below this net thrust an Evoly rests and keeps facing where it faced.
+const REST: f32 = 0.1;
+/// The habitat pictures have two pixels per habitat unit.
+const UNITS_PER_PIXEL: f32 = 0.5;
+
+/// What an Evoly is shown doing.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Pose {
+    Hatching { tick: u32 },
+    Swimming,
+    Sheltered,
+}
+
+impl Pose {
+    /// The pose of an Evoly `tick` ticks into its life.
+    pub(crate) const fn at(tick: u32, sheltered: bool) -> Self {
+        if sheltered {
+            Self::Sheltered
+        } else if tick < HATCH_FRAMES * HATCH_TICKS {
+            Self::Hatching { tick }
+        } else {
+            Self::Swimming
+        }
+    }
+}
+
+/// A habitat piece that has a picture of its own.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Surface {
+    Nursery,
+    Refuge,
+    Barrier,
+    Impediment,
+}
+
+#[derive(Debug)]
+struct Texture {
+    tile: Handle<Image>,
+    frame: Handle<Image>,
+}
+
+/// Every picture the habitat view needs, loaded once at start.
+#[derive(Debug, Resource)]
+pub(crate) struct Art {
+    swim: Handle<Image>,
+    sheltered: Handle<Image>,
+    hatch: Handle<Image>,
+    adult: Handle<TextureAtlasLayout>,
+    egg: Handle<TextureAtlasLayout>,
+    ground: Handle<Image>,
+    nursery: Texture,
+    refuge: Texture,
+    barrier: Texture,
+    impediment: Texture,
+    pub(crate) ring: Handle<Image>,
+}
+
+pub(crate) fn load(
+    mut commands: Commands,
+    server: Res<AssetServer>,
+    mut layouts: ResMut<Assets<TextureAtlasLayout>>,
+) {
+    let texture = |name: &str| Texture {
+        tile: server.load(format!("habitat/{name}_tile.png")),
+        frame: server.load(format!("habitat/{name}_frame.png")),
+    };
+    let grid = |columns, rows| {
+        TextureAtlasLayout::from_grid(UVec2::splat(CELL), columns, rows, None, None)
+    };
+    commands.insert_resource(Art {
+        swim: server.load("evoly/swim.png"),
+        sheltered: server.load("evoly/sheltered.png"),
+        hatch: server.load("evoly/hatch.png"),
+        adult: layouts.add(grid(8, 3)),
+        egg: layouts.add(grid(HATCH_FRAMES, 1)),
+        ground: server.load("habitat/ground.png"),
+        nursery: texture("nursery"),
+        refuge: texture("refuge"),
+        barrier: texture("barrier"),
+        impediment: texture("impediment"),
+        ring: server.load("evoly/select_ring.png"),
+    });
+}
+
+/// The direction `thrust` points in, in radians counter-clockwise from east.
+/// `None` while resting: there is no direction to face.
+pub(crate) fn facing(thrust: Point) -> Option<f32> {
+    let strength = thrust.x.mul_add(thrust.x, thrust.y * thrust.y).sqrt();
+    (strength >= REST).then(|| thrust.y.atan2(thrust.x))
+}
+
+/// Turns from `current` towards `wanted` the short way round, by at most `most` radians.
+pub(crate) fn turned(current: f32, wanted: f32, most: f32) -> f32 {
+    let gap = (wanted - current + PI).rem_euclid(TAU) - PI;
+    current + gap.clamp(-most, most)
+}
+
+/// The sheet row for a body build: slim, medium or stout.
+fn build_row(vigor: f32) -> usize {
+    if vigor < 0.34 {
+        0
+    } else if vigor < 0.67 {
+        1
+    } else {
+        2
+    }
+}
+
+/// The frame to show after `millis`; `offset` keeps a crowd from moving in step.
+fn frame(millis: u128, millis_per_frame: u128, offset: usize) -> usize {
+    let shown = millis.checked_div(millis_per_frame).unwrap_or(0);
+    let count = u128::try_from(FRAMES).unwrap_or(1);
+    let step = usize::try_from(shown.checked_rem(count).unwrap_or(0)).unwrap_or(0);
+    step.saturating_add(offset).checked_rem(FRAMES).unwrap_or(0)
+}
+
+impl Art {
+    /// The picture and cell for an Evoly.
+    pub(crate) fn evoly(
+        &self,
+        pose: Pose,
+        vigor: f32,
+        millis: u128,
+        offset: usize,
+    ) -> (Handle<Image>, TextureAtlas) {
+        let row = build_row(vigor).saturating_mul(FRAMES);
+        let adult = |index: usize| TextureAtlas {
+            layout: self.adult.clone(),
+            index: row.saturating_add(index),
+        };
+        match pose {
+            Pose::Swimming => (self.swim.clone(), adult(frame(millis, 85, offset))),
+            Pose::Sheltered => (self.sheltered.clone(), adult(frame(millis, 170, offset))),
+            Pose::Hatching { tick } => {
+                let index = tick.checked_div(HATCH_TICKS).unwrap_or(0);
+                let index = usize::try_from(index).unwrap_or(0);
+                (self.hatch.clone(), TextureAtlas { layout: self.egg.clone(), index })
+            }
+        }
+    }
+
+    fn tiled(image: &Handle<Image>, size: Vec2) -> Sprite {
+        Sprite {
+            image: image.clone(),
+            custom_size: Some(size),
+            image_mode: SpriteImageMode::Tiled {
+                tile_x: true,
+                tile_y: true,
+                stretch_value: UNITS_PER_PIXEL,
+            },
+            ..default()
+        }
+    }
+
+    pub(crate) fn ground(&self, size: Vec2) -> Sprite {
+        Self::tiled(&self.ground, size)
+    }
+
+    /// A piece of any size: the repeating surface, and the frame that goes on top.
+    pub(crate) fn piece(&self, surface: Surface, size: Vec2) -> [Sprite; 2] {
+        let texture = match surface {
+            Surface::Nursery => &self.nursery,
+            Surface::Refuge => &self.refuge,
+            Surface::Barrier => &self.barrier,
+            Surface::Impediment => &self.impediment,
+        };
+        let frame = Sprite {
+            image: texture.frame.clone(),
+            custom_size: Some(size),
+            image_mode: SpriteImageMode::Sliced(TextureSlicer {
+                border: BorderRect::all(20.0),
+                max_corner_scale: UNITS_PER_PIXEL,
+                ..default()
+            }),
+            ..default()
+        };
+        [Self::tiled(&texture.tile, size), frame]
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::f32::consts::FRAC_PI_2;
+    use std::path::Path;
+
+    use super::*;
+
+    #[test]
+    fn evolies_face_the_way_they_push() {
+        assert_eq!(facing(Point::new(0.8, 0.0)), Some(0.0), "east is how the pictures are drawn");
+        assert_eq!(facing(Point::new(0.0, 0.8)), Some(FRAC_PI_2), "north is a quarter turn");
+        assert_eq!(facing(Point::new(0.0, -0.8)), Some(-FRAC_PI_2), "south turns the other way");
+        assert_eq!(facing(Point::new(0.05, 0.05)), None, "too weak to have a direction");
+        assert_eq!(facing(Point::ZERO), None, "resting");
+    }
+
+    #[test]
+    fn turning_takes_the_short_way() {
+        assert!((turned(0.0, 1.0, 0.2) - 0.2).abs() < 1e-5, "limited per frame");
+        assert!((turned(0.0, 0.1, 0.2) - 0.1).abs() < 1e-5, "stops at the goal");
+        assert!(turned(3.0, -3.0, 0.2) > 3.0, "from just north of west on to the south");
+    }
+
+    #[test]
+    fn poses_follow_the_life_of_an_evoly() {
+        assert_eq!(Pose::at(0, false), Pose::Hatching { tick: 0 }, "birth");
+        assert_eq!(Pose::at(17, false), Pose::Hatching { tick: 17 }, "last hatching tick");
+        assert_eq!(Pose::at(18, false), Pose::Swimming, "on its way");
+        assert_eq!(Pose::at(400, true), Pose::Sheltered, "home");
+        assert_eq!(Pose::at(2, true), Pose::Sheltered, "born next to the refuge");
+    }
+
+    #[test]
+    fn frames_loop_and_stay_in_the_sheet() {
+        assert_eq!(frame(0, 85, 0), 0, "start");
+        assert_eq!(frame(85, 85, 0), 1, "next frame");
+        assert_eq!(frame(85 * 8, 85, 0), 0, "loops");
+        assert_eq!(frame(85, 0, 0), 0, "a frame time of zero does not crash");
+        for millis in 0..2000 {
+            assert!(frame(millis, 85, 1999) < FRAMES, "in the sheet at {millis} ms");
+        }
+        assert_eq!([0.0, 0.5, 1.0].map(build_row), [0, 1, 2], "slim, medium, stout");
+    }
+
+    #[test]
+    fn every_picture_is_in_the_repository() {
+        let assets = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets");
+        let mut files = ["swim", "sheltered", "hatch", "select_ring"]
+            .map(|name| format!("evoly/{name}.png"))
+            .to_vec();
+        files.push("habitat/ground.png".to_owned());
+        for piece in ["nursery", "refuge", "barrier", "impediment"] {
+            files.push(format!("habitat/{piece}_tile.png"));
+            files.push(format!("habitat/{piece}_frame.png"));
+        }
+        for file in files {
+            assert!(assets.join(&file).is_file(), "{file} is missing");
+        }
+    }
+}

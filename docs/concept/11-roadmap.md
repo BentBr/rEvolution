@@ -37,10 +37,11 @@ Not in M0: predation, energy, background fast-forward, any menu or chart.
 
 ## M1 — Make it readable
 
-*Goal: someone who has never seen it understands what is happening within a minute.*
+*Goal: someone who has never seen it understands what is happening within a minute.* The look is
+designed: [docs/design](../design/README.md).
 
-- Evolies with a facing direction; colour by state (roaming / sheltered / perished at the cull).
-- A short pause at the cull showing who lived and who died, before the next birth.
+- A short pause at the cull showing who lived and who died, before the next birth. The picture
+  for the perished exists (`assets/evoly/perish.png`).
 - HUD layout: the overview panel covers part of the nursery; give it its own area.
 - Survival sparkline of the last 100 generations.
 - The inspected Evoly's motor programme as a path preview.

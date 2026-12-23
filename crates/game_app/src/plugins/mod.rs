@@ -1,6 +1,7 @@
 //! Bevy plugins. Systems stay thin: they move data between ECS and the pure
 //! modules (`lab`, `shell`, `texts`, `session`), which carry the unit tests.
 
+pub(crate) mod art;
 pub(crate) mod awards;
 pub(crate) mod creator;
 pub(crate) mod effects;
@@ -31,7 +32,16 @@ pub(crate) fn font(size: f32) -> TextFont {
 pub(crate) fn plugin(app: &mut App) {
     app.insert_resource(Time::<Fixed>::from_hz(f64::from(TICKS_PER_SECOND)))
         .init_resource::<toast::Toasts>()
-        .add_systems(Startup, (view::setup, hud::setup, tooltip::setup, toast::setup))
+        .add_systems(
+            Startup,
+            (
+                (art::load, view::spawn_ring).chain(),
+                view::setup,
+                hud::setup,
+                tooltip::setup,
+                toast::setup,
+            ),
+        )
         .add_systems(FixedUpdate, playback::advance.run_if(playback::playing))
         .add_systems(
             Update,
@@ -50,6 +60,7 @@ pub(crate) fn plugin(app: &mut App) {
                 view::frame,
                 view::draw_stage,
                 view::sync,
+                view::mark_selected,
                 hud::refresh,
             )
                 .chain(),

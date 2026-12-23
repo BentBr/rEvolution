@@ -40,7 +40,8 @@ it. It contains **no rules of evolution**.
 | `crates/game_app/src/plugins/playback.rs` | Fixed-rate ticking, keys (Space, 1-5, 6, 7 + typed number), fast-forward until all survive or for a count (`forward`). |
 | `crates/game_app/src/plugins/creator.rs` | Mouse press / drag / release for the creator. |
 | `crates/game_app/src/plugins/awards.rs` | Checks the chronicle once per generation, announces unlocks; the only place that reads the wall clock (`now`). |
-| `crates/game_app/src/plugins/view.rs` | Camera and its `framing` (the creator canvas sits below the tool bar), the stage (habitat or draft), Evoly sprites, selection by click. |
+| `crates/game_app/src/plugins/view.rs` | Camera and its `framing` (the creator canvas sits below the tool bar), the stage (habitat or draft), one turning sprite per Evoly, the selection ring, selection by click. |
+| `crates/game_app/src/plugins/art.rs` | `Art`: every picture of the habitat view. Pure helpers: `facing`, `turned`, `Pose`, frame and body build. |
 | `crates/game_app/src/plugins/hud.rs` | Four text blocks (`Slot`) fed by `texts.rs`. |
 | `crates/game_app/src/plugins/toast.rs` | The achievement pop-up: `Toasts` queue, slide in / hold / slide out, fed by `awards::record`. |
 | `crates/game_app/src/plugins/tooltip.rs` | The tooltip next to the pointer: shows the `Hint` of the menu row under it. |
@@ -118,6 +119,17 @@ drags cannot be scripted yet: the systems feeding them are checked by hand.
 
 When unsure about a 0.20 API, read the crate source under `~/.cargo/registry/src/` or the
 docs - do not trust examples written for older versions.
+
+## Pictures
+
+- They live in `assets/` in the repository root. `.cargo/config.toml` sets `BEVY_ASSET_ROOT`, so
+  `cargo run` finds them; without it Bevy looks beside the manifest of `game_app`. A shipped
+  game needs `assets/` next to its executable.
+- **Every sprite faces east.** The world rotates counter-clockwise (`Quat::from_rotation_z`), the
+  UI clockwise (`UiTransform`): the same angle needs the opposite sign there.
+- A habitat piece is a tiled surface plus a nine-slice frame, both two pixels per habitat unit.
+- `Layer::color` is still used by the small habitat pictures: keep it close to the surfaces.
+- The design and what is still to build: `docs/design/bevy-guide.md`.
 
 ## Coverage
 

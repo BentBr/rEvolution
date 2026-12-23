@@ -1,0 +1,193 @@
+# Building the design in Bevy
+
+## 1. What is built
+
+- `assets/` holds every picture and font. `.cargo/config.toml` points `cargo run` there. A shipped game needs the folder next to its executable.
+- `crates/game_app/src/plugins/art.rs` and `crates/game_app/src/plugins/view.rs` draw textured habitats and animated Evolies that turn to their heading, hatch, and turn green in the refuge. The selected one has a ring.
+
+## 2. What is open
+
+The look of the menu, setup, load, settings and achievement screens; the run layout with top bar, sidebar and survival chart; the fast-forward screen; highlighting in the creator; fonts; sound. The screens linked in `docs/design/README.md` show each of them.
+
+Sensible order: fonts and colours, run layout, inspector with the active gene, creator, settings, sound.
+
+## 3. How rotation works
+
+Pictures face east. `Evoly::action(..)` already returns the net thrust, so the angle is one line:
+
+```rust
+let angle = thrust.y.atan2(thrust.x);            // counter-clockwise from east
+transform.rotation = Quat::from_rotation_z(angle); // world: +y is north
+UiTransform::from_rotation(Rot2::radians(-angle)); // UI: +y is down, so the sign flips
+```
+
+Below a thrust of 0.1 an Evoly rests: keep its last heading. `atan2` is fine in `game_app`, because the result only reaches the screen. It must not enter a `domain_*` crate.
+
+## 4. The sheets
+
+| File | Cells of 128 px | Shows |
+|---|---|---|
+| `evoly/swim.png` | 8 × 3 | swimming; rows are slim, medium, stout by vigor |
+| `evoly/sheltered.png` | 8 × 3 | in the refuge |
+| `evoly/rest.png` | 8 × 3 | thrust below 0.1 |
+| `evoly/hatch.png` | 6 × 1 | the first 18 ticks of a life |
+| `evoly/perish.png` | 6 × 1 | outside the refuge at the cull |
+| `evoly/swim_tint.png` | 8 × 3 | greyscale, for colouring by lineage with `Sprite::color` |
+| `evoly/lod.png` | one 32 px picture | very large populations |
+
+A cell is drawn 66 habitat units wide. The body fills about 40% of it. The simulated Evoly stays a point at the centre of its body.
+
+## 5. Habitat pieces of any size
+
+Each piece is two sprites of the same size: a repeating `_tile.png` and a nine-slice `_frame.png` on top. Both have two pixels per habitat unit, hence the `0.5`.
+
+```rust
+SpriteImageMode::Tiled { tile_x: true, tile_y: true, stretch_value: 0.5 }
+SpriteImageMode::Sliced(TextureSlicer {
+    border: BorderRect::all(20.0),
+    max_corner_scale: 0.5,
+    ..default()
+})
+```
+
+`editor/outline_move.png` and `editor/outline_erase.png` work the same way with a border of 24 px. Spawn one over the piece that `HabitatDraft::pick` finds under the pointer.
+
+## 6. Fonts
+
+```rust
+#[derive(Debug, Resource)]
+struct Fonts {
+    display: Handle<Font>,
+    text: Handle<Font>,
+    strong: Handle<Font>,
+}
+
+fn load_fonts(mut commands: Commands, server: Res<AssetServer>) {
+    commands.insert_resource(Fonts {
+        display: server.load("fonts/Fredoka-SemiBold.ttf"),
+        text: server.load("fonts/AtkinsonHyperlegibleNext-Regular.ttf"),
+        strong: server.load("fonts/AtkinsonHyperlegibleNext-Bold.ttf"),
+    });
+}
+
+fn sized(font: &Handle<Font>, size: f32) -> TextFont {
+    TextFont { font: FontSource::Handle(font.clone()), ..TextFont::from_font_size(size) }
+}
+```
+
+Texts that contain ← → ↑ ↓ need the old monospace font until pictures replace the arrows.
+
+## 7. Gene arrows and the active gene
+
+```rust
+#[derive(Debug, Resource)]
+struct GeneArt {
+    rest: Handle<Image>,
+    weak: Handle<Image>,
+    medium: Handle<Image>,
+    strong: Handle<Image>,
+}
+
+/// The arrow for one motor gene, turned to where it pushes.
+fn gene_arrow(art: &GeneArt, thrust: Point, ink: Color) -> impl Bundle {
+    let strength = thrust.x.hypot(thrust.y);
+    let angle = facing(thrust);
+    let image = match angle {
+        None => &art.rest,
+        Some(_) if strength < 0.35 => &art.weak,
+        Some(_) if strength < 0.75 => &art.medium,
+        Some(_) => &art.strong,
+    };
+    (
+        Node { width: Val::Px(26.0), height: Val::Px(26.0), ..default() },
+        ImageNode::new(image.clone()).with_color(ink),
+        // The UI's y axis points down, so the angle changes its sign.
+        UiTransform::from_rotation(Rot2::radians(-angle.unwrap_or(0.0))),
+    )
+}
+/// A gene row; the active one is the only filled one.
+fn gene_row(active: bool) -> impl Bundle {
+    let fill = if active { Color::srgb_u8(0xff, 0xc2, 0x4d) } else { Color::srgb_u8(0x12, 0x38, 0x40) };
+    (
+        Node {
+            height: Val::Px(48.0),
+            padding: UiRect::horizontal(Val::Px(9.0)),
+            column_gap: Val::Px(8.0),
+            align_items: AlignItems::Center,
+            border_radius: BorderRadius::all(Val::Px(11.0)),
+            ..default()
+        },
+        BackgroundColor(fill),
+    )
+}
+```
+
+`Action::gene_index` says which gene is active. Compare it with the row's index and rebuild the row only when it changes.
+
+## 8. Habitat pictures
+
+`view::miniature` draws a habitat small from its own rectangles. Use the same function for the load screen of the creator. For the textured look give its nodes an `ImageNode` with `NodeImageMode::Tiled` and the tiles from `assets/habitat`.
+
+## 9. Tooltips
+
+They are built. The design puts them on `shell` with `ink` text, 330 px wide, under the row instead of beside the pointer, with default and range in bold.
+
+## 10. Settings
+
+```rust
+#[derive(Debug, Clone, Copy, PartialEq, Resource)]
+struct Preferences {
+    mode: WindowMode,
+    resolution: (f32, f32),
+    ui_scale: f32,
+    overall: f32,
+    music: f32,
+}
+
+#[derive(Debug, Component)]
+struct Music;
+
+/// Runs whenever the preferences change: `apply.run_if(resource_changed::<Preferences>)`.
+fn apply(
+    wanted: Res<Preferences>,
+    mut scale: ResMut<UiScale>,
+    mut windows: Query<&mut Window, With<PrimaryWindow>>,
+    mut music: Query<&mut AudioSink, With<Music>>,
+) {
+    scale.0 = wanted.ui_scale;
+    for mut window in &mut windows {
+        window.mode = wanted.mode;
+        if wanted.mode == WindowMode::Windowed {
+            window.resolution.set(wanted.resolution.0, wanted.resolution.1);
+        }
+    }
+    for mut sink in &mut music {
+        sink.set_volume(Volume::Linear(wanted.overall * wanted.music));
+    }
+}
+
+const BORDERLESS: WindowMode = WindowMode::BorderlessFullscreen(MonitorSelection::Current);
+```
+
+Add the new values to `Settings` in `infra_persistence` with `#[serde(default)]`, so existing `settings.json` files still load. After a resolution change ask "Keep this resolution?" and go back after ten seconds without an answer.
+
+## 11. Sound
+
+Bevy is built without audio today. Add `"bevy_audio"` and `"vorbis"` to its features in the workspace `Cargo.toml`. For the MP3 tracks add `"mp3"` as well. `GlobalVolume` does not reach music that is already playing, so set the volume on the `AudioSink` as in section 10.
+
+```rust
+fn play(commands: &mut Commands, server: &AssetServer, track: &'static str, volume: f32) {
+    commands.spawn((
+        Music,
+        AudioPlayer::new(server.load(track)),
+        PlaybackSettings::LOOP.with_volume(Volume::Linear(volume)),
+    ));
+}
+```
+
+## 12. Still to build in the game
+
+- **A pause at the cull.** `Lab::tick` starts the next generation at once, so `perish.png` has no moment to play. Hold the finished generation for 1.6 seconds in the view and keep `roll_over` unchanged. This is already in milestone M1.
+- **Smooth movement at 1×.** The simulation moves 30 times a second. Draw between the last two positions with `Time<Fixed>::overstep_fraction()`.
+- **The panels.** The new top bar, sidebar and controls need the camera framed into the free area. `view::framing` does this for a bar on top already; it needs a side and a bottom too.
+- **The survival chart.** The chronicle holds the numbers. One node per generation is enough for 100 of them.

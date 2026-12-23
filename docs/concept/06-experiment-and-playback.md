@@ -68,6 +68,10 @@ Real time and faster: **1×, 3×, 5×, 10×, 20×**. The simulation always ticks
 simulated second; the speed is how many ticks are computed per rendered step. Evolies are
 drawn every frame. Pause with Space, speeds on keys 1–5.
 
+**What an Evoly shows** [built]: it faces the way its active motor gene pushes, and keeps its
+last heading while it rests. It hatches from an egg, is amber while roaming and green in the
+refuge. Its build - slim, medium or stout - shows its vigor.
+
 **Click an Evoly** to inspect it [built]: its number, position, whether it is roaming or in
 the refuge (and since when), what it is doing right now (which gene is expressed, its heading
 and pace, whether an impediment slows it), its three traits and its whole motor programme.

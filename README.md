@@ -128,6 +128,8 @@ crates/
   game_app                                                       Bevy window, menus, HUD, CLI
   arch_tests                                                     repository rules as tests
 docs/concept/                                                    the design
+docs/design/                                                     the look, and how to build it in Bevy
+assets/                                                          pictures and fonts
 .claude/                                                         skills and agents for Claude Code
 ```
 

@@ -1,0 +1,4 @@
+# `cargo run` looks for `assets/` in the repository root, not beside game_app's manifest.
+# A shipped game looks beside its executable.
+[env]
+BEVY_ASSET_ROOT = { value = "", relative = true }
