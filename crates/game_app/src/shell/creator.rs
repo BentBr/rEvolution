@@ -1,8 +1,10 @@
 //! The habitat creator: a draft, the selected tool and the drag in progress.
 
-use domain_habitat::{Habitat, HabitatDraft, PieceId, PieceKind};
+use domain_habitat::{Habitat, HabitatDraft, HabitatId, PieceId, PieceKind};
 use domain_i18n::Msg;
 use domain_math::{Rect, Vec2};
+
+use super::{Screen, Shell};
 
 /// What a drag on the canvas does.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -122,6 +124,21 @@ impl Creator {
         match self.drag {
             Some(Drag::Drawing { kind, from, to }) => Some((kind, Rect::new(from, to))),
             _ => None,
+        }
+    }
+}
+
+impl Shell {
+    /// Puts habitat number `index` of the list (built-in ones, then saved ones) on the canvas.
+    pub(super) fn load_habitat(&mut self, index: usize) {
+        let presets = HabitatId::ALL;
+        let chosen = presets.get(index).map(|id| (None, id.build())).or_else(|| {
+            let saved = self.customs.get(index.checked_sub(presets.len())?)?;
+            Some((Some(saved.name.clone()), saved.habitat.clone()))
+        });
+        if let Some((name, habitat)) = chosen {
+            self.creator.load(name, &habitat);
+            self.screen = Screen::Creator;
         }
     }
 }

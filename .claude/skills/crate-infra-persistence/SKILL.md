@@ -79,6 +79,11 @@ dash - so a typed name can never leave the folder. Same stem = same file = repla
   must not keep the game from starting.
 - Habitats and settings (JSON): field and variant names are the format; `HABITAT_FORMAT`
   and `SETTINGS_FORMAT` guard it.
+- `Settings` (`crates/infra_persistence/src/settings.rs`: language, `DisplayMode`,
+  window size, interface scale, three sound `Level`s) is `#[serde(default)]`: a new
+  setting needs a default and no format bump, older files keep loading. `settings()`
+  returns them `checked()` - every value inside what the game offers (`RESOLUTIONS`,
+  `UI_SCALE_MIN`..`UI_SCALE_MAX`, 0..100).
 
 ## Known gaps
 

@@ -25,6 +25,7 @@ Bevy facts are in the `crate-game-app` skill.
 | `crates/game_app/src/plugins/bars.rs` | The bars around a running experiment: counters, controls, the fast-forward screen (texts: `crates/game_app/src/plugins/hud.rs`, chart: `crates/game_app/src/plugins/chart.rs`). |
 | `crates/game_app/src/plugins/sidepanel.rs` | The sidebar: population or one Evoly, gene rows with arrow pictures and W E N S meters. |
 | `crates/game_app/src/plugins/press.rs` | Buttons of the run screen (pause, speeds, fast-forward, close). |
+| `crates/game_app/src/plugins/controls.rs` | Segmented choice and slider (settings screen). On the page (`ABYSS`) a track or well is `HULL`, or it cannot be seen. |
 | `crates/game_app/src/plugins/stage.rs` | What is drawn of a habitat (`Layer`, `Patch`) and how the camera frames it (`framing`). |
 | `crates/game_app/src/plugins/backdrop.rs` | The Evolies drifting behind the main menu. Decoration, not simulation. |
 | `crates/game_app/src/plugins/art.rs` | Sprite sheets of the habitat view. |

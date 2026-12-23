@@ -4,6 +4,7 @@ use bevy::ecs::hierarchy::ChildSpawnerCommands;
 use bevy::prelude::*;
 
 use super::cards::card;
+use super::controls::{choice, slider};
 use super::menu::MenuRoot;
 use super::opening::{main_menu, setup};
 use super::theme::{ABYSS, EVOLY, HULL, Icon, MIST, RADIUS_PANEL, SHELL, VEIL};
@@ -51,6 +52,10 @@ pub(crate) fn plain(parent: &mut ChildSpawnerCommands, kit: &Kit, row: &Row, ton
             stepper(parent, kit, (label, value, hint), (*down, *up));
         }
         Row::Card(shown) => card(parent, kit, shown, PAGE_WIDTH),
+        Row::Choice { label, options, chosen } => choice(parent, kit, label, options, *chosen),
+        Row::Slider { label, dial, share, value, muted } => {
+            slider(parent, kit, (label, value), (*dial, *share), *muted);
+        }
         Row::Progress { part, whole } => progress(parent, (*part, *whole), (220.0, 10.0), EVOLY),
     }
 }

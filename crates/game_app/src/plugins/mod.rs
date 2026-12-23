@@ -7,7 +7,9 @@ pub(crate) mod backdrop;
 pub(crate) mod bars;
 pub(crate) mod cards;
 pub(crate) mod chart;
+pub(crate) mod controls;
 pub(crate) mod creator;
+pub(crate) mod display;
 pub(crate) mod effects;
 pub(crate) mod hud;
 pub(crate) mod menu;
@@ -48,10 +50,9 @@ pub(crate) fn plugin(app: &mut App) {
         .add_systems(
             Update,
             (
-                theme::scale,
+                (theme::scale, display::apply),
                 pointer::track,
-                menu::clicks,
-                press::press,
+                (menu::clicks, press::press, controls::drag).chain(),
                 menu::keys,
                 creator::input,
                 (playback::controls, view::select, view::trace).chain().run_if(playback::playing),

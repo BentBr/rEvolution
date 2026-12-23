@@ -88,6 +88,10 @@ pub(crate) const fn look(action: UiAction) -> (Option<Icon>, bool) {
         | UiAction::LoadHabitat(_)
         | UiAction::PickHabitat(_)
         | UiAction::Type(_)
+        | UiAction::Display(_)
+        | UiAction::Resolution(_)
+        | UiAction::Dial(..)
+        | UiAction::Mute(_)
         | UiAction::Erase => (None, false),
     }
 }

@@ -13,6 +13,7 @@ mod field;
 mod form;
 mod notice;
 mod panel;
+mod prefs;
 mod rows;
 
 use std::path::PathBuf;
@@ -21,14 +22,15 @@ pub(crate) use awards::texts as achievement_texts;
 use bevy::prelude::Resource;
 pub(crate) use creator::{Creator, Tool};
 use domain_experiment::ExperimentConfig;
-use domain_habitat::{Habitat, HabitatId};
+use domain_habitat::Habitat;
 use domain_i18n::Locale;
 pub(crate) use field::{Field, Step, preset_name};
 pub(crate) use form::SetupForm;
-use infra_persistence::{SaveSummary, SavedHabitat, Unlocked};
+use infra_persistence::{DisplayMode, SaveSummary, SavedHabitat, Settings, Unlocked};
 use notice::is_reserved;
 pub(crate) use notice::{Notice, flaw_text};
 pub(crate) use panel::{Card, Layout, Panel, Picture, Row};
+pub(crate) use prefs::Dial;
 
 /// Longest name a save or habitat can be given.
 const MAX_NAME_LENGTH: usize = 32;
@@ -69,6 +71,12 @@ pub(crate) enum UiAction {
     /// Choose habitat number n of the picker for the new experiment.
     PickHabitat(usize),
     SwitchLocale,
+    /// The controls of the settings screen.
+    Display(DisplayMode),
+    /// One of the offered window sizes, by its place in the list.
+    Resolution(usize),
+    Dial(Dial, u8),
+    Mute(Dial),
     Quit,
     /// Escape, or a "Back" button.
     Cancel,
@@ -103,6 +111,8 @@ pub(crate) enum Effect {
 pub(crate) struct Shell {
     pub(crate) screen: Screen,
     pub(crate) locale: Locale,
+    /// Window, interface scale and sound levels; the language is `locale`.
+    pub(crate) settings: Settings,
     pub(crate) form: SetupForm,
     /// Saved custom habitats, as last read from disk.
     pub(crate) customs: Vec<SavedHabitat>,
@@ -123,6 +133,7 @@ impl Shell {
         Self {
             screen: Screen::MainMenu,
             locale,
+            settings: Settings::default(),
             form: SetupForm::from_config(config),
             customs: Vec::new(),
             saves: Vec::new(),
@@ -210,19 +221,6 @@ impl Shell {
         }
     }
 
-    /// Puts habitat number `index` of the list (built-in ones, then saved ones) on the canvas.
-    fn load_habitat(&mut self, index: usize) {
-        let presets = HabitatId::ALL;
-        let chosen = presets.get(index).map(|id| (None, id.build())).or_else(|| {
-            let saved = self.customs.get(index.checked_sub(presets.len())?)?;
-            Some((Some(saved.name.clone()), saved.habitat.clone()))
-        });
-        if let Some((name, habitat)) = chosen {
-            self.creator.load(name, &habitat);
-            self.screen = Screen::Creator;
-        }
-    }
-
     /// Carries out `action` and says what else has to happen.
     pub(crate) fn apply(&mut self, action: UiAction) -> Vec<Effect> {
         self.notice = None;
@@ -253,6 +251,10 @@ impl Shell {
                 self.locale = self.locale.next();
                 vec![Effect::SaveSettings]
             }
+            UiAction::Display(_)
+            | UiAction::Resolution(_)
+            | UiAction::Dial(..)
+            | UiAction::Mute(_) => self.adjust_settings(action),
             UiAction::Quit => vec![Effect::Quit],
             UiAction::Cancel => self.cancel(),
             UiAction::Confirm => self.confirm(),
@@ -292,7 +294,7 @@ impl Shell {
 #[cfg(test)]
 mod tests {
     use domain_achievements::AchievementId;
-    use domain_habitat::HabitatFlaw;
+    use domain_habitat::{HabitatFlaw, HabitatId};
     use domain_math::Vec2;
 
     use super::*;

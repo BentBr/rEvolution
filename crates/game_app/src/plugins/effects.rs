@@ -56,7 +56,9 @@ pub(crate) fn perform(
                 shell.notice = Some(save_habitat(&store.0, &name, &habitat));
             }
             Effect::SaveSettings => {
-                if let Err(error) = store.0.save_settings(Settings { locale: shell.locale }) {
+                if let Err(error) =
+                    store.0.save_settings(Settings { locale: shell.locale, ..shell.settings })
+                {
                     shell.notice = Some(Notice::SaveFailed(error.to_string()));
                 }
             }

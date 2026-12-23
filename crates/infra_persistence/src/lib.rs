@@ -14,6 +14,7 @@
 
 mod binary;
 mod library;
+mod settings;
 
 use std::collections::BTreeSet;
 use std::fs;
@@ -24,8 +25,9 @@ pub use binary::BINARY;
 use domain_achievements::AchievementId;
 use domain_experiment::Experiment;
 use domain_simulation::Generation;
-pub use library::{Library, SavedHabitat, Settings, Unlocked, file_stem};
+pub use library::{Library, SavedHabitat, Unlocked, file_stem};
 use serde::{Deserialize, Serialize};
+pub use settings::{DisplayMode, Level, RESOLUTIONS, Settings, UI_SCALE_MAX, UI_SCALE_MIN};
 use thiserror::Error;
 
 /// Layout version of the binary files.

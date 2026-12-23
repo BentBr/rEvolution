@@ -13,6 +13,9 @@ use bevy::prelude::*;
 use bevy::text::FontSource;
 use bevy::window::PrimaryWindow;
 
+use super::hud;
+use crate::shell::Shell;
+
 /// Deepest ground: the window behind pages, wells, tracks.
 pub(crate) const ABYSS: Color = Color::srgb_u8(0x0b, 0x22, 0x29);
 /// Ground of the habitat and of full-screen overlays.
@@ -127,6 +130,8 @@ pub(crate) enum Icon {
     Pause,
     Close,
     Until,
+    Sound,
+    Muted,
 }
 
 impl Icon {
@@ -158,6 +163,8 @@ impl Icon {
             Self::Pause => "icons/pause.png",
             Self::Close => "icons/close.png",
             Self::Until => "icons/until.png",
+            Self::Sound => "icons/sound.png",
+            Self::Muted => "icons/muted.png",
         }
     }
 }
@@ -171,10 +178,24 @@ pub(crate) fn scale_for(width: f32, height: f32) -> f32 {
     (width / DESIGN_WIDTH).min(height / DESIGN_HEIGHT)
 }
 
-/// Keeps the interface in proportion to the window.
-pub(crate) fn scale(windows: Query<&Window, With<PrimaryWindow>>, mut ui: ResMut<UiScale>) {
+/// The share of the fitting size the player asked for. A menu fills the window at 100%
+/// and would not fit any larger: only the panels around a habitat (`roomy`) grow
+/// beyond that, because the habitat takes whatever they leave.
+pub(crate) fn chosen_scale(percent: u8, roomy: bool) -> f32 {
+    let percent = if roomy { percent } else { percent.min(100) };
+    f32::from(percent) / 100.0
+}
+
+/// Keeps the interface in proportion to the window and to the chosen scale.
+pub(crate) fn scale(
+    windows: Query<&Window, With<PrimaryWindow>>,
+    shell: Res<Shell>,
+    mut ui: ResMut<UiScale>,
+) {
     let Ok(window) = windows.single() else { return };
-    let wanted = scale_for(window.width(), window.height());
+    let roomy = hud::on_run(shell.screen);
+    let wanted =
+        scale_for(window.width(), window.height()) * chosen_scale(shell.settings.ui_scale, roomy);
     if (ui.0 - wanted).abs() > 0.001 {
         ui.0 = wanted;
     }
@@ -193,6 +214,15 @@ mod tests {
         assert!((scale_for(2560.0, 720.0) - 1.0).abs() < 1e-6, "a wide window: the height decides");
         assert!((scale_for(640.0, 720.0) - 0.5).abs() < 1e-6, "a narrow one: the width decides");
         assert!((scale_for(0.0, 0.0) - 1.0).abs() < 1e-6, "a window without a size");
+    }
+
+    #[test]
+    fn the_chosen_scale_shrinks_everything_but_enlarges_only_the_run_screen() {
+        assert!((chosen_scale(100, false) - 1.0).abs() < 1e-6, "as designed");
+        assert!((chosen_scale(70, false) - 0.7).abs() < 1e-6, "menus can be made smaller");
+        assert!((chosen_scale(70, true) - 0.7).abs() < 1e-6, "and so can the panels of a run");
+        assert!((chosen_scale(120, true) - 1.2).abs() < 1e-6, "those can grow too");
+        assert!((chosen_scale(120, false) - 1.0).abs() < 1e-6, "a menu would not fit: it stays");
     }
 
     #[test]
@@ -224,6 +254,8 @@ mod tests {
             Icon::Pause,
             Icon::Close,
             Icon::Until,
+            Icon::Sound,
+            Icon::Muted,
         ];
         for icon in icons {
             assert!(assets.join(icon.path()).is_file(), "{icon:?} has no picture: {}", icon.path());

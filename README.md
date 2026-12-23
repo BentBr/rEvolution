@@ -22,7 +22,8 @@ cargo run -p game_app --release
 
 The game opens on the main menu: **New experiment** (choose habitat, seed, founders, capacity,
 offspring per survivor, motor genes, lifespan, mutation), **Load experiment**,
-**Habitat creator**, **Achievements**, **Settings** (language English / Deutsch, credits).
+**Habitat creator**, **Achievements**, **Settings** (language English / Deutsch, display mode, window size, interface scale, sound
+levels, credits).
 The version of the game is shown in a corner.
 
 In a running experiment:

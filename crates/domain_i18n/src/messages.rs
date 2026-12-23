@@ -63,7 +63,10 @@ pub(crate) struct Source {
 messages! {
     "menu" => [
         Title, Tagline, NewExperiment, LoadExperiment, HabitatCreator, Language, Achievements,
-        Version, Quit, Back, Settings, Credits, CreditsMadeBy, CreditsBuiltWith, CreditsGraphics,
+        Version, Quit, Back, Settings, SettingsGraphics, SettingsDisplay, DisplayWindow,
+        DisplayBorderless, DisplayFullScreen, SettingsResolution, ResolutionValue, SettingsScale,
+        PercentValue, SettingsScaleHint, SettingsSound, SoundOverall, SoundMusic, SoundEffects,
+        SoundSilent, Credits, CreditsMadeBy, CreditsBuiltWith, CreditsGraphics,
         CreditsFonts, CreditsLicence, CreditsLicenceText, CreditsFile,
     ];
     "setup" => [

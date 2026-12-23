@@ -48,6 +48,9 @@ it. It contains **no rules of evolution**.
 | `crates/game_app/src/plugins/opening.rs` | Main menu and setup screen. |
 | `crates/game_app/src/plugins/backdrop.rs` | The Evolies drifting behind the main menu. |
 | `crates/game_app/src/plugins/effects.rs` | Carries out `Effect`s: start, load, save, settings, quit. |
+| `crates/game_app/src/shell/prefs.rs` | The settings screen as rows (`Row::Choice`, `Row::Slider`), the `Dial`s with their ranges and steps, and what each control changes (`changed`). `Shell::settings` holds everything but the language. |
+| `crates/game_app/src/plugins/controls.rs` | Draws choices and sliders; `drag` lets a slider follow the pointer while the button is held. |
+| `crates/game_app/src/plugins/display.rs` | Applies display mode and window size when the settings change (`window_mode`); the interface scale is applied in `theme::scale` (`chosen_scale`). |
 | `crates/game_app/src/plugins/playback.rs` | Fixed-rate ticking, keys (Space, 1-5, 6, 7 + typed number), fast-forward until all survive or for a count (`forward`). |
 | `crates/game_app/src/plugins/creator.rs` | Mouse press / drag / release for the creator. |
 | `crates/game_app/src/plugins/awards.rs` | Checks the chronicle once per generation, announces unlocks; the only place that reads the wall clock (`now`). |

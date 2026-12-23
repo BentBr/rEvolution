@@ -1,0 +1,127 @@
+//! What the player set once and expects to find again: language, window, sound levels.
+
+use domain_i18n::Locale;
+use serde::{Deserialize, Serialize};
+
+/// The window sizes the settings offer, smallest first.
+pub const RESOLUTIONS: [(u32, u32); 4] = [(1280, 720), (1600, 900), (1920, 1080), (2560, 1440)];
+/// The smallest and largest interface scale, in percent.
+pub const UI_SCALE_MIN: u8 = 70;
+pub const UI_SCALE_MAX: u8 = 120;
+
+const DEFAULT_RESOLUTION: (u32, u32) = (1600, 900);
+
+/// How the window takes the screen.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum DisplayMode {
+    /// A window of the chosen size.
+    #[default]
+    Window,
+    /// The whole screen, without changing what the screen is set to.
+    Borderless,
+    /// The whole screen, exclusively.
+    FullScreen,
+}
+
+/// How loud something is, and whether it is silenced without losing that level.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Level {
+    /// 0 to 100.
+    pub percent: u8,
+    pub muted: bool,
+}
+
+impl Level {
+    const fn of(percent: u8) -> Self {
+        Self { percent, muted: false }
+    }
+
+    const fn checked(self) -> Self {
+        Self { percent: if self.percent > 100 { 100 } else { self.percent }, muted: self.muted }
+    }
+}
+
+/// What the player set once and expects to find again. A file written before a
+/// setting existed gets that setting's default.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Settings {
+    pub locale: Locale,
+    pub display: DisplayMode,
+    /// The size of the window, in logical pixels; used in [`DisplayMode::Window`].
+    pub resolution: (u32, u32),
+    /// The size of texts, buttons and panels, in percent of what fits the window.
+    pub ui_scale: u8,
+    pub overall: Level,
+    pub music: Level,
+    pub effects: Level,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Self {
+            locale: Locale::default(),
+            display: DisplayMode::default(),
+            resolution: DEFAULT_RESOLUTION,
+            ui_scale: 100,
+            overall: Level::of(80),
+            music: Level::of(60),
+            effects: Level::of(70),
+        }
+    }
+}
+
+impl Settings {
+    /// The same settings with every value inside what the game offers: a file edited by
+    /// hand must not open a window of no size or scale the interface away.
+    #[must_use]
+    pub fn checked(self) -> Self {
+        let resolution = if RESOLUTIONS.contains(&self.resolution) {
+            self.resolution
+        } else {
+            DEFAULT_RESOLUTION
+        };
+        Self {
+            resolution,
+            ui_scale: self.ui_scale.clamp(UI_SCALE_MIN, UI_SCALE_MAX),
+            overall: self.overall.checked(),
+            music: self.music.checked(),
+            effects: self.effects.checked(),
+            ..self
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_defaults_are_a_window_at_full_scale_with_the_designed_levels() {
+        let settings = Settings::default();
+        assert_eq!(settings.display, DisplayMode::Window, "a window");
+        assert!(RESOLUTIONS.contains(&settings.resolution), "of an offered size");
+        assert_eq!(settings.ui_scale, 100, "at the size that fits");
+        let levels =
+            [settings.overall, settings.music, settings.effects].map(|level| level.percent);
+        assert_eq!(levels, [80, 60, 70], "overall, music, effects");
+        assert_eq!(settings.checked(), settings, "and they are valid as they are");
+    }
+
+    #[test]
+    fn values_outside_what_the_game_offers_are_brought_back() {
+        let wild = Settings {
+            resolution: (1, 1),
+            ui_scale: 0,
+            overall: Level { percent: 250, muted: true },
+            ..Settings::default()
+        };
+        let checked = wild.checked();
+        assert_eq!(checked.resolution, DEFAULT_RESOLUTION, "an unknown size: the default one");
+        assert_eq!(checked.ui_scale, UI_SCALE_MIN, "never smaller than the smallest scale");
+        assert_eq!(checked.overall, Level { percent: 100, muted: true }, "never above 100");
+        let huge = Settings { ui_scale: 255, ..Settings::default() }.checked();
+        assert_eq!(huge.ui_scale, UI_SCALE_MAX, "never larger than the largest scale");
+    }
+}

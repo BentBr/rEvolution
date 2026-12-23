@@ -56,18 +56,6 @@ impl Shell {
         ]
     }
 
-    fn settings(&self) -> Vec<Row> {
-        vec![
-            Row::Title(self.label(Msg::Settings)),
-            Row::Button(
-                Msg::Language.with(self.locale, &[self.locale.name()]),
-                UiAction::SwitchLocale,
-            ),
-            self.button(Msg::Credits, UiAction::Open(Screen::Credits)),
-            self.back(),
-        ]
-    }
-
     fn stepper(&self, field: Field) -> Row {
         Row::Stepper {
             label: self.label(field.label()),

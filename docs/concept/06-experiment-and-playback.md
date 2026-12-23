@@ -39,8 +39,16 @@ headless runs; fecundity and mutation have no flags.
 - **Main menu**: new experiment, load experiment, habitat creator, achievements, settings,
   quit; in a corner the version of the game. Behind it lies the open plain with a few
   Evolies drifting east: decoration, not an experiment.
-- **Settings**: the language, and **Credits**: who made the game, everything it is built
-  with, and its licence. The same list with links is in `CREDITS.md`.
+- **Settings** [built]: the language; **graphics** - the display (window, borderless, full
+  screen), the window size (one of four) and the interface scale (70 to 120 %); **sound** -
+  three levels (overall, music, effects), each with a button that silences it without
+  losing the level. Everything is stored the moment it changes. The interface always fits
+  the window; the scale is a share of that size. A menu fills the window at 100 %, so
+  above 100 % only the panels around a running experiment grow - the habitat takes what
+  they leave. The game has no sounds yet [planned, see the roadmap]: the levels are kept
+  and the screen says so.
+- **Credits**: who made the game, everything it is built with, and its licence. The same
+  list with links is in `CREDITS.md`.
 - **Achievements**: every achievement in a fixed order as a card with its badge. Unlocked
   ones show what they were given for and when; the others show their name and a padlock.
   A bar shows how many are unlocked.

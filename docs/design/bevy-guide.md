@@ -11,11 +11,12 @@
 - Run controls to click: pause, the five speeds, "until all survive", "skip generations" (`crates/game_app/src/plugins/press.rs`).
 - The sidebar as designed: population or selected Evoly, gene arrows as pictures, the active gene in amber, family line with buttons (`crates/game_app/src/plugins/sidepanel.rs`).
 - The fast-forward screen with its large counter, the results and the chart.
+- Settings for display mode, window size, interface scale (70 to 120 %) and three sound levels with mute (`crates/game_app/src/shell/prefs.rs`, `crates/game_app/src/plugins/controls.rs`, `crates/game_app/src/plugins/display.rs`).
 
 ## 2. What is open
 
 - Habitat pictures in the load list (a save's summary does not carry its habitat yet).
-- Settings for window size, interface scale and sound; highlighting in the creator; sound.
+- Sound itself: the settings keep three levels, but the game is built without audio and has no sound files. "Keep this resolution?" after a change. Highlighting in the creator.
 - A page shows about twelve cards; more need scrolling.
 
 ## 3. How rotation works

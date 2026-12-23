@@ -7,10 +7,11 @@ use std::path::{Path, PathBuf};
 
 use domain_achievements::AchievementId;
 use domain_habitat::Habitat;
-use domain_i18n::{DateTime, Locale};
+use domain_i18n::DateTime;
 use serde::{Deserialize, Serialize};
 
 use crate::binary::{self, BINARY};
+use crate::settings::Settings;
 use crate::{
     HABITAT_FORMAT, PersistenceError, SETTINGS_FORMAT, SaveGame, SaveSummary, read_json, save,
     summary, write_json,
@@ -24,12 +25,6 @@ const HABITATS: &str = "habitats";
 const SETTINGS: &str = "settings";
 const ACHIEVEMENTS: &str = "achievements";
 const JSON: &str = "json";
-
-/// What the player set once and expects to find again.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
-pub struct Settings {
-    pub locale: Locale,
-}
 
 /// The settings as stored: JSON, with the format they are in.
 #[derive(Debug, Serialize, Deserialize)]
@@ -223,12 +218,13 @@ impl Library {
     }
 
     /// The stored settings; the defaults when none were stored or the file is unreadable.
+    /// A setting the file does not have, or has out of range, gets a valid value.
     #[must_use]
     pub fn settings(&self) -> Settings {
         read_json::<SettingsFile>(&self.own(SETTINGS, JSON), SETTINGS_FORMAT)
             .ok()
             .flatten()
-            .map_or_else(Settings::default, |file| file.settings)
+            .map_or_else(Settings::default, |file| file.settings.checked())
     }
 
     /// Stores the settings.

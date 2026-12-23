@@ -9,8 +9,8 @@ use domain_experiment::{Experiment, ExperimentConfig};
 use domain_habitat::HabitatId;
 use domain_i18n::{DateTime, Locale};
 use infra_persistence::{
-    BINARY, GAME_VERSION, HABITAT_FORMAT, Library, PersistenceError, SAVE_FORMAT, SaveGame,
-    Settings, Unlocked, load, save, summary,
+    BINARY, DisplayMode, GAME_VERSION, HABITAT_FORMAT, Level, Library, PersistenceError,
+    SAVE_FORMAT, SaveGame, Settings, UI_SCALE_MIN, Unlocked, load, save, summary,
 };
 
 /// A unique scratch folder per test, removed when the guard drops.
@@ -312,10 +312,38 @@ fn settings_default_until_saved() {
     let scratch = Scratch::new("settings");
     let library = Library::new(scratch.0.join("fresh"));
     assert_eq!(library.settings(), Settings::default(), "no file yet");
-    library.save_settings(Settings { locale: Locale::De }).expect("save");
-    assert_eq!(library.settings().locale, Locale::De, "the chosen language is remembered");
+    let chosen = Settings {
+        locale: Locale::De,
+        display: DisplayMode::Borderless,
+        resolution: (1920, 1080),
+        ui_scale: 115,
+        music: Level { percent: 35, muted: true },
+        ..Settings::default()
+    };
+    library.save_settings(chosen).expect("save");
+    assert_eq!(library.settings(), chosen, "everything chosen is remembered");
     let stored = fs::read_to_string(scratch.0.join("fresh/settings.json")).expect("read");
-    assert_eq!(stored, r#"{"format":1,"locale":"De"}"#, "plain JSON, readable and editable");
+    assert_eq!(
+        stored,
+        concat!(
+            r#"{"format":1,"locale":"De","display":"borderless","resolution":[1920,1080],"#,
+            r#""ui_scale":115,"overall":{"percent":80,"muted":false},"#,
+            r#""music":{"percent":35,"muted":true},"effects":{"percent":70,"muted":false}}"#
+        ),
+        "plain JSON, readable and editable"
+    );
+    // A file from before the window and sound settings existed.
+    fs::write(scratch.0.join("fresh/settings.json"), r#"{"format":1,"locale":"De"}"#)
+        .expect("write");
+    assert_eq!(
+        library.settings(),
+        Settings { locale: Locale::De, ..Settings::default() },
+        "an older file keeps its language and gets the defaults for the rest"
+    );
+    // A file edited by hand to something the game does not offer.
+    fs::write(scratch.0.join("fresh/settings.json"), r#"{"format":1,"ui_scale":3}"#)
+        .expect("write");
+    assert_eq!(library.settings().ui_scale, UI_SCALE_MIN, "out of range: brought back");
     fs::write(scratch.0.join("fresh/settings.json"), "garbage").expect("write");
     assert_eq!(
         library.settings(),
@@ -355,7 +383,9 @@ fn files_of_another_version_are_removed_and_everything_else_stays() {
     let library = Library::new(&scratch.0);
     assert_eq!(library.discard_outdated().expect("empty folder"), Vec::<PathBuf>::new(), "nothing");
     let current = library.save_game(&sample("Current")).expect("save");
-    library.save_settings(Settings { locale: Locale::De }).expect("settings");
+    library
+        .save_settings(Settings { locale: Locale::De, ..Settings::default() })
+        .expect("settings");
     library.save_achievements(&Unlocked::from([(AchievementId::Century, None)])).expect("save");
     library.save_habitat("My Bog", &HabitatId::TheMire.build()).expect("habitat");
     assert_eq!(library.discard_outdated().expect("all current"), Vec::<PathBuf>::new(), "all fine");

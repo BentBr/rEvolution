@@ -4,6 +4,7 @@ use domain_achievements::AchievementId;
 use domain_habitat::Habitat;
 
 use super::UiAction;
+use super::prefs::Dial;
 
 /// The picture on a card.
 #[derive(Debug, Clone, PartialEq)]
@@ -46,6 +47,21 @@ pub(crate) enum Row {
         hint: String,
     },
     Card(Card),
+    /// A labelled choice of one among a few, all of them visible.
+    Choice {
+        label: String,
+        options: Vec<(String, UiAction)>,
+        chosen: Option<usize>,
+    },
+    /// A labelled value on a track, from its smallest (`share` 0) to its largest (1).
+    Slider {
+        label: String,
+        dial: Dial,
+        share: f32,
+        value: String,
+        /// Whether it is silenced; `None` for something that makes no sound.
+        muted: Option<bool>,
+    },
     /// How much of something is done: `part` of `whole`.
     Progress {
         part: usize,
