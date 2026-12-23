@@ -7,15 +7,15 @@ paths:
 
 # crate-infra-persistence (`infra_persistence`)
 
-Save and load of what outlives a session. Experiments, settings and achievements are
-binary (`.revo`: `postcard`, experiments gzip-compressed with `flate2`); custom habitats are
-JSON. `SaveSummary::bytes` is the size on disk.
+Save and load of what outlives a session. Experiments and achievements are binary
+(`.revo`: `postcard`, gzip-compressed with `flate2`); custom habitats and the settings are
+JSON (decided 2026-12-23: JSON for simplicity where files are small). `SaveSummary::bytes` is the size on disk.
 Depends on experiment, simulation, habitat, achievements, i18n, `serde`, `serde_json`,
 `thiserror`, `dirs`. No engine.
 
 | File | Responsibility |
 |---|---|
-| `crates/infra_persistence/src/lib.rs` | `SaveGame`, `SaveSummary`, `SAVE_FORMAT`, `HABITAT_FORMAT`, `GAME_VERSION`, `save`, `load`, `summary`, `PersistenceError`; JSON for habitats. |
+| `crates/infra_persistence/src/lib.rs` | `SaveGame`, `SaveSummary`, `SAVE_FORMAT`, `HABITAT_FORMAT`, `SETTINGS_FORMAT`, `GAME_VERSION`, `save`, `load`, `summary`, `PersistenceError`; JSON for habitats and settings. |
 | `crates/infra_persistence/src/binary.rs` | The binary layout: header (`rEvo`, format, packed flag) + postcard body; `encode`, `read`, `write`, `is_outdated`. |
 | `crates/infra_persistence/src/library.rs` | `Library` (the data folder): `save_game`, `games`, `save_habitat`, `habitats`, `settings`, `save_settings`, `achievements`, `save_achievements`, `discard_outdated`; `Unlocked` (achievement -> moment); `file_stem`. |
 | `crates/infra_persistence/tests/save_load.rs` | Integration tests against real files. |
@@ -50,7 +50,7 @@ both continues **exactly** as the unsaved experiment would have
 | Windows | `Saved Games\rEvolution` in the user's folder |
 | elsewhere | `dirs::data_dir()/rEvolution` |
 
-Inside: `saves/name.revo`, `habitats/name.json`, `settings.revo`, `achievements.revo`
+Inside: `saves/name.revo`, `habitats/name.json`, `settings.json`, `achievements.revo`
 (unlocked achievements over all experiments, each with the date and time it was unlocked). `game_app` can override the folder with `--data-dir`. Files written to
 an earlier location are not moved.
 File names come from `file_stem(name)`: lower-case letters and digits, everything else a
@@ -59,13 +59,13 @@ dash - so a typed name can never leave the folder. Same stem = same file = repla
 ## Invariants
 
 - **The binary layout has no field names and no defaults.** Adding, removing, moving or
-  retyping a field anywhere inside `SaveGame` (the whole `Experiment`), `Settings` or
-  `Unlocked` changes it. **Then raise `SAVE_FORMAT`.** The test
+  retyping a field anywhere inside `SaveGame` (the whole `Experiment`) or `Unlocked`
+  changes it. **Then raise `SAVE_FORMAT`.** The test
   `the_binary_layout_is_pinned_to_the_save_format` fails until you do and update its value.
   `#[serde(default)]`, `flatten` and `untagged` do nothing or fail here - do not rely on them.
 - **Another format is removed, not migrated.** `Library::discard_outdated` (called once at
-  start by `game_app`) deletes saves, settings and achievements that are not in the current
-  format, the JSON files of earlier versions included. It never touches habitats or files
+  start by `game_app`) deletes saves and achievements that are not in the current
+  format, the JSON files of earlier versions included. It never touches habitats, settings or files
   that are not ours. This is a decision, not an accident: see the concept.
 - `SaveSummary` is read as the leading part of a save (`format`, `game_version`, `name`,
   `generations`): keep those four fields first in `SaveGame`.
@@ -77,7 +77,8 @@ dash - so a typed name can never leave the folder. Same stem = same file = repla
   hand-edited file cannot bring a tunnel-thin barrier into the game.
 - `settings()` and `achievements()` fall back to the defaults on any problem: a broken file
   must not keep the game from starting.
-- Habitats (JSON): field and variant names are the format; `HABITAT_FORMAT` guards it.
+- Habitats and settings (JSON): field and variant names are the format; `HABITAT_FORMAT`
+  and `SETTINGS_FORMAT` guard it.
 
 ## Known gaps
 

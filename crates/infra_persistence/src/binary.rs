@@ -1,4 +1,4 @@
-//! The binary file layout shared by saved experiments, settings and achievements.
+//! The binary file layout shared by saved experiments and achievements.
 //!
 //! ```text
 //! "rEvo"  4 bytes   what kind of file this is

@@ -83,11 +83,11 @@ skill - not a new module somewhere convenient.
 - **Bevy systems stay thin.** Logic goes into the pure modules of `game_app` (`lab.rs`,
   `shell/`, `texts.rs`, `session.rs`) or a tested helper beside the system.
   Simulation ticks run in `FixedUpdate`, never per frame.
-- **Save format.** Saves, settings and achievements are binary and hold the whole
+- **Save format.** Saves and achievements are binary (`.revo`); a save holds the whole
   `Experiment`: any change to a serialized domain type (a field added, removed, moved,
   retyped) changes the layout. Raise `SAVE_FORMAT` in the same commit (a test pins the
   layout and fails otherwise) and mark the commit breaking; older files are then removed at
-  start, not migrated. Custom habitats are JSON with their own `HABITAT_FORMAT` and are kept.
+  start, not migrated. Custom habitats and settings are JSON with their own format numbers and are kept.
 - **Every text the player reads comes from `domain_i18n`**, in English and German. No
   literals in `game_app`.
 - **Every way a habitat enters the game goes through `Habitat::validate`.**

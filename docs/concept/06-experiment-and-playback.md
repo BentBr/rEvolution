@@ -133,18 +133,18 @@ the previous), but *replicate experiments* with different seeds can — see
   exactly as the unsaved one would have.
 - **Load** from the main menu: the list shows name, generations, the game version that
   wrote the save and the size of the file on disk. Saving reports the size as well.
-- **Format**: saved experiments, settings and achievements are binary files (`.revo`):
-  a short header (kind of file, format number), then the data, compressed for experiments.
+- **Format**: saved experiments and achievements are binary files (`.revo`): a short
+  header (kind of file, format number), then the data, compressed.
   Compact and fast, but tied to the exact layout of what is stored: any change to it makes
   older files unreadable.
 - **Versioning**: the format number is raised with every such change. A file in another
-  format is not migrated but **removed** when the game starts - saves, settings and
-  achievements alike. Losing them on an update is accepted for now.
-- Custom habitats are the exception: they stay JSON (`habitats/name.json`) with their own
-  format number and are never removed - they are made by hand and worth keeping.
+  format is not migrated but **removed** when the game starts - saves and achievements
+  alike. Losing them on an update is accepted for now.
+- Custom habitats and the settings are the exception: they are JSON (`habitats/name.json`,
+  `settings.json`) for simplicity, with their own format numbers, and are never removed.
 - Files live in `~/.rEvolution` on macOS, in `C:\Users\<name>\Saved Games\rEvolution` on
   Windows and in `~/.local/share/rEvolution` on Linux - or in the folder given with
-  `--data-dir`. Inside: `saves/`, `habitats/`, `settings.revo`, `achievements.revo`. The load
+  `--data-dir`. Inside: `saves/`, `habitats/`, `settings.json`, `achievements.revo`. The load
   screen names the folder.
 - `--headless N --save file.revo` writes the same kind of file; it can be loaded in the game.
 

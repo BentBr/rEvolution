@@ -1,11 +1,11 @@
 //! Save and load of what outlives a session: experiments, custom habitats and
 //! settings.
 //!
-//! Experiments, settings and achievements are binary files (`.revo`, see
-//! [`binary`]): compact, but tied to the exact layout of the stored types. A
+//! Experiments and achievements are binary files (`.revo`, see [`binary`]):
+//! compressed and compact, but tied to the exact layout of the stored types. A
 //! file in another [`SAVE_FORMAT`] cannot be read and is removed by
-//! [`Library::discard_outdated`]. Custom habitats stay JSON: they are small,
-//! hand-editable, validated on load, and worth keeping across versions.
+//! [`Library::discard_outdated`]. Custom habitats and the settings are JSON:
+//! small, hand-editable, and kept across versions.
 //!
 //! Every file carries the [`SAVE_FORMAT`] it was written in and the game
 //! version that wrote it ([`GAME_VERSION`], the workspace version that
@@ -31,12 +31,13 @@ use thiserror::Error;
 /// Layout version of the binary files.
 ///
 /// **Raise it with every change to a stored type** - a field added, removed,
-/// reordered or retyped anywhere inside a saved experiment, the settings or the
-/// achievements. Files of another format are refused and removed. A test pins
+/// reordered or retyped anywhere inside a saved experiment or the achievements. Files of another format are refused and removed. A test pins
 /// the layout and fails when this was forgotten.
 pub const SAVE_FORMAT: u32 = 2;
 /// Layout version of the custom habitat files (JSON).
 pub const HABITAT_FORMAT: u32 = 1;
+/// Layout version of the settings file (JSON).
+pub const SETTINGS_FORMAT: u32 = 1;
 /// The game version written into every save file.
 pub const GAME_VERSION: &str = env!("CARGO_PKG_VERSION");
 
@@ -106,22 +107,23 @@ pub enum PersistenceError {
     Damaged(String),
 }
 
-/// The part of a habitat file that says whether the rest can be read.
+/// The part of a JSON file that says whether the rest can be read.
 #[derive(Debug, Deserialize)]
 struct Header {
     format: u32,
 }
 
-/// Reads a JSON file (custom habitats) and checks its format. A missing file yields `None`.
-fn read_json<T: for<'de> Deserialize<'de>>(path: &Path) -> Result<Option<T>, PersistenceError> {
+/// Reads a JSON file (custom habitats, settings) and checks that it is in format
+/// `supported`. A missing file yields `None`.
+fn read_json<T: for<'de> Deserialize<'de>>(
+    path: &Path,
+    supported: u32,
+) -> Result<Option<T>, PersistenceError> {
     match fs::read_to_string(path) {
         Ok(json) => {
             let header: Header = serde_json::from_str(&json)?;
-            if header.format != HABITAT_FORMAT {
-                return Err(PersistenceError::Incompatible {
-                    found: header.format,
-                    supported: HABITAT_FORMAT,
-                });
+            if header.format != supported {
+                return Err(PersistenceError::Incompatible { found: header.format, supported });
             }
             Ok(Some(serde_json::from_str(&json)?))
         }

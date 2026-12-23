@@ -181,16 +181,9 @@ fn the_binary_layout_is_pinned_to_the_save_format() {
     // Everything that is stored, with fixed content. If this fails you changed a stored
     // type (a field added, removed, moved or retyped): raise SAVE_FORMAT, then update the
     // expected value. Older files are then removed instead of being misread.
-    let scratch = Scratch::new("layout");
-    let library = Library::new(&scratch.0);
     let moment = DateTime::new(2026, 12, 23, 18, 4, 11);
-    library
-        .save_achievements(&Unlocked::from([
-            (AchievementId::Abiogenesis, moment),
-            (AchievementId::Century, None),
-        ]))
-        .expect("achievements");
-    library.save_settings(Settings { locale: Locale::De }).expect("settings");
+    let unlocked =
+        Unlocked::from([(AchievementId::Abiogenesis, moment), (AchievementId::Century, None)]);
     let tree = ExperimentConfig {
         habitat: HabitatId::OpenPlain.into(),
         founders: 12,
@@ -210,8 +203,7 @@ fn the_binary_layout_is_pinned_to_the_save_format() {
     };
     let plain = postcard::to_allocvec(&game).expect("encode");
     let mut all = plain;
-    all.extend(fs::read(scratch.file("achievements.revo")).expect("achievements file"));
-    all.extend(fs::read(scratch.file("settings.revo")).expect("settings file"));
+    all.extend(postcard::to_allocvec(&unlocked).expect("encode"));
     assert_eq!(
         (SAVE_FORMAT, fingerprint(&all)),
         (2, EXPECTED_LAYOUT),
@@ -219,7 +211,7 @@ fn the_binary_layout_is_pinned_to_the_save_format() {
     );
 }
 
-const EXPECTED_LAYOUT: u64 = 17_581_736_150_027_434_315;
+const EXPECTED_LAYOUT: u64 = 10_134_416_381_741_109_170;
 
 #[test]
 fn a_file_that_is_not_ours_is_damaged_not_a_crash() {
@@ -322,7 +314,9 @@ fn settings_default_until_saved() {
     assert_eq!(library.settings(), Settings::default(), "no file yet");
     library.save_settings(Settings { locale: Locale::De }).expect("save");
     assert_eq!(library.settings().locale, Locale::De, "the chosen language is remembered");
-    fs::write(scratch.0.join("fresh/settings.revo"), "garbage").expect("write");
+    let stored = fs::read_to_string(scratch.0.join("fresh/settings.json")).expect("read");
+    assert_eq!(stored, r#"{"format":1,"locale":"De"}"#, "plain JSON, readable and editable");
+    fs::write(scratch.0.join("fresh/settings.json"), "garbage").expect("write");
     assert_eq!(
         library.settings(),
         Settings::default(),
@@ -341,6 +335,9 @@ fn unlocked_achievements_are_remembered_across_experiments() {
         Unlocked::from([(AchievementId::Abiogenesis, moment), (AchievementId::Century, None)]);
     library.save_achievements(&unlocked).expect("save");
     assert_eq!(library.achievements(), unlocked, "read back as stored, moments included");
+    let bytes = fs::read(scratch.0.join("fresh/achievements.revo")).expect("read");
+    assert_eq!(bytes.get(..4), Some(b"rEvo".as_slice()), "a binary file of ours");
+    assert_eq!(bytes.get(8), Some(&1), "with a compressed body");
     library.save_achievements(&Unlocked::new()).expect("reset");
     assert_eq!(library.achievements(), Unlocked::new(), "an empty set removes them all");
     fs::write(scratch.0.join("fresh/achievements.revo"), "garbage").expect("write");
@@ -364,7 +361,7 @@ fn files_of_another_version_are_removed_and_everything_else_stays() {
     assert_eq!(library.discard_outdated().expect("all current"), Vec::<PathBuf>::new(), "all fine");
 
     // What the versions before the binary format left behind.
-    for old in ["saves/old.json", "saves/older.json.gz", "settings.json", "achievements.json"] {
+    for old in ["saves/old.json", "saves/older.json.gz", "achievements.json"] {
         fs::write(scratch.file(old), r#"{"format":1}"#).expect("write");
     }
     // A binary save of another format, and one that only carries our name.
@@ -389,14 +386,13 @@ fn files_of_another_version_are_removed_and_everything_else_stays() {
             "saves/fake.revo",
             "saves/old.json",
             "saves/older.json.gz",
-            "saves/other.revo",
-            "settings.json"
+            "saves/other.revo"
         ],
         "exactly what this version can never read"
     );
     assert!(removed.iter().all(|path| !scratch.file(path).exists()), "and it is gone");
     assert_eq!(library.games().expect("list").len(), 1, "the current save stays");
-    assert_eq!(library.settings().locale, Locale::De, "so do the settings");
+    assert_eq!(library.settings().locale, Locale::De, "the settings are never touched");
     assert_eq!(library.achievements().len(), 1, "and the achievements");
     assert_eq!(library.habitats().expect("list").len(), 1, "habitats are never touched");
     assert!(scratch.file("saves/notes.txt").exists(), "nor is a file that is not ours");
