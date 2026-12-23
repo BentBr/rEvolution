@@ -9,8 +9,10 @@
 //! missing, no entry is left over and placeholders agree across languages.
 
 mod catalog;
+mod date;
 mod messages;
 
+pub use date::{DateTime, InvalidDateTime};
 pub use messages::Msg;
 use serde::{Deserialize, Serialize};
 

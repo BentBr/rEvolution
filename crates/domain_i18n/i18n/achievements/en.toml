@@ -4,8 +4,13 @@
 
 achievements_count = "{0} of {1} unlocked"
 achievement_entry = "{0} - {1}"
+achievement_entry_dated = "{0} - {1} ({2})"
 achievement_hidden = "??? - not unlocked yet"
 achievement_unlocked = "Achievement unlocked: {0}"
+achievements_reset = "Reset achievements"
+achievements_reset_confirm = "This removes every unlocked achievement. It cannot be undone."
+achievements_reset_yes = "Yes, reset"
+achievements_reset_done = "Achievements reset"
 abiogenesis_title = "Abiogenesis"
 abiogenesis_text = "Finish the first generation"
 first_refuge_title = "First Refuge"

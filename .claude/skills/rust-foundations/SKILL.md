@@ -14,8 +14,9 @@ cargo test -p <crate>      # one crate while iterating
 ./scripts/coverage.sh all  # coverage with threshold                      (rdt coverage)
 ```
 
-There is no CI: `scripts/gate.sh` is the gate, and the pre-push hook runs it. A change is
-done when it is green - not before. Never use `--no-verify`.
+`scripts/gate.sh` is the gate: the pre-push hook runs it locally, CI
+(`.github/workflows/ci.yml`) runs it on macOS and Windows. A change is done when CI is
+green - not before. Never use `--no-verify`.
 
 Clippy is invoked as `cargo clippy --workspace --all-targets --all-features -- -D warnings`.
 **Do not add `-D clippy::pedantic` / `-D clippy::nursery` on the command line**: the levels
@@ -64,7 +65,8 @@ Same inputs -> same result on every machine. So in `domain_*`:
 
 - no `sin`/`cos`/`ln`/`powf`/`hypot`/`sqrt`-via-libm; only `+ - * /`, `mul_add`, `clamp`, `min`/`max`;
 - randomness only via a `&mut domain_prng::Prng` parameter;
-- no `Instant::now`, `SystemTime::now`, `std::env::var` (banned in `clippy.toml`);
+- no `Instant::now`, `SystemTime::now`, `chrono::Local::now`, `std::env::var` (banned in
+  `clippy.toml`; the one exception stamps an unlocked achievement in `game_app`);
 - no result that depends on `HashMap` iteration order or on threads.
 
 ## Tests

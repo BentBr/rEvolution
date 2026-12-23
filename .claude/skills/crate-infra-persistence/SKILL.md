@@ -14,7 +14,7 @@ Depends on experiment, simulation, habitat, achievements, i18n, `serde`, `serde_
 | File | Responsibility |
 |---|---|
 | `crates/infra_persistence/src/lib.rs` | `SaveGame`, `SaveSummary`, `SAVE_FORMAT`, `GAME_VERSION`, `save`, `load`, `summary`, `PersistenceError`. |
-| `crates/infra_persistence/src/library.rs` | `Library` (the data folder): `save_game`, `games`, `save_habitat`, `habitats`, `settings`, `save_settings`, `achievements`, `save_achievements`; `file_stem`. |
+| `crates/infra_persistence/src/library.rs` | `Library` (the data folder): `save_game`, `games`, `save_habitat`, `habitats`, `settings`, `save_settings`, `achievements`, `save_achievements`; `Unlocked` (achievement -> moment); `file_stem`. |
 | `crates/infra_persistence/tests/save_load.rs` | Integration tests against real files. |
 
 ## What a save holds
@@ -48,7 +48,8 @@ both continues **exactly** as the unsaved experiment would have
 | elsewhere | `dirs::data_dir()/rEvolution` |
 
 Inside: `saves/`, `habitats/`, `settings.json`, `achievements.json` (unlocked achievements
-over all experiments). `game_app` can override the folder with `--data-dir`. Files written to
+over all experiments, each with the date and time it was unlocked; the earlier plain list is
+still read, its moments are unknown). `game_app` can override the folder with `--data-dir`. Files written to
 an earlier location are not moved.
 File names come from `file_stem(name)`: lower-case letters and digits, everything else a
 dash - so a typed name can never leave the folder. Same stem = same file = replaced.

@@ -75,7 +75,8 @@ messages! {
         Save, Saved, SaveFailed, LoadFailed, NameRequired, DataFolder,
     ];
     "achievements" => [
-        AchievementsCount, AchievementEntry, AchievementHidden, AchievementUnlocked,
+        AchievementsCount, AchievementEntry, AchievementEntryDated, AchievementHidden, AchievementUnlocked,
+        AchievementsReset, AchievementsResetConfirm, AchievementsResetYes, AchievementsResetDone,
         AbiogenesisTitle, AbiogenesisText, FirstRefugeTitle, FirstRefugeText,
         MassExtinctionTitle, MassExtinctionText, BottleneckTitle, BottleneckText,
         LazarusTaxonTitle, LazarusTaxonText, TotalAdaptationTitle, TotalAdaptationText,
@@ -104,5 +105,8 @@ messages! {
         CreatorClear, CreatorLoad, CreatorEditing, BuiltIn, NameReserved, CreatorSave,
         CreatorHint, CreatorValid, FlawOutside, FlawTooSmall, FlawOverlap, FlawWalledIn,
         FlawThin, HabitatSaved,
+    ];
+    "formats" => [
+        DateTime,
     ];
 }

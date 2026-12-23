@@ -63,6 +63,7 @@ bevy = { version = "0.20", default-features = false, features = [
 # Workspace introspection for crates/arch_tests (dependency matrix).
 cargo_metadata = "0.23"
 # Platform data directory for save files (infra_persistence).
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
 dirs = "7"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

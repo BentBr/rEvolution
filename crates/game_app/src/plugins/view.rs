@@ -113,7 +113,11 @@ pub(crate) fn stage(shell: &Shell, lab: Option<&Lab>) -> Vec<(Layer, Area)> {
         Screen::Lab | Screen::Pause | Screen::SaveDialog => {
             lab.map_or_else(Vec::new, |lab| habitat_stage(lab.experiment().habitat()))
         }
-        Screen::MainMenu | Screen::Setup | Screen::Load | Screen::Achievements => Vec::new(),
+        Screen::MainMenu
+        | Screen::Setup
+        | Screen::Load
+        | Screen::Achievements
+        | Screen::AchievementsReset => Vec::new(),
     }
 }
 

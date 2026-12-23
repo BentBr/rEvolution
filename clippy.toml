@@ -17,6 +17,7 @@ too-many-arguments-threshold = 7
 disallowed-methods = [
     { path = "std::time::Instant::now", reason = "simulation time is the tick counter; wall clock breaks determinism" },
     { path = "std::time::SystemTime::now", reason = "simulation time is the tick counter; wall clock breaks determinism" },
+    { path = "chrono::Local::now", reason = "the wall clock never reaches the simulation; the one site that stamps an unlocked achievement says so" },
     { path = "std::env::var", reason = "configuration comes from the CLI / ExperimentConfig, not ambient environment" },
     { path = "std::env::var_os", reason = "configuration comes from the CLI / ExperimentConfig, not ambient environment" },
 ]

@@ -11,9 +11,10 @@ Every text the window shows, in every supported language. Depends on `serde` and
 
 | Path | Responsibility |
 |---|---|
-| `crates/domain_i18n/i18n/` | **The wording.** One folder per area (`menu`, `setup`, `saves`, `achievements`, `hud`, `census`, `inspector`, `fast_forward`, `creator`), in each `en.toml` and `de.toml`. |
+| `crates/domain_i18n/i18n/` | **The wording.** One folder per area (`menu`, `setup`, `saves`, `achievements`, `hud`, `census`, `inspector`, `fast_forward`, `creator`, `formats`), in each `en.toml` and `de.toml`. |
 | `crates/domain_i18n/src/messages.rs` | **The names.** `messages!` lists the `Msg` variants per area and builds `Msg`, `Msg::ALL`, `Msg::name`, `Msg::area` and the list of embedded files. |
 | `crates/domain_i18n/src/catalog.rs` | Reads the embedded files once into a `Catalog`; `key` (variant -> `snake_case`). |
+| `crates/domain_i18n/src/date.rs` | `DateTime` (stored as `2026-12-23T18:04:11`), `format(pattern)`, `localized(locale)`. |
 | `crates/domain_i18n/src/lib.rs` | `Locale` (`En`, `De`; `code`, `from_code`, `name`, `next`), `Msg::text`, `Msg::with`, `fill`, `problems`. |
 
 This is the same pattern as the sibling Rust projects: typed keys in code, text in TOML,
@@ -61,6 +62,14 @@ argument stays visible on screen, so a mistake is seen instead of swallowed.
   `Msg::HabitatTheWall`, `HabitatFlaw` -> `Msg::FlawThin`) happens in `game_app`.
 - Changing a `Msg` variant name is free (it is not saved) but renames its key. `Locale`
   variant names are saved in the settings file: add, never rename.
+
+## Dates
+
+`formats/<language>.toml` holds `date_time`, a pattern instead of a sentence: `Y` year, `m`
+month, `d` day, `H` hour (24), `i` minute, `s` second, each with leading zeros; a repeated
+letter (`hh:ii`) counts once; everything else is copied. German `d.m.Y H:i`, English (UK)
+`d/m/Y H:i`. `DateTime::localized(locale)` applies it. The crate never reads a clock: the
+moment is handed in (`game_app` takes it when an achievement is unlocked).
 
 ## Adding a text
 

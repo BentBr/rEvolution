@@ -16,7 +16,7 @@ use std::path::Path;
 use domain_achievements::AchievementId;
 use domain_experiment::Experiment;
 use domain_simulation::Generation;
-pub use library::{Library, SavedHabitat, Settings, file_stem};
+pub use library::{Library, SavedHabitat, Settings, Unlocked, file_stem};
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 

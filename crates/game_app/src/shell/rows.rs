@@ -175,6 +175,7 @@ impl Shell {
             Screen::HabitatNameDialog => (Layout::Center, self.name_dialog(Msg::CreatorSave)),
             Screen::HabitatList => (Layout::Center, self.habitat_list()),
             Screen::Achievements => (Layout::Center, self.achievement_rows()),
+            Screen::AchievementsReset => (Layout::Center, self.achievement_reset_rows()),
         };
         if let Some(notice) = &self.notice {
             rows.push(Row::Text(notice.text(self.locale)));

@@ -7,9 +7,10 @@ use std::path::PathBuf;
 use domain_achievements::AchievementId;
 use domain_experiment::{Experiment, ExperimentConfig};
 use domain_habitat::HabitatId;
-use domain_i18n::Locale;
+use domain_i18n::{DateTime, Locale};
 use infra_persistence::{
-    GAME_VERSION, Library, PersistenceError, SAVE_FORMAT, SaveGame, Settings, load, save, summary,
+    GAME_VERSION, Library, PersistenceError, SAVE_FORMAT, SaveGame, Settings, Unlocked, load, save,
+    summary,
 };
 
 /// A unique scratch folder per test, removed when the guard drops.
@@ -238,16 +239,46 @@ fn settings_default_until_saved() {
 fn unlocked_achievements_are_remembered_across_experiments() {
     let scratch = Scratch::new("achievements");
     let library = Library::new(scratch.0.join("fresh"));
-    assert_eq!(library.achievements(), BTreeSet::new(), "nothing unlocked before the first save");
-    let unlocked = BTreeSet::from([AchievementId::Abiogenesis, AchievementId::Century]);
+    assert_eq!(library.achievements(), Unlocked::new(), "nothing unlocked before the first save");
+    let moment = DateTime::new(2026, 12, 23, 18, 4, 11);
+    assert!(moment.is_some(), "a valid moment");
+    let unlocked =
+        Unlocked::from([(AchievementId::Abiogenesis, moment), (AchievementId::Century, None)]);
     library.save_achievements(&unlocked).expect("save");
     assert_eq!(library.achievements(), unlocked, "read back as stored");
+    let stored = fs::read_to_string(scratch.0.join("fresh/achievements.json")).expect("read");
+    assert!(
+        stored.contains("\"Abiogenesis\":\"2026-12-23T18:04:11\""),
+        "date and time are in the file, readable: {stored}"
+    );
+    library.save_achievements(&Unlocked::new()).expect("reset");
+    assert_eq!(library.achievements(), Unlocked::new(), "an empty set removes them all");
     fs::write(scratch.0.join("fresh/achievements.json"), "garbage").expect("write");
-    assert_eq!(library.achievements(), BTreeSet::new(), "an unreadable file counts as none");
+    assert_eq!(library.achievements(), Unlocked::new(), "an unreadable file counts as none");
     let blocked = Library::new(scratch.file("fresh/achievements.json"));
     assert!(
         matches!(blocked.save_achievements(&unlocked), Err(PersistenceError::Io(_))),
         "a folder that cannot be created is an I/O error"
+    );
+}
+
+#[test]
+fn achievements_stored_without_moments_are_still_read() {
+    let scratch = Scratch::new("plain-achievements");
+    let library = Library::new(&scratch.0);
+    let old = r#"{"format":1,"achievements":["Abiogenesis","MassExtinction"]}"#;
+    fs::write(scratch.file("achievements.json"), old).expect("write");
+    assert_eq!(
+        library.achievements(),
+        Unlocked::from([(AchievementId::Abiogenesis, None), (AchievementId::MassExtinction, None)]),
+        "the first way of storing them is understood; the moment is unknown"
+    );
+    let wrong = r#"{"format":1,"achievements":{"Abiogenesis":"some day"}}"#;
+    fs::write(scratch.file("achievements.json"), wrong).expect("write");
+    assert_eq!(
+        library.achievements(),
+        Unlocked::new(),
+        "a moment that is none counts as unreadable"
     );
 }
 

@@ -21,6 +21,7 @@ pub(crate) enum Notice {
     /// Fast-forward stopped: every Evoly survived this generation.
     AllSurvived(u32),
     Unlocked(AchievementId),
+    AchievementsReset,
 }
 
 /// Whether `name` is the name of a built-in habitat, in any language.
@@ -54,6 +55,7 @@ impl Notice {
             Self::AllSurvived(generation) => {
                 Msg::FastReached.with(locale, &[&generation.to_string()])
             }
+            Self::AchievementsReset => Msg::AchievementsResetDone.text(locale).to_owned(),
             Self::Unlocked(id) => {
                 Msg::AchievementUnlocked.with(locale, &[awards::texts(*id).0.text(locale)])
             }

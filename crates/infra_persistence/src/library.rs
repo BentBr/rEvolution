@@ -1,13 +1,13 @@
 //! The library: the folder that holds saved experiments, saved habitats and the settings.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
 use domain_achievements::AchievementId;
 use domain_habitat::Habitat;
-use domain_i18n::Locale;
+use domain_i18n::{DateTime, Locale};
 use serde::{Deserialize, Serialize};
 
 use crate::{PersistenceError, SAVE_FORMAT, SaveGame, SaveSummary, read, save, summary, write};
@@ -34,11 +34,28 @@ struct SettingsFile {
     settings: Settings,
 }
 
-/// Every achievement unlocked on this machine, over all experiments.
-#[derive(Debug, Serialize, Deserialize)]
+/// The achievements unlocked on this machine, over all experiments, each with the
+/// moment it was unlocked. `None` for one unlocked before moments were recorded.
+pub type Unlocked = BTreeMap<AchievementId, Option<DateTime>>;
+
+/// How the unlocked achievements are written: with their moments, or - by the
+/// first version that stored them - as a plain list.
+#[derive(Debug, Deserialize)]
+#[serde(untagged)]
+enum StoredAchievements {
+    Dated(Unlocked),
+    Plain(BTreeSet<AchievementId>),
+}
+
+#[derive(Debug, Deserialize)]
 struct AchievementsFile {
+    achievements: StoredAchievements,
+}
+
+#[derive(Debug, Serialize)]
+struct AchievementsOut<'a> {
     format: u32,
-    achievements: BTreeSet<AchievementId>,
+    achievements: &'a Unlocked,
 }
 
 /// A habitat made in the habitat creator, as stored on disk.
@@ -199,23 +216,25 @@ impl Library {
     /// The achievements unlocked so far, over all experiments; none when nothing
     /// was stored or the file is unreadable.
     #[must_use]
-    pub fn achievements(&self) -> BTreeSet<AchievementId> {
-        read::<AchievementsFile>(&self.root.join(ACHIEVEMENTS))
-            .ok()
-            .flatten()
-            .map_or_else(BTreeSet::new, |file| file.achievements)
+    pub fn achievements(&self) -> Unlocked {
+        match read::<AchievementsFile>(&self.root.join(ACHIEVEMENTS)).ok().flatten() {
+            Some(AchievementsFile { achievements: StoredAchievements::Dated(unlocked) }) => {
+                unlocked
+            }
+            Some(AchievementsFile { achievements: StoredAchievements::Plain(list) }) => {
+                list.into_iter().map(|id| (id, None)).collect()
+            }
+            None => Unlocked::new(),
+        }
     }
 
-    /// Stores the unlocked achievements.
+    /// Stores the unlocked achievements; an empty set removes them all.
     ///
     /// # Errors
     /// [`PersistenceError::Io`] when the folder or file cannot be written.
-    pub fn save_achievements(
-        &self,
-        achievements: &BTreeSet<AchievementId>,
-    ) -> Result<(), PersistenceError> {
+    pub fn save_achievements(&self, achievements: &Unlocked) -> Result<(), PersistenceError> {
         fs::create_dir_all(&self.root)?;
-        let file = AchievementsFile { format: SAVE_FORMAT, achievements: achievements.clone() };
+        let file = AchievementsOut { format: SAVE_FORMAT, achievements };
         write(&self.root.join(ACHIEVEMENTS), &file)
     }
 }

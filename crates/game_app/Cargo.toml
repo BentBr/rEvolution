@@ -11,6 +11,7 @@ workspace = true
 
 [dependencies]
 bevy.workspace = true
+chrono.workspace = true
 domain_achievements.workspace = true
 domain_census.workspace = true
 domain_chronicle.workspace = true
