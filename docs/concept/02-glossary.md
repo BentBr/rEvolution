@@ -64,7 +64,7 @@ are used identically in code, UI and docs. The middle column maps the original w
 | **Founders** | always 100 at start | The random population of generation 1. |
 | **Carrying capacity (K)** | max, configurable (default 100) | The largest population the habitat supports. |
 | **Fecundity / brood** | duplicate | Brood = one survivor's children. Fecundity cap = the most children one survivor can have. |
-| **Heir** | duplicate their own setup | A survivor's first child: an exact, unmutated copy. |
+| **Heir** | duplicate their own setup | A survivor's second child: an exact, unmutated copy. Its first child mutates. |
 | **Lineage** | — | All descendants of one founder. |
 
 ## Events over the long run

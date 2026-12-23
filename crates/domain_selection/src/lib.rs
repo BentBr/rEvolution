@@ -3,10 +3,12 @@
 //!
 //! Survival itself is the selection (the cull is binary), so every survivor
 //! passed the same test and gets the same *fair share* of the next generation.
-//! Only the indivisible remainder goes to the fittest. Reproduction is clonal:
-//! each survivor's first child is an exact copy (its *heir*, so a working
-//! genome is never lost to a bad mutation) and all further children mutate -
-//! and, where the experiment allows it, may gain a duplicated motor gene.
+//! Only the indivisible remainder goes to the fittest. Reproduction is clonal
+//! and the new comes first: a survivor's first child mutates, its second is an
+//! exact copy (its *heir*), all further children mutate again - and, where the
+//! experiment allows it, a mutating child may gain a motor gene. A survivor
+//! with room for one child only therefore leaves a mutated one: evolution does
+//! not stop when the habitat is full.
 
 use domain_genetics::{Genome, Growth, MutationConfig};
 use domain_prng::Prng;
@@ -61,6 +63,10 @@ pub fn parent_ranks(survivors: u32, reproduction: &Reproduction) -> Vec<usize> {
         .collect()
 }
 
+/// Which child of a brood is the heir, the exact copy: the second. The first
+/// place goes to a mutated child.
+const HEIR: u32 = 1;
+
 /// The next generation's genomes. `parents` must be ranked fittest first.
 #[must_use]
 pub fn offspring(parents: &[Genome], reproduction: &Reproduction, prng: &mut Prng) -> Vec<Genome> {
@@ -68,7 +74,7 @@ pub fn offspring(parents: &[Genome], reproduction: &Reproduction, prng: &mut Prn
     let mut children = Vec::new();
     for (parent, brood) in parents.iter().zip(broods) {
         for child in 0..brood {
-            children.push(if child == 0 {
+            children.push(if child == HEIR {
                 parent.clone()
             } else {
                 parent.mutated(reproduction.mutation, prng).grown(reproduction.growth, prng)
@@ -147,14 +153,34 @@ mod tests {
     }
 
     #[test]
-    fn first_child_is_an_exact_heir_and_the_rest_mutate() {
+    fn the_first_child_mutates_the_second_is_the_heir_and_the_rest_mutate() {
         let parents = parents(2);
         let children = offspring(&parents, &rules(100, 3), &mut Prng::from_seed(7));
         assert_eq!(children.len(), 6, "2 parents x brood 3");
-        assert_eq!(children[0], parents[0], "heir of the first parent");
-        assert_eq!(children[3], parents[1], "heir of the second parent");
-        assert_ne!(children[1], parents[0], "second child mutates");
+        assert_ne!(children[0], parents[0], "the first child mutates: the new comes first");
+        assert_eq!(children[1], parents[0], "heir of the first parent");
         assert_ne!(children[2], parents[0], "third child mutates");
+        assert_eq!(children[4], parents[1], "heir of the second parent");
+    }
+
+    #[test]
+    fn a_full_habitat_still_gets_mutated_children() {
+        // Everyone survived at capacity: one child each. It is the mutated one, so
+        // the gene pool keeps moving after total adaptation.
+        let parents = parents(10);
+        let full = rules(10, 4);
+        let children = offspring(&parents, &full, &mut Prng::from_seed(7));
+        assert_eq!(children.len(), 10, "one child per survivor");
+        for (child, parent) in children.iter().zip(&parents) {
+            assert_ne!(child, parent, "an only child is a mutated one");
+            assert_eq!(child.motor().len(), parent.motor().len(), "but clearly its parent's");
+        }
+        let exact = Reproduction { mutation: MutationConfig::NONE, ..full };
+        assert_eq!(
+            offspring(&parents, &exact, &mut Prng::from_seed(7)),
+            parents,
+            "with mutation switched off every child is a copy"
+        );
     }
 
     #[test]
@@ -194,8 +220,8 @@ mod tests {
         let lengths: Vec<usize> = children.iter().map(|child| child.motor().len()).collect();
         assert_eq!(
             lengths,
-            [3, 4, 4, 4, 3, 4, 4, 4, 3, 4, 4, 4],
-            "heirs keep 3, the others gain one"
+            [4, 3, 4, 4, 4, 3, 4, 4, 4, 3, 4, 4],
+            "heirs (the second of each brood) keep 3, the others gain one"
         );
         for (child, rank) in children.iter().zip(parent_ranks(3, &growing)) {
             if child.motor().len() == 3 {

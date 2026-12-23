@@ -318,14 +318,15 @@ mod tests {
         assert!(notes.iter().all(Option::is_some), "every child has a note: {notes:?}");
         let first = notes[0].unwrap();
         assert_eq!(first.generations(), 1, "children of the first surviving generation");
-        assert_eq!(first.mutations(), 0, "a survivor's first child is its exact copy");
+        assert_eq!(first.mutations(), 1, "a survivor's first child is a mutated one");
+        assert_eq!(notes[1].unwrap().mutations(), 0, "its second child is its exact copy");
         assert!(
             (1..=30).contains(&first.founder_number().unwrap()),
             "it descends from one of the founders: {first:?}"
         );
         assert!(
-            notes.iter().flatten().any(|note| note.mutations() == 1),
-            "the other children mutate: {notes:?}"
+            notes.iter().flatten().filter(|note| note.mutations() == 1).count() > 1,
+            "the further children mutate as well: {notes:?}"
         );
     }
 

@@ -20,15 +20,18 @@ remainder   = target % survivors
 brood(rank) = base + 1 for the `remainder` fittest, else base
 ```
 
-`offspring(parents, rules, prng)`: per parent, the first child is its **heir** (exact clone),
-every further child is `parent.mutated(..)`. `parents` must already be ranked fittest first -
+`offspring(parents, rules, prng)`: per parent, the first child is `parent.mutated(..)`, the
+second (`HEIR`) is its **heir** (exact clone), every further child mutates again. `parents` must already be ranked fittest first -
 `domain_simulation` delivers them that way.
 
 ## Invariants (each has a test)
 
 - The next generation never exceeds the carrying capacity.
 - Brood sizes differ by at most one: survival is binary, so shares are equal.
-- **Heirs:** a genome is only ever removed by the cull, never by reproduction.
+- **The new first:** a survivor with one child leaves a mutated one, so a full habitat keeps
+  evolving; with two or more children one of them is the exact heir. A working genome can
+  therefore be lost to mutation when its carrier has a single child - that is decided, see
+  the concept.
 - No survivors -> no offspring. Recolonisation is `domain_experiment`'s decision, not this crate's.
 - Deterministic per seed.
 

@@ -509,12 +509,13 @@ mod tests {
             lab.experiment().survivor_census().is_some()
         });
         assert!(survived, "somebody survives on the open plain within 40 generations");
-        let heir_at = lab.generation().evolies()[0].position();
+        // The first child of a survivor mutates; its second is the exact copy.
+        let heir_at = lab.generation().evolies()[1].position();
         lab.select_at(heir_at, 1.0);
         let heir = inspector(&lab, Locale::En);
         assert!(heir.contains("line of founder #"), "the line is named: {heir}");
         assert!(heir.contains(": 1 generations, 0 of them with mutations"), "its length: {heir}");
-        assert!(heir.contains("at birth: an exact copy of its parent"), "the first child: {heir}");
+        assert!(heir.contains("at birth: an exact copy of its parent"), "the second child: {heir}");
         let german = inspector(&lab, Locale::De);
         assert!(german.contains("Linie von Gründer #"), "in German: {german}");
     }

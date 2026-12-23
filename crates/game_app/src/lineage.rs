@@ -203,7 +203,9 @@ mod tests {
 
     #[test]
     fn the_family_tree_can_be_walked_back_to_the_founder() {
-        let mut lab = aged(AncestryRecord::Tree, 3);
+        // Six generations: a child that happens to mutate nowhere is folded into its
+        // parent's entry, so a line can be shorter than its age.
+        let mut lab = aged(AncestryRecord::Tree, 6);
         let depth = lab.experiment().pedigree().unwrap().line(0).count();
         assert!(depth >= 3, "at least three ancestors: {depth}");
         let itself = inspector(&lab, Locale::En);

@@ -9,7 +9,7 @@ After the cull there are `S` survivors. The next generation should be as large a
 allows (carrying capacity `K`), must share the places **fairly** among survivors, must not
 let a lucky genome be lost, and must introduce variation — *slowly*.
 
-## The algorithm: fair-share clonal reproduction with heirs [built]
+## The algorithm: fair-share clonal reproduction, the new first [built]
 
 **1. Size of the next generation**
 
@@ -35,8 +35,14 @@ by more than one.
 
 **3. Children**
 
-- A survivor's **first** child is its **heir**: an exact copy, no mutation.
-- Every **further** child is a copy in which each allele mutates independently.
+- A survivor's **first** child is a copy in which each allele mutates independently: the
+  new takes precedence.
+- Its **second** child is its **heir**: an exact copy, no mutation.
+- Every **further** child mutates again.
+
+A survivor with room for only one child therefore leaves a mutated one. Evolution does not
+stop when the habitat is full (decided 2026-12-23; before, the first child was the heir and
+a flawless full generation froze the gene pool).
 
 ### Why this and not something else
 
@@ -45,11 +51,11 @@ by more than one.
 | Fitness-proportionate (roulette) | Needs a graded fitness score. The rule says survival is binary; inventing a score ("how close did it get") would smuggle in a goal the Evolies are not supposed to know. |
 | Winner takes most (rank-weighted) | The fastest genome would take over in a few generations; diversity collapses and the population gets stuck on harder habitats. |
 | Pure random sampling of survivors | Fair on average but noisy: a good genome can get zero children by bad luck. Equal shares are the fair draw without the noise. |
-| No heirs (mutate every child) | A genome that works can be lost entirely to mutation. With heirs, anything that survived is guaranteed to get the same chance again. |
+| No heirs (mutate every child) | A genome that works can be lost entirely to mutation. With an heir as second child, anything that survived with room for two children gets the same chance again. |
+| Heir first (the rule until 2026-12-23) | Guarantees that a genome is only ever removed by the cull - but at full capacity every place goes to an heir and nothing new is ever born. |
 
-Heirs give a clean guarantee: **a genome is only ever removed by the cull, never by
-reproduction.** They also explain what you see late in an experiment: the population settles
-at "everyone survives except a few fresh mutants per generation".
+What this costs: with one child per survivor a working genome **can** now be lost to a bad
+mutation. The population pays a steady price for staying able to change.
 
 ### Worked examples (K = 100, max_brood = 4)
 
@@ -58,14 +64,16 @@ at "everyone survives except a few fresh mutants per generation".
 | 1 | 4 | 4 |
 | 10 | 40 | 4 each |
 | 30 | 100 | 10 survivors get 4, 20 get 3 |
-| 99 | 100 | the earliest arrival gets 2, the rest 1 |
-| 100 | 100 | 1 each — everyone keeps its place, nothing mutates |
+| 99 | 100 | the earliest arrival gets 2 (a mutant and its heir), the rest 1 mutant each |
+| 100 | 100 | 1 each — every child is a mutated copy of its parent |
 | 0 | — | extinction, see below |
 
-Note the last full row: at total adaptation the *gene pool* is frozen (heirs only). Survival
-is not: birth places are still random, so a genome that got home from one spot may fail from
-another, and the resulting gaps are filled with mutants again. Whether a trickle of mutation
-should continue even in a flawless generation is [open].
+Measured with the defaults (seed 1, 3 000 generations, mutation rate 10 %, step 5 %): Open
+Plain, The Mire and The Wall reach total adaptation (generations 6, 78, 75) and then hover
+at 93-99 of 100 - a perfect generation happens, ten in a row (Stasis) did not. **Chicane
+stays near 60 of 100 and did not reach total adaptation**: on a hard habitat the steady
+mutation costs more than selection wins back. That is a finding, not a bug; a lower mutation
+rate is the setting to try there.
 
 ## Mutation [built]
 

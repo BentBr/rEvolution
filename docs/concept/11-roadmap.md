@@ -12,7 +12,7 @@ The walking skeleton: everything exists end to end, thin.
 - Genome (motor programme + temperament), mutation, seeded PRNG.
 - Three habitats; movement with sliding along barriers.
 - One generation tick by tick; the cull; survivors ranked by arrival.
-- Fair-share reproduction with heirs and a fecundity cap; recolonisation after extinction.
+- Fair-share reproduction (a mutated child first, then the heir) and a fecundity cap; recolonisation after extinction.
 - Chronicle with the headline measurements; 12 achievements.
 - Window: habitat, Evolies, HUD, speeds 1×–20×, pause. Headless CLI with save file.
 - **Proven:** populations adapt on all three habitats with the rules as designed.
