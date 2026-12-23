@@ -68,8 +68,9 @@ Only when the subject is not enough. Say **why**; the diff shows what. Mention:
 
 ## Before every commit
 
-1. `./scripts/gate.sh` is green (there is no CI: this is the gate). For a docs-only commit,
-   `cargo test -p arch_tests` is enough.
+1. The checks for what changed are green: the tests of the touched crates, `./scripts/gate.sh
+   quick` (fmt + clippy), and `cargo test -p arch_tests` for docs. The whole gate runs in the
+   pre-push hook and in CI.
 2. Read the full staged diff: bugs, leftover debug code, commented-out code.
 3. Check the staged diff for secrets (keys, tokens, passwords, `.env` content). If one is
    found: stop, do not commit.
@@ -102,13 +103,18 @@ remote. Consequences:
 
 ## Branches
 
-`main` is the default branch. **As long as there is no CI, work happens directly on `main`**
-(decided 2026-12-23): a pull request without a pipeline checks nothing the pre-push hook has
-not already checked. The gate before every commit and the hook before every push are what
-protect `main`, so they matter even more.
+`main` is the default branch. Work happens on `type/kebab-name` branches
+(`feat/habitat-creator`, `fix/refuge-overshoot`) and reaches `main` through a pull request.
 
-Once CI exists: `type/kebab-name` branches (`feat/habitat-creator`, `fix/refuge-overshoot`)
-and pull requests again.
+## CI
+
+`.github/workflows/ci.yml` runs `scripts/gate.sh` on `macos-latest` and `windows-latest` for
+every pull request and every push to `main`. A change counts as tested once both jobs are
+green (`gh pr checks`, `gh run watch`); a red job is fixed before the merge, never bypassed.
+
+- Actions are pinned to a commit id, with the version as a comment. Bump both together.
+- The toolchain comes from `rust-toolchain.toml`; the workflow names no version.
+- After changing the workflow: `actionlint` and `yamllint` (both run from their Docker images).
 
 ## Versioning and releases
 
@@ -119,5 +125,5 @@ and pull requests again.
   types have to be right.
 - Save files record the version that wrote them (see the `crate-infra-persistence` skill), so
   a release that changes the save format must be a breaking-change commit.
-- The release-please GitHub workflow is not set up yet (no CI for now); the config is in
-  place so the first workflow run only has to be added.
+- The release-please GitHub workflow is not set up yet; the config is in place so the
+  workflow only has to be added.

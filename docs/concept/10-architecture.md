@@ -92,8 +92,9 @@ bodies, and fails below 95 % lines.
 
 ## The gate
 
-There is no CI yet, so the local gate **is** the gate — `scripts/gate.sh`, also run by the
-pre-push hook:
+One script is the gate — `scripts/gate.sh`. The pre-push hook runs it locally, and CI
+(`.github/workflows/ci.yml`, GitHub Actions) runs it on macOS and Windows for every pull
+request and every push to `main`:
 
 1. `cargo fmt --all -- --check`
 2. `cargo clippy --workspace --all-targets --all-features -- -D warnings`

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# The local quality gate: everything that must be green before a commit or push.
-# There is no CI yet, so this script IS the gate. Used by `rdt gate` and the
-# pre-push hook.
+# The quality gate: everything that must be green before a push and a merge.
+# Used by `rdt gate`, the pre-push hook and CI (.github/workflows/ci.yml), so
+# all three check exactly the same thing.
 #
 # Usage:
 #   scripts/gate.sh          # fmt + clippy + tests + machete + file size

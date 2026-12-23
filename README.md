@@ -108,7 +108,7 @@ git config core.hooksPath .githooks   # once per clone: commit-msg + pre-push ho
 
 | Script | Purpose |
 |---|---|
-| `scripts/gate.sh` | the local quality gate (there is no CI yet) |
+| `scripts/gate.sh` | the quality gate: run locally and by CI on macOS and Windows |
 | `scripts/coverage.sh` | `cargo llvm-cov` wrapper: exclusions and threshold in one place |
 | `scripts/check-file-size.sh` | source files: soft 300 / hard 500 lines |
 
