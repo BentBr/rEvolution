@@ -10,19 +10,33 @@ An experiment is fully defined by these values. Same values → same history.
 | Setting | Default | Range | Status |
 |---|---|---|---|
 | **Seed** | 1 | any number | [built] |
-| **Habitat** | The Wall | Open Plain, The Wall, Chicane | [built] |
-| **Lifespan** | 20 s | ≥ 1 s | [built] |
+| **Habitat** | The Wall | Open Plain, The Mire, The Wall, Chicane, any saved custom habitat | [built] |
+| **Lifespan** | 20 s | 5–120 s in the setup screen | [built] |
 | **Locus count** (degrees of freedom) | 4 | 1–16 | [built] |
-| **Founders** | 100 | ≥ 1 | [built] |
-| **Carrying capacity K** | 1000 | ≥ 1 | [built] |
-| **Fecundity cap** (max brood) | 4 | ≥ 1 | [built] (no CLI flag yet) |
-| **Mutation rate** | 0.10 | 0–1 | [built] (no CLI flag yet) |
-| **Mutation step** | 0.05 | 0–1 | [built] (no CLI flag yet) |
+| **Founders** | 100 | 10–1000 in the setup screen | [built] |
+| **Carrying capacity K** | 100 | 10–2000; never below the founders | [built] |
+| **Fecundity cap** (max brood) | 4 | 1–8: how fast a population grows back | [built] |
+| **Mutation rate** | 10 % | 0–100 % | [built] |
+| **Mutation step** | 5 % | 0–50 % | [built] |
 | **On extinction** | recolonise | recolonise / end | recolonise [built], end [planned M5] |
-| Predation on/off, energy budget | — | — | [planned M3] |
+| Predation, crowding | off | off / on | [planned M3] |
 
-Today the settings come from command-line flags (`game_app --help`). A setup screen in the
-window is [planned M2].
+By default the population starts at its ceiling: 100 founders, never more than 100.
+
+Every setting is chosen in the **setup screen** when a new experiment is started [built].
+The command-line flags (`game_app --help`) preset that screen, and define the experiment for
+headless runs; fecundity and mutation have no flags.
+
+## Menus [built]
+
+- **Main menu**: new experiment, load experiment, habitat creator, achievements, language,
+  quit; below them the version of the game.
+- **Achievements**: every achievement in a fixed order. Unlocked ones show their name and
+  what they were given for; the others show only that something is still hidden.
+- **Language**: English and German, switched in the main menu and remembered. Every text of
+  the window comes from one translation table (`crates/domain_i18n/src/messages.rs`); the
+  command-line output is English only.
+- **Esc** in a running experiment opens the pause menu: resume, save, main menu.
 
 ## The life of an experiment [built]
 
@@ -46,29 +60,39 @@ Real time and faster: **1×, 3×, 5×, 10×, 20×**. The simulation always ticks
 simulated second; the speed is how many ticks are computed per rendered step. Evolies are
 drawn every frame. Pause with Space, speeds on keys 1–5.
 
-Planned for watching [M2]: step one tick, restart the generation, click an Evoly to inspect
-its genome, colour Evolies by lineage or by a trait.
+**Click an Evoly** to inspect it [built]: its number, position, whether it is roaming or in
+the refuge (and since when), what it is doing right now (which gene is expressed, its heading
+and pace, whether an impediment slows it), its three traits and its whole motor programme.
 
-### 2. Fast-forward in the background [planned M2]
+The **overall state** is shown next to the counters [built]: for the living population, and
+for the survivors of the last cull, the average and the lowest and highest value of every
+trait and of every motor gene - the range of genomes that made it.
 
-"Calculate the next X generations" (100 / 1 000 / 10 000 / custom) without drawing them:
+The counters [built]: generation of the current lineage, tick, population, how many are in
+the refuge now, the last result, the **highest survivor count so far**, extinctions,
+generations overall, deaths, and when total adaptation was reached.
 
-- runs on a worker thread, so the window stays responsive;
-- shows **which generation is being calculated right now** and the **survivor count** of the
-  latest finished one, updated live, plus a progress bar and estimated time left;
-- can be cancelled at any generation boundary — the experiment is always left in a valid state;
-- when done, the window shows the next generation as if it had been watched all along.
+Planned for watching: step one tick, restart the generation, colour Evolies by lineage or by
+a trait.
 
-The engine for this exists and is measured: ~3 s per 1 000 generations at K = 1000 on the
-development machine, single-threaded. 10 000 generations ≈ half a minute. What is missing is
-the thread, the progress channel and the UI.
+### 2. Fast-forward in the window [built]
+
+Key **6** simulates whole generations without drawing them. Only counters are shown: the
+generation being calculated, the survivor count of the latest one, the best so far, the
+totals. It **stops by itself when every Evoly of a full population survives** (total
+adaptation), pauses, and says in which generation that was. 6, Space or a speed key stop it
+earlier; the experiment is always left at a generation boundary.
+
+It runs on the main thread, four generations per frame, so the window stays responsive at the
+default population. Planned [M2]: "next 100 / 1 000 / 10 000" as fixed amounts, and a worker
+thread for large populations.
 
 ### 3. Headless on the command line [built]
 
 `game_app --headless 10000` runs without any window, prints about twenty progress lines
 (generation number and survivors), then the summary: total deaths, extinctions, when total
-adaptation was reached, achievements earned. `--save file.json` writes the chronicle and
-achievements. Useful for long runs, for comparing settings in a script, and it is how the
+adaptation was reached, achievements earned. `--save file.json` writes the experiment as a
+save file. Useful for long runs, for comparing settings in a script, and it is how the
 integration tests exercise the whole stack.
 
 ## Performance budget
@@ -84,8 +108,22 @@ near-linear. If one thread stops being enough, generations cannot be parallelise
 the previous), but *replicate experiments* with different seeds can — see
 [measurement](07-measurement.md).
 
-## Saving [partly built]
+## Saving [built]
 
-- Chronicle + achievements as JSON: [built] (`crates/infra_persistence/src/lib.rs`).
-- Resuming an experiment (population genomes + random stream position): [planned M4].
-- Settings presets and a list of past experiments: [planned M4].
+- **Save** from the pause menu, under a name typed in. Saving again under the same name
+  replaces that save. The whole experiment is written, including the generation on screen at
+  its current tick and the position of the random stream: a loaded experiment continues
+  exactly as the unsaved one would have.
+- **Load** from the main menu: the list shows name, generations and the game version that
+  wrote the save.
+- **Versioning**: every file records its save format number and the game version. The game
+  version is the workspace version that release-please maintains
+  (`release-please-config.json`). A file in another format is refused with a message naming
+  both versions instead of being misread.
+- Files live in `~/.rEvolution` on macOS, in `C:\Users\<name>\Saved Games\rEvolution` on
+  Windows and in `~/.local/share/rEvolution` on Linux - or in the folder given with
+  `--data-dir`. Inside: `saves/`, `habitats/`, `settings.json`, `achievements.json`. The load
+  screen names the folder.
+- `--headless N --save file.json` writes the same kind of file; it can be loaded in the game.
+
+Planned [M4]: migrating old formats instead of refusing them, settings presets, personal bests.

@@ -1,0 +1,13 @@
+[package]
+name = "domain_i18n"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "rEvolution translations: every text the game shows, in English and German"
+
+[lints]
+workspace = true
+
+[dependencies]
+serde.workspace = true

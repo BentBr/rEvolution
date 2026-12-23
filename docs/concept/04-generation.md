@@ -16,17 +16,20 @@ A habitat is 1600 × 900 units; `+x` is east, `+y` is north. It consists of:
 - **bounds** — the outer edge; nothing leaves it,
 - **nursery** — a rectangle where Evolies are born,
 - **refuge** — a rectangle that survives the cull,
-- **barriers** — solid rectangles.
+- **barriers** — solid rectangles,
+- **impediments** — rectangles that can be crossed, but slowly: inside one an Evoly keeps
+  35 % of its pace. Going around can be faster than going through.
 
 ### Built-in habitats
 
 | Habitat | Layout | What it takes |
 |---|---|---|
 | **Open Plain** | No barriers. | Any net eastward drift. One motor gene is enough. |
+| **The Mire** | A wide impediment across the middle, clear only along the south edge. | Straight through works but is slow; a detour south is quick. |
 | **The Wall** | One wall across the middle, open only in the south. | A detour: south, then east. Two effective motor genes. |
 | **Chicane** | Two staggered walls: gap in the north, then gap in the south. | A weave. Three or more effective motor genes. |
 
-In all three the refuge reaches the east edge, so an Evoly that keeps running east ends up
+In all four the refuge reaches the east edge, so an Evoly that keeps running east ends up
 inside it. Habitats with a **free-standing refuge** — where you must *stop* in time or run
 out the far side — are a deliberate later difficulty step [planned M5].
 
@@ -45,24 +48,44 @@ predation.)
 The stride is deliberately smaller than the thinnest barrier (40 units), so nobody tunnels
 through a wall in a single step. A habitat test enforces the barrier thickness.
 
+## Custom habitats [built]
+
+The **habitat creator** (main menu) edits a habitat with the mouse: pick a tool, then drag on
+the canvas.
+
+| Tool | Drag does |
+|---|---|
+| Nursery, Refuge | draws the zone; the previous one is replaced |
+| Barrier, Impediment | adds one |
+| Move | drags the piece under the pointer; it stops at the habitat edge |
+| Erase | a click removes a barrier or impediment |
+
+**Load habitat** puts a habitat on the canvas to be changed: any saved one, or a built-in
+one as a starting point. A saved habitat is saved again under its own name, which replaces
+it. Built-in habitats cannot be overwritten: their names (in either language) are refused,
+so a changed built-in habitat needs a name of its own. **Reset** returns to the empty
+habitat. The canvas is drawn below the tool bar, never under it.
+
+A habitat can be saved under a name once it is valid, and is then offered in the experiment
+setup next to the built-in ones. Valid means:
+
+- nursery and refuge lie inside the habitat, are at least 40 wide and high, and do not overlap;
+- no barrier covers the centre of the nursery or the refuge;
+- every barrier is at least 40 thick (the stride is 6, so nothing tunnels through).
+
+The creator does **not** check that the refuge can be reached at all. A sealed-off refuge is
+a legal habitat in which every generation goes extinct - a finding, not an error.
+
 ## Predation and cooperation [planned M3]
 
-Rules for the "eaten Evolies die" part. To be tuned by experiment before being fixed:
+Nobody is eaten yet; aggression and altruism are inherited but have no effect. The full plan -
+energy, contact, attack and defence, sanctuary, tuning, build order and the decisions still
+to make - is in [13 — Predation plan](13-predation-plan.md).
 
-- **Contact**: two Evolies within touching distance, found via a spatial grid.
-- **Attack**: on contact, an Evoly attacks with probability = its aggression (with a
-  cooldown, so one contact is one decision).
-- **Outcome**: attack power = attacker's vigor. Defence = victim's vigor **plus** the vigor
-  of nearby Evolies, each weighted by its own altruism. Power > defence → the victim is
-  **eaten** and removed. Otherwise the attacker is repelled.
-- **Energy** makes the trade-offs real: moving costs energy (more with higher vigor), a
-  successful attack refills it, a failed one and every act of defence costs some. An Evoly
-  out of energy falls into torpor and cannot move.
+## Crowding [planned M3]
 
-What this is meant to produce: on long or hard habitats, eating becomes a way to afford the
-trip; packs of altruists become hard to eat; lone strong predators and tight cooperative
-herds are both viable — and which one wins depends on the habitat. Whether it actually
-produces that is exactly what M3 has to find out.
+Evolies are points today: any number share a spot and pass through each other. Giving every
+Evoly its own space, as a setting, is planned in [14 — Crowding plan](14-crowding-plan.md).
 
 ## The cull [built]
 

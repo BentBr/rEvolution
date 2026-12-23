@@ -6,13 +6,15 @@ evolution know nothing about the engine, and the repository enforces that with t
 ## Layers
 
 ```
-game_app            Bevy: window, playback, HUD, headless CLI         (engine allowed)
+game_app            Bevy: window, menus, HUD, creator, headless CLI   (engine allowed)
    │
 infra_persistence   save / load                                       (I/O, no engine)
    │
 domain_experiment   consecutive generations of one population         ┐
 domain_simulation   one generation, tick by tick                      │
 domain_selection    survivors → next generation                       │ pure:
+domain_census       average and range of traits in a group            │
+domain_i18n         every text, in English and German                 │
 domain_achievements unlock rules                                      │ no engine,
 domain_chronicle    records and long-run measurements                 │ no I/O,
 domain_habitat      bounds, nursery, refuge, barriers                 │ deterministic
@@ -77,7 +79,7 @@ off because it contradicts rustc's `unreachable_pub`.
 |---|---|---|
 | **Unit** | `#[cfg(test)] mod tests` beside the code, in every crate | Each rule in isolation: main path, boundaries, error cases. |
 | **Integration** | `crates/domain_experiment/tests/evolution.rs` | The crates together: same seed replays, survival actually rises, capacity is never exceeded, every habitat can be adapted to. |
-| **Integration** | `crates/infra_persistence/tests/save_load.rs` | Real files: round trip, missing, corrupt, unwritable. |
+| **Integration** | `crates/infra_persistence/tests/save_load.rs` | Real files: round trip, mid-lifespan saves, versions, the library folder, missing, corrupt, unwritable. |
 | **Architecture** | `crates/arch_tests/tests/repo_rules.rs` | Dependency matrix; every crate has a skill; docs quote only paths that exist. |
 | **Visual** | `game_app --screenshot file.png` | The app captures its own window and exits — for checking rendering where screen capture is unavailable. |
 
@@ -119,6 +121,8 @@ Windows runners — Windows especially, since that build is otherwise only check
 | anything that happens *during* a lifespan | `domain_simulation` |
 | who reproduces and how much | `domain_selection` |
 | something to record or measure | `domain_chronicle` |
+| a summary of a group of genomes | `domain_census` |
+| a text the player reads | `domain_i18n` |
 | a milestone | `domain_achievements` |
 | a setting, or the generation loop | `domain_experiment` |
 | a file format | `infra_persistence` |

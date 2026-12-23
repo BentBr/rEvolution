@@ -13,14 +13,15 @@ One generation, tick by tick. Depends on genetics, habitat, math, prng. All in
 | Type | Role |
 |---|---|
 | `Lifecycle { lifespan_ticks, stride }` | The fixed rules of one lifespan. |
-| `Evoly` | Genome + this lifespan's state (`position`, `arrival_tick`). |
+| `Evoly` | Genome + this lifespan's state (`position`, `arrival_tick`). `action(tick, lifecycle, habitat)` -> `Action`. |
+| `Action { gene_index, thrust, pace, impeded }` | What an Evoly does this tick - the single source for both movement and the inspector. |
 | `Generation` | The population in progress: `spawn`, `step`, `run_to_end`, `is_finished`, `sheltered`, `conclude`. |
 | `Verdict { survivors, perished, eaten }` | Outcome; survivors ranked earliest arrival first. |
 
 ## One tick per Evoly
 
-phase = tick / lifespan -> `genome.gene_at(phase)` -> pace = `stride * (1 - 0.5 * vigor)` ->
-`habitat.travel` -> inside the refuge keeps or sets `arrival_tick`, outside clears it.
+phase = tick / lifespan -> `genome.gene_at(phase)` -> pace = `stride * (1 - 0.5 * vigor) *
+habitat.pace_factor(position)` (impediments slow) -> `habitat.travel` -> inside the refuge keeps or sets `arrival_tick`, outside clears it.
 
 ## Invariants
 
@@ -29,13 +30,19 @@ phase = tick / lifespan -> `genome.gene_at(phase)` -> pace = `stride * (1 - 0.5 
 - **The window and the headless runner call this same code.** There is no second "fast"
   implementation, and there must never be one.
 - `step` is a no-op once `is_finished()`.
+- `step` moves by `Evoly::action`; the inspector shows the same `Action`. Never compute the
+  displayed action a second way.
+- `Lifecycle`, `Evoly` and `Generation` are serialized into saves (a save can be taken
+  mid-lifespan). Add fields with `#[serde(default)]`.
 - **Survival means being in the refuge at the cull**, not having touched it: leaving clears
   `arrival_tick`.
 - The survivor sort is stable; ties keep birth order.
 - `eaten` is always 0 today (roadmap M3). `perished + eaten + survivors == population` must
   keep holding when predation lands - the experiment integration test asserts it.
 
-## Adding interaction (predation, energy)
+## Adding interaction (predation, crowding)
+
+The plans are `docs/concept/13-predation-plan.md` and `docs/concept/14-crowding-plan.md`.
 
 - Per-Evoly state goes on `Evoly` (private fields + getters); it is never inherited.
 - Evolies currently update independently, in order. Interaction makes order matter: decide

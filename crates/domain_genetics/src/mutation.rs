@@ -1,11 +1,12 @@
 //! Point mutation: small random shifts of single alleles between generations.
 
 use domain_prng::Prng;
+use serde::{Deserialize, Serialize};
 
 use crate::Allele;
 
 /// How strongly offspring differ from their parent.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct MutationConfig {
     /// Probability that any single allele mutates when a genome is copied.
     pub rate: f32,

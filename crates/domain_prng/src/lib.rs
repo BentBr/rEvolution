@@ -5,6 +5,7 @@
 //! dependency upgrade can silently change the random stream.
 
 use domain_math::ratio;
+use serde::{Deserialize, Serialize};
 
 /// Number of random bits used for a unit float: f32 represents 2^24 exactly.
 const UNIT_BITS: u32 = 1 << 24;
@@ -12,7 +13,7 @@ const UNIT_BITS: u32 = 1 << 24;
 const SQRT_3: f32 = 1.732_050_8;
 
 /// Deterministic random stream. Clone it to replay; [`Prng::fork`] to branch.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Prng {
     state: [u64; 4],
 }

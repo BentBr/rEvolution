@@ -9,12 +9,13 @@ use domain_genetics::Genome;
 use domain_habitat::Habitat;
 use domain_math::{Vec2, count, ratio};
 use domain_prng::Prng;
+use serde::{Deserialize, Serialize};
 
 /// How much of its pace a maximally vigorous Evoly gives up: strength is heavy.
 const VIGOR_DRAG: f32 = 0.5;
 
 /// The fixed rules of one lifespan.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct Lifecycle {
     /// Length of the generation in ticks. At the last tick the cull happens.
     pub lifespan_ticks: u32,
@@ -23,7 +24,7 @@ pub struct Lifecycle {
 }
 
 /// One living individual: its inherited genome plus this lifespan's state.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Evoly {
     genome: Genome,
     position: Vec2,
@@ -52,15 +53,41 @@ impl Evoly {
         self.arrival_tick.is_some()
     }
 
-    fn live_one_tick(&mut self, tick: u32, lifecycle: Lifecycle, habitat: &Habitat) {
+    /// What this Evoly does at `tick`: which gene it expresses and how that moves it.
+    #[must_use]
+    pub fn action(&self, tick: u32, lifecycle: Lifecycle, habitat: &Habitat) -> Action {
         let phase = ratio(tick, lifecycle.lifespan_ticks);
-        let thrust = self.genome.gene_at(phase).map_or(Vec2::ZERO, |gene| gene.thrust());
-        let pace =
-            lifecycle.stride * self.genome.temperament().vigor.get().mul_add(-VIGOR_DRAG, 1.0);
-        self.position = habitat.travel(self.position, thrust.scaled(pace));
+        let gene_index = self.genome.gene_index_at(phase);
+        let thrust = self.genome.motor().get(gene_index).map_or(Vec2::ZERO, |gene| gene.thrust());
+        let impeded = habitat.impedes(self.position);
+        let drag = self.genome.temperament().vigor.get().mul_add(-VIGOR_DRAG, 1.0);
+        Action {
+            gene_index,
+            thrust,
+            pace: lifecycle.stride * drag * habitat.pace_factor(self.position),
+            impeded,
+        }
+    }
+
+    fn live_one_tick(&mut self, tick: u32, lifecycle: Lifecycle, habitat: &Habitat) {
+        let action = self.action(tick, lifecycle, habitat);
+        self.position = habitat.travel(self.position, action.thrust.scaled(action.pace));
         self.arrival_tick =
             if habitat.shelters(self.position) { self.arrival_tick.or(Some(tick)) } else { None };
     }
+}
+
+/// What an Evoly is doing at one tick.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Action {
+    /// Index of the motor gene being expressed.
+    pub gene_index: usize,
+    /// Net thrust of that gene, each axis in `-1.0..=1.0`.
+    pub thrust: Vec2,
+    /// Distance per tick at full thrust, after vigor drag and impediments.
+    pub pace: f32,
+    /// Whether it is standing in an impediment.
+    pub impeded: bool,
 }
 
 /// A genome that made it through the cull.
@@ -83,7 +110,7 @@ pub struct Verdict {
 }
 
 /// A generation in progress.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Generation {
     evolies: Vec<Evoly>,
     lifecycle: Lifecycle,
@@ -272,6 +299,42 @@ mod tests {
             "heavy body covers half of that, got {}",
             covered[1]
         );
+    }
+
+    #[test]
+    fn an_impediment_slows_an_evoly_down() {
+        let mire = HabitatId::TheMire.build();
+        let inside = mire.impediments()[0].center();
+        let mut generation = Generation::spawn(
+            vec![walker(0.0, 1.0, 0.0)],
+            &mire,
+            LIFECYCLE,
+            &mut Prng::from_seed(1),
+        );
+        generation.evolies[0].position = inside;
+        let action = generation.evolies()[0].action(0, LIFECYCLE, &mire);
+        assert!(action.impeded, "standing in the bog");
+        let slowed = 6.0 * domain_habitat::IMPEDIMENT_PACE;
+        assert!((action.pace - slowed).abs() < 1e-5, "pace is cut, got {}", action.pace);
+        generation.step(&mire);
+        let covered = generation.evolies()[0].position().x - inside.x;
+        assert!((covered - 2.1).abs() < 1e-3, "one slowed stride east, got {covered}");
+    }
+
+    #[test]
+    fn action_reports_the_expressed_gene() {
+        let habitat = HabitatId::OpenPlain.build();
+        let generation = Generation::spawn(
+            vec![walker(0.25, 1.0, 1.0)],
+            &habitat,
+            LIFECYCLE,
+            &mut Prng::from_seed(1),
+        );
+        let action = generation.evolies()[0].action(0, LIFECYCLE, &habitat);
+        assert_eq!(action.gene_index, 0, "the only gene");
+        assert!((action.thrust.x - 0.75).abs() < 1e-6, "east minus west");
+        assert!((action.pace - 3.0).abs() < 1e-6, "full vigor halves the stride");
+        assert!(!action.impeded, "open ground");
     }
 
     #[test]

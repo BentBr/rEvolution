@@ -8,12 +8,13 @@ paths:
 # crate-domain-experiment (`domain_experiment`)
 
 One population evolving through consecutive generations. The top of the domain: it combines
-genetics, habitat, simulation, selection and chronicle.
+genetics, habitat, simulation, selection, chronicle and census.
 Concept: `docs/concept/06-experiment-and-playback.md`.
 
 | File | Responsibility |
 |---|---|
-| `crates/domain_experiment/src/lib.rs` | `ExperimentConfig`, `Experiment`, constants. |
+| `crates/domain_experiment/src/lib.rs` | `Experiment`, constants. |
+| `crates/domain_experiment/src/config.rs` | `ExperimentConfig`, `HabitatChoice` (`Preset` / `Custom`). |
 | `crates/domain_experiment/tests/evolution.rs` | Integration: the proof that evolution works. |
 
 ## The loop
@@ -35,6 +36,12 @@ advance()                   = begin + run_to_end + conclude
   order *begin (spawn points) -> conclude (offspring or founders)*; keep that order.
 - Call `conclude` exactly once per `begin`.
 - Extinction recolonises with `founders` fresh random genomes; the chronicle keeps the record.
+  `lineage_generation()` then starts again at 1, `upcoming_generation()` keeps counting.
+- `survivor_census()` describes the latest survivors (`None` before the first cull and after
+  an extinction). It is for display only.
+- Defaults: 100 founders, carrying capacity 100. The population starts at its ceiling.
+- **`Experiment` is the save format** (`infra_persistence` serializes it whole, random stream
+  included). Add fields with `#[serde(default)]`; anything else needs a new save format.
 - `STRIDE` (6) must stay below the thinnest barrier (40).
 
 ## Adding a setting
@@ -42,7 +49,8 @@ advance()                   = begin + run_to_end + conclude
 1. Add the field to `ExperimentConfig` and its `Default` - defaults are documented in the
    concept file; change both together.
 2. Thread it to where it acts (usually `lifecycle()` or `Reproduction`).
-3. Add the CLI flag in `crates/game_app/src/cli.rs` (usage text, parser, test).
+3. Add it to the setup form in `crates/game_app/src/shell/form.rs` (field, limits, label in
+   `domain_i18n`) and, if useful for scripts, as a CLI flag in `crates/game_app/src/cli.rs`.
 4. Update the settings table in `docs/concept/06-experiment-and-playback.md`.
 
 ## The integration tests

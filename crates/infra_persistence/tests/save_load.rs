@@ -5,83 +5,119 @@ use std::fs;
 use std::path::PathBuf;
 
 use domain_achievements::AchievementId;
-use domain_chronicle::{Chronicle, GenerationRecord};
-use infra_persistence::{PersistenceError, SaveGame, load, save};
+use domain_experiment::{Experiment, ExperimentConfig};
+use domain_habitat::HabitatId;
+use domain_i18n::Locale;
+use infra_persistence::{
+    GAME_VERSION, Library, PersistenceError, SAVE_FORMAT, SaveGame, Settings, load, save, summary,
+};
 
-/// A unique scratch file per test, removed when the guard drops.
+/// A unique scratch folder per test, removed when the guard drops.
 struct Scratch(PathBuf);
 
 impl Scratch {
     fn new(name: &str) -> Self {
-        let path =
-            std::env::temp_dir().join(format!("revolution-{}-{name}.json", std::process::id()));
+        let path = std::env::temp_dir().join(format!("revolution-{}-{name}", std::process::id()));
+        // If this fails, the test using the folder fails with the real reason.
+        drop(fs::create_dir_all(&path));
         Self(path)
+    }
+
+    fn file(&self, name: &str) -> PathBuf {
+        self.0.join(name)
     }
 }
 
 impl Drop for Scratch {
     fn drop(&mut self) {
-        // Best effort: the file may never have been created.
-        drop(fs::remove_file(&self.0));
+        // Best effort: nothing depends on the folder being gone.
+        drop(fs::remove_dir_all(&self.0));
     }
 }
 
-fn sample() -> SaveGame {
-    let mut chronicle = Chronicle::new();
-    chronicle.record(GenerationRecord {
-        generation: 1,
-        population: 100,
-        capacity: 48,
-        survivors: 12,
-        perished: 85,
-        eaten: 3,
-    });
-    chronicle.record(GenerationRecord {
-        generation: 2,
-        population: 48,
-        capacity: 48,
-        survivors: 48,
-        perished: 0,
-        eaten: 0,
-    });
-    SaveGame {
-        chronicle,
-        achievements: BTreeSet::from([AchievementId::Abiogenesis, AchievementId::TotalAdaptation]),
+fn experiment(generations: u32) -> Experiment {
+    let config = ExperimentConfig {
+        habitat: HabitatId::OpenPlain.into(),
+        founders: 12,
+        lifespan_seconds: 2,
+        ..ExperimentConfig::default()
+    };
+    let mut experiment = Experiment::new(config);
+    for _ in 0..generations {
+        experiment.advance();
     }
+    experiment
+}
+
+fn sample(name: &str) -> SaveGame {
+    let achievements = BTreeSet::from([AchievementId::Abiogenesis, AchievementId::Bottleneck]);
+    SaveGame::new(name, experiment(3), None, achievements)
 }
 
 #[test]
 fn a_saved_game_loads_back_identically() {
     let scratch = Scratch::new("round-trip");
-    let game = sample();
-    save(&scratch.0, &game).expect("saving to the temp dir works");
-    let loaded = load(&scratch.0).expect("the file is readable");
+    let game = sample("round trip");
+    save(&scratch.file("a.json"), &game).expect("save");
+    let loaded = load(&scratch.file("a.json")).expect("load");
     assert_eq!(loaded, Some(game), "load returns exactly what was saved");
+}
+
+#[test]
+fn a_save_made_mid_lifespan_resumes_at_the_same_tick() {
+    let scratch = Scratch::new("mid-life");
+    let mut experiment = experiment(2);
+    let mut generation = experiment.begin();
+    for _ in 0..17 {
+        generation.step(experiment.habitat());
+    }
+    let game = SaveGame::new("mid", experiment, Some(generation.clone()), BTreeSet::new());
+    save(&scratch.file("mid.json"), &game).expect("save");
+    let loaded = load(&scratch.file("mid.json")).expect("load").expect("file exists");
+    assert_eq!(loaded.in_progress, Some(generation), "the generation on screen is restored");
+    assert_eq!(loaded.in_progress.map(|g| g.tick()), Some(17), "at the tick it was saved");
+}
+
+#[test]
+fn a_save_records_format_version_and_progress() {
+    let scratch = Scratch::new("header");
+    let game = sample("header");
+    assert_eq!(game.format, SAVE_FORMAT, "current format");
+    assert_eq!(game.game_version, GAME_VERSION, "the version that wrote it");
+    assert_eq!(game.game_version, env!("CARGO_PKG_VERSION"), "which is the workspace version");
+    save(&scratch.file("h.json"), &game).expect("save");
+    let found = summary(&scratch.file("h.json")).expect("summary").expect("file exists");
+    assert_eq!(
+        (found.name.as_str(), found.generations),
+        ("header", 3),
+        "name and progress without a full load"
+    );
 }
 
 #[test]
 fn saving_replaces_the_previous_file() {
     let scratch = Scratch::new("replace");
-    save(&scratch.0, &sample()).expect("first save");
-    save(&scratch.0, &SaveGame::default()).expect("second save");
-    assert_eq!(
-        load(&scratch.0).expect("readable"),
-        Some(SaveGame::default()),
-        "the newer save wins"
-    );
+    save(&scratch.file("a.json"), &sample("first")).expect("first save");
+    let second = SaveGame::new("second", experiment(1), None, BTreeSet::new());
+    save(&scratch.file("a.json"), &second).expect("second save");
+    assert_eq!(load(&scratch.file("a.json")).expect("load"), Some(second), "the later save wins");
 }
 
 #[test]
 fn a_missing_file_is_no_save_not_an_error() {
     let scratch = Scratch::new("missing");
-    assert_eq!(load(&scratch.0).expect("missing file is fine"), None, "no file, no save");
+    assert_eq!(
+        load(&scratch.file("nope.json")).expect("missing file is fine"),
+        None,
+        "no file, no save"
+    );
 }
 
 #[test]
 fn a_corrupt_file_is_a_format_error() {
     let scratch = Scratch::new("corrupt");
-    fs::write(&scratch.0, "{ not json").expect("writing the corrupt fixture");
-    let result = load(&scratch.0);
+    fs::write(scratch.file("a.json"), "{ this is not json").expect("write");
+    let result = load(&scratch.file("a.json"));
     assert!(
         matches!(result, Err(PersistenceError::Format(_))),
         "expected a format error, got {result:?}"
@@ -91,9 +127,10 @@ fn a_corrupt_file_is_a_format_error() {
 #[test]
 fn an_unknown_achievement_is_a_format_error() {
     let scratch = Scratch::new("unknown-achievement");
-    fs::write(&scratch.0, r#"{"chronicle":{"records":[]},"achievements":["Teleportation"]}"#)
-        .expect("fixture");
-    let result = load(&scratch.0);
+    let json =
+        serde_json::to_string(&sample("x")).expect("json").replace("Abiogenesis", "TimeTravel");
+    fs::write(scratch.file("a.json"), json).expect("write");
+    let result = load(&scratch.file("a.json"));
     assert!(
         matches!(result, Err(PersistenceError::Format(_))),
         "expected a format error, got {result:?}"
@@ -101,8 +138,127 @@ fn an_unknown_achievement_is_a_format_error() {
 }
 
 #[test]
+fn a_file_in_another_format_is_refused_with_its_version() {
+    let scratch = Scratch::new("incompatible");
+    let mut game = sample("future");
+    game.format = SAVE_FORMAT + 1;
+    game.game_version = "9.9.9".to_owned();
+    save(&scratch.file("a.json"), &game).expect("save");
+    match load(&scratch.file("a.json")) {
+        Err(PersistenceError::Incompatible { found, supported, game_version }) => {
+            assert_eq!(
+                (found, supported),
+                (SAVE_FORMAT + 1, SAVE_FORMAT),
+                "both formats are named"
+            );
+            assert_eq!(game_version, "9.9.9", "and the version that wrote the file");
+        }
+        other => panic!("expected an incompatible-format error, got {other:?}"),
+    }
+}
+
+#[test]
 fn an_unwritable_path_is_an_io_error() {
-    let path = std::env::temp_dir().join("revolution-no-such-dir").join("save.json");
-    let result = save(&path, &sample());
+    let scratch = Scratch::new("unwritable");
+    let result = save(&scratch.file("no-such-folder/a.json"), &sample("x"));
     assert!(matches!(result, Err(PersistenceError::Io(_))), "expected an io error, got {result:?}");
+}
+
+#[test]
+fn the_library_lists_named_saves_and_skips_broken_files() {
+    let scratch = Scratch::new("library");
+    let library = Library::new(&scratch.0);
+    assert!(library.games().expect("empty library").is_empty(), "nothing saved yet");
+    let path = library.save_game(&sample("Wall Run #2")).expect("save");
+    assert!(
+        path.ends_with("saves/wall-run-2.json"),
+        "file name from the save name: {}",
+        path.display()
+    );
+    library.save_game(&sample("Alpha")).expect("save");
+    fs::write(scratch.0.join("saves/broken.json"), "nope").expect("write");
+    fs::write(scratch.0.join("saves/notes.txt"), "not a save").expect("write");
+    let names: Vec<String> =
+        library.games().expect("list").into_iter().map(|(_, found)| found.name).collect();
+    assert_eq!(names, vec!["Alpha", "Wall Run #2"], "readable saves, sorted by file name");
+}
+
+#[test]
+fn saving_under_the_same_name_keeps_one_file() {
+    let scratch = Scratch::new("same-name");
+    let library = Library::new(&scratch.0);
+    library.save_game(&sample("Run")).expect("first");
+    library.save_game(&SaveGame::new("Run", experiment(5), None, BTreeSet::new())).expect("second");
+    let games = library.games().expect("list");
+    assert_eq!(games.len(), 1, "one file per name");
+    assert_eq!(games[0].1.generations, 5, "holding the later save");
+}
+
+#[test]
+fn the_library_keeps_custom_habitats_and_drops_invalid_ones() {
+    let scratch = Scratch::new("habitats");
+    let library = Library::new(&scratch.0);
+    assert!(library.habitats().expect("empty").is_empty(), "no habitats yet");
+    let mire = HabitatId::TheMire.build();
+    library.save_habitat("My Bog", &mire).expect("save");
+    // Written around validation on purpose: a hand-edited file must not get into the game.
+    let flawed = serde_json::to_string(&infra_persistence::SavedHabitat {
+        format: SAVE_FORMAT,
+        name: "Thin".to_owned(),
+        habitat: HabitatId::TheWall.build(),
+    })
+    .expect("json")
+    .replace("780.0", "815.0");
+    fs::write(scratch.0.join("habitats/thin.json"), flawed).expect("write");
+    let habitats = library.habitats().expect("list");
+    assert_eq!(habitats.len(), 1, "only the valid habitat is offered");
+    assert_eq!(
+        (habitats[0].name.as_str(), &habitats[0].habitat),
+        ("My Bog", &mire),
+        "as it was saved"
+    );
+}
+
+#[test]
+fn settings_default_until_saved() {
+    let scratch = Scratch::new("settings");
+    let library = Library::new(scratch.0.join("fresh"));
+    assert_eq!(library.settings(), Settings::default(), "no file yet");
+    library.save_settings(Settings { locale: Locale::De }).expect("save");
+    assert_eq!(library.settings().locale, Locale::De, "the chosen language is remembered");
+    fs::write(scratch.0.join("fresh/settings.json"), "garbage").expect("write");
+    assert_eq!(
+        library.settings(),
+        Settings::default(),
+        "an unreadable file falls back to the defaults"
+    );
+}
+
+#[test]
+fn unlocked_achievements_are_remembered_across_experiments() {
+    let scratch = Scratch::new("achievements");
+    let library = Library::new(scratch.0.join("fresh"));
+    assert_eq!(library.achievements(), BTreeSet::new(), "nothing unlocked before the first save");
+    let unlocked = BTreeSet::from([AchievementId::Abiogenesis, AchievementId::Century]);
+    library.save_achievements(&unlocked).expect("save");
+    assert_eq!(library.achievements(), unlocked, "read back as stored");
+    fs::write(scratch.0.join("fresh/achievements.json"), "garbage").expect("write");
+    assert_eq!(library.achievements(), BTreeSet::new(), "an unreadable file counts as none");
+    let blocked = Library::new(scratch.file("fresh/achievements.json"));
+    assert!(
+        matches!(blocked.save_achievements(&unlocked), Err(PersistenceError::Io(_))),
+        "a folder that cannot be created is an I/O error"
+    );
+}
+
+#[test]
+fn the_platform_library_ends_in_the_game_folder() {
+    if let Some(library) = Library::in_platform_folder() {
+        let folder = library.root().file_name().and_then(|name| name.to_str()).unwrap_or_default();
+        assert!(
+            folder == "rEvolution" || folder == ".rEvolution",
+            "the game's own folder (hidden on macOS), got {}",
+            library.root().display()
+        );
+    }
 }

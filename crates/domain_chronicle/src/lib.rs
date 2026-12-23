@@ -90,6 +90,12 @@ impl Chronicle {
         self.records.last()
     }
 
+    /// The generation with the most survivors so far (the earliest one on a tie).
+    #[must_use]
+    pub fn best(&self) -> Option<&GenerationRecord> {
+        self.records.iter().rev().max_by_key(|record| record.survivors)
+    }
+
     /// Number of finished generations.
     #[must_use]
     pub fn generations(&self) -> u32 {
@@ -107,6 +113,17 @@ impl Chronicle {
     pub fn extinctions(&self) -> u32 {
         u32::try_from(self.records.iter().filter(|record| record.is_extinction()).count())
             .unwrap_or(u32::MAX)
+    }
+
+    /// Finished generations of the current lineage: those since the last extinction.
+    ///
+    /// After an extinction the habitat is recolonised and the lineage count starts over.
+    #[must_use]
+    pub fn lineage_generations(&self) -> u32 {
+        u32::try_from(
+            self.records.iter().rev().take_while(|record| !record.is_extinction()).count(),
+        )
+        .unwrap_or(u32::MAX)
     }
 
     /// The first generation in which every Evoly survived, and what it cost to get there.
@@ -181,6 +198,29 @@ mod tests {
         assert_eq!(chronicle.total_adaptation(), None, "no adaptation");
         assert_eq!(chronicle.latest(), None, "no latest record");
         assert_eq!(chronicle.current_stasis(), 0, "no stasis");
+    }
+
+    #[test]
+    fn best_is_the_earliest_generation_with_the_most_survivors() {
+        let chronicle =
+            chronicle(&[record(1, 100, 10, 0), record(2, 100, 60, 0), record(3, 100, 60, 0)]);
+        assert_eq!(
+            chronicle.best().map(|r| (r.generation, r.survivors)),
+            Some((2, 60)),
+            "first of the tied best"
+        );
+        assert_eq!(Chronicle::new().best(), None, "no generations, no best");
+    }
+
+    #[test]
+    fn the_lineage_count_starts_over_after_an_extinction() {
+        let mut log = chronicle(&[record(1, 100, 10, 0), record(2, 100, 20, 0)]);
+        assert_eq!(log.lineage_generations(), 2, "no extinction yet");
+        log.record(record(3, 100, 0, 0));
+        assert_eq!(log.lineage_generations(), 0, "the extinction ends the lineage");
+        log.record(record(4, 100, 5, 0));
+        assert_eq!(log.lineage_generations(), 1, "first generation of the new lineage");
+        assert_eq!(log.generations(), 4, "the overall count keeps running");
     }
 
     #[test]

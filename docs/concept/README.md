@@ -16,7 +16,9 @@ time; afterwards each file stands alone.
 | 09 | [Achievements](09-achievements.md) | Which milestones are rewarded? |
 | 10 | [Architecture](10-architecture.md) | Which crate owns what, and what are the hard rules? |
 | 11 | [Roadmap](11-roadmap.md) | In which order is it built? What exists today? |
-| 12 | [Open questions](12-open-questions.md) | What is still undecided? |
+| 12 | [Open questions](12-open-questions.md) | What is still undecided, and what was decided? |
+| 13 | [Predation plan](13-predation-plan.md) | How will eating, strength and cooperation work? |
+| 14 | [Crowding plan](14-crowding-plan.md) | What if every Evoly takes up space? |
 
 ## Status markers
 

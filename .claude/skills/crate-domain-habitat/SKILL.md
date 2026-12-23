@@ -7,12 +7,14 @@ paths:
 
 # crate-domain-habitat (`domain_habitat`)
 
-The world one generation lives in. Depends on `domain_math` and `domain_prng`.
+The world one generation lives in, and the draft the habitat creator edits. Depends on
+`domain_math`, `domain_prng`, `serde`.
 Concept: `docs/concept/04-generation.md`.
 
 | File | Responsibility |
 |---|---|
-| `crates/domain_habitat/src/lib.rs` | `Habitat`: bounds, nursery, refuge, barriers; `is_passable`, `shelters`, `spawn_point`, `travel`. |
+| `crates/domain_habitat/src/lib.rs` | `Habitat`: bounds, nursery, refuge, barriers, impediments; `is_passable`, `shelters`, `impedes`, `pace_factor`, `spawn_point`, `travel`, `validate` -> `HabitatFlaw`. |
+| `crates/domain_habitat/src/draft.rs` | `HabitatDraft`: `place`, `pick`, `move_by`, `remove`, `pieces`, `build`; `PieceKind`, `PieceId`; `STANDARD_WIDTH`/`HEIGHT`. |
 | `crates/domain_habitat/src/presets.rs` | `HabitatId` with `ALL`, `name`, `slug`/`from_slug`, `build`. |
 
 ## Rules
@@ -21,16 +23,24 @@ Concept: `docs/concept/04-generation.md`.
   `game_app`'s business.
 - `travel(from, delta)` slides: full step, else the east-west part, else the north-south part,
   else stay. Evolies never end up inside a barrier or outside the bounds.
+- An **impediment** does not block: inside one, `pace_factor` is `IMPEDIMENT_PACE` (0.35),
+  outside 1.0. The simulation multiplies an Evoly's pace by it, judged at where it stands.
 - `spawn_point` draws two `unit()` values (u then v). It is the game's *environmental
   variance*: identical genomes start in different places.
 
 ## Invariants
 
 - **Barriers are at least 40 units thick** and the stride is 6 (`domain_experiment::STRIDE`), so
-  one step can never jump a wall. The preset test `every_preset_is_well_formed` enforces the
-  thickness; if you raise the stride, revisit it.
+  one step can never jump a wall. `Habitat::validate` enforces the thickness
+  (`MIN_BARRIER_THICKNESS`) for presets (`every_preset_passes_validation`), for drafts
+  (`HabitatDraft::build`) and for habitats loaded from disk. If you raise the stride, revisit it.
 - Nursery and refuge lie inside the bounds, their centres are passable, and they do not overlap.
-- In the three starter presets the refuge **reaches the east edge**, so "keep running east"
+- **Every way a habitat enters the game goes through `validate`.** A new rule for habitats
+  is a new `HabitatFlaw` variant, its check, and its message in `domain_i18n`.
+- `validate` does not check that the refuge is reachable - deliberately; see
+  `docs/concept/12-open-questions.md`.
+- `Habitat` is serialized into saves and habitat files: add fields with `#[serde(default)]`.
+- In the starter presets the refuge **reaches the east edge**, so "keep running east"
   ends inside it. A free-standing refuge (must stop in time) is a deliberate later difficulty
   step - do not shrink the starter refuges.
 
@@ -38,7 +48,8 @@ Concept: `docs/concept/04-generation.md`.
 
 1. Add the variant to `HabitatId` and to `ALL`; the exhaustive matches in `name`, `slug` and
    `build` then fail to compile until filled in.
-2. The well-formedness and slug tests cover it automatically via `ALL`.
+2. The validation and slug tests cover it automatically via `ALL`. Give it a translated name:
+   `preset_name` in `crates/game_app/src/shell/form.rs` and a `Msg` in `domain_i18n`.
 3. `every_built_in_habitat_can_be_adapted_to` in `crates/domain_experiment/tests/evolution.rs`
    must still pass - a habitat nothing can adapt to is a bug, not a challenge.
 4. Document it in `docs/concept/04-generation.md` and the ladder in `docs/concept/08-goals.md`.

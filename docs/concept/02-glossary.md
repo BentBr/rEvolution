@@ -14,6 +14,8 @@ are used identically in code, UI and docs. The middle column maps the original w
 | **Experiment** | simulation / set of runs | One population evolving through consecutive generations, fully defined by its settings and seed. |
 | **Seed** | — | The number all randomness derives from. Same seed + settings = same history. |
 | **Chronicle** | measurement | The record of every generation of an experiment. |
+| **Lineage** | — | The generations between two extinctions. The generation count starts at 1 with every lineage. |
+| **Census** | average / overall state | Average, lowest and highest value of every trait in a group of Evolies. |
 
 ## The world
 
@@ -23,6 +25,8 @@ are used identically in code, UI and docs. The middle column maps the original w
 | **Nursery** | starting zone | Where Evolies are born. |
 | **Refuge** | finishing zone | The only place that survives the cull. (Biology: *refugium* — an area where a population survives a period of hostile conditions.) |
 | **Barrier** | obstacle | Solid ground Evolies cannot cross. |
+| **Impediment** | slow zone | Ground Evolies can cross, but only slowly. |
+| **Habitat creator** | — | The editor in which habitats are drawn with the mouse. |
 | **Cull** | time runs out | The moment the lifespan ends: everyone outside the refuge dies. This is the *selection event*. |
 
 ## Heredity
@@ -58,7 +62,7 @@ are used identically in code, UI and docs. The middle column maps the original w
 | **Eaten** | eaten evolies die | Killed by another Evoly during the lifespan. |
 | **Fitness** | superior skill set | Reproductive success. Among survivors: earlier arrival in the refuge ranks fitter. |
 | **Founders** | always 100 at start | The random population of generation 1. |
-| **Carrying capacity (K)** | max 1000, configurable | The largest population the habitat supports. |
+| **Carrying capacity (K)** | max, configurable (default 100) | The largest population the habitat supports. |
 | **Fecundity / brood** | duplicate | Brood = one survivor's children. Fecundity cap = the most children one survivor can have. |
 | **Heir** | duplicate their own setup | A survivor's first child: an exact, unmutated copy. |
 | **Lineage** | — | All descendants of one founder. |
@@ -83,3 +87,22 @@ are used identically in code, UI and docs. The middle column maps the original w
 - **Fitness is not strength.** Never use "fitness" for vigor or speed.
 - Compass words (west/east/north/south), never left/right/up/down: the habitat has a map, not a screen.
 - One term, one meaning. "Run" is retired; it is a *generation*.
+
+## German
+
+The window is available in German. The fixed terms:
+
+| English | German |
+|---|---|
+| habitat | Habitat (in the setup form: Lebensraum) |
+| nursery | Kinderstube |
+| refuge | Zuflucht |
+| barrier | Barriere |
+| impediment | Bremszone |
+| founders | Gründer |
+| carrying capacity | Kapazität |
+| vigor / aggression / altruism | Vitalität / Aggression / Altruismus |
+| extinction | Aussterben |
+| total adaptation | vollständige Anpassung |
+
+All texts live in `crates/domain_i18n/src/messages.rs`.

@@ -9,8 +9,10 @@ Built with Rust and Bevy for macOS and Windows.
 
 - **The design:** [docs/concept](docs/concept/README.md) — vision, glossary, rules, goals,
   achievements, architecture, roadmap.
-- **Status:** foundation milestone (M0). Evolution works end to end; predation, background
-  fast-forward, menus and charts are on the [roadmap](docs/concept/11-roadmap.md).
+- **Status:** evolution works end to end, with menus, a setup screen, named saves, a habitat
+  creator and English/German texts. Predation and crowding are planned
+  ([predation](docs/concept/13-predation-plan.md), [crowding](docs/concept/14-crowding-plan.md));
+  the order of work is in the [roadmap](docs/concept/11-roadmap.md).
 
 ## Run it
 
@@ -18,29 +20,59 @@ Built with Rust and Bevy for macOS and Windows.
 cargo run -p game_app --release
 ```
 
-| Key | Action |
+The game opens on the main menu: **New experiment** (choose habitat, seed, founders, capacity,
+offspring per survivor, motor genes, lifespan, mutation), **Load experiment**,
+**Habitat creator**, **Achievements**, **Language** (English / Deutsch). The version of
+the game is shown below the menu.
+
+In a running experiment:
+
+| Input | Action |
 |---|---|
 | Space | pause / resume |
 | 1 2 3 4 5 | speed 1× 3× 5× 10× 20× |
+| 6 | fast-forward without drawing: counters only, stops when every Evoly survives |
+| click an Evoly | its state, current action and whole genome |
+| Esc | pause menu: resume, save under a name, main menu |
 
-Options (`cargo run -p game_app -- --help`):
+In the habitat creator: pick a tool (nursery, refuge, barrier, impediment, move, erase) and
+drag on the canvas. A valid habitat can be saved and then appears in the experiment setup.
+**Load habitat** puts a saved or built-in habitat on the canvas to change it; a built-in one
+has to be saved under a name of its own. **Reset** starts over.
+
+Options (`cargo run -p game_app -- --help`). The experiment flags preset the setup screen and
+define headless runs:
 
 | Flag | Meaning | Default |
 |---|---|---|
-| `--habitat <name>` | `open-plain`, `the-wall`, `chicane` | `the-wall` |
+| `--habitat <name>` | `open-plain`, `the-mire`, `the-wall`, `chicane` | `the-wall` |
 | `--seed <n>` | random seed; the same seed replays the same evolution | `1` |
 | `--loci <n>` | motor genes per Evoly (degrees of freedom), 1–16 | `4` |
 | `--lifespan <secs>` | length of one generation | `20` |
-| `--capacity <n>` | carrying capacity: the largest population | `1000` |
+| `--capacity <n>` | carrying capacity: the largest population | `100` |
 | `--founders <n>` | size of the first population | `100` |
 | `--headless <n>` | simulate *n* generations without a window and print the chronicle | — |
-| `--save <file>` | with `--headless`: write chronicle and achievements as JSON | — |
+| `--save <file>` | with `--headless`: write the experiment as a save the game can load | — |
+| `--locale <code>` | `en` or `de` | as chosen in the menu |
+| `--data-dir <dir>` | folder for saves, habitats, settings and achievements | see below |
+| `--start <screen>` | open on `menu`, `setup`, `load`, `lab`, `creator`, `habitats` or `achievements` | `menu` |
 | `--screenshot <file>` | render a few seconds, save a PNG of the window, exit | — |
 
 ```bash
-# 10 000 generations on the chicane, about half a minute:
+# 10 000 generations on the chicane:
 cargo run -p game_app --release -- --headless 10000 --habitat chicane --seed 3
 ```
+
+Saves, custom habitats, unlocked achievements and the language setting are stored in
+
+| System | Folder |
+|---|---|
+| macOS | `~/.rEvolution` |
+| Windows | `C:\Users\<name>\Saved Games\rEvolution` |
+| Linux | `~/.local/share/rEvolution` |
+
+with `saves/` and `habitats/` inside. The load screen shows the folder in use.
+Every save records the game version that wrote it.
 
 ## Requirements
 
@@ -53,6 +85,8 @@ cargo run -p game_app --release -- --headless 10000 --habitat chicane --seed 3
   `docker compose run --rm rust ./scripts/gate.sh`.
 
 ## Develop
+
+The repository uses git's **SHA-256** object format; clone it with a current git.
 
 ```bash
 git config core.hooksPath .githooks   # once per clone: commit-msg + pre-push hooks
@@ -84,9 +118,10 @@ git config core.hooksPath .githooks   # once per clone: commit-msg + pre-push ho
 crates/
   domain_math  domain_prng  domain_genetics  domain_habitat      pure rules of the game:
   domain_simulation  domain_selection  domain_chronicle          no engine, no I/O,
-  domain_achievements  domain_experiment                         deterministic
-  infra_persistence                                              save / load
-  game_app                                                       Bevy window, HUD, CLI
+  domain_achievements  domain_census  domain_experiment          deterministic
+  domain_i18n                                                    texts, English + German
+  infra_persistence                                              saves, habitats, settings
+  game_app                                                       Bevy window, menus, HUD, CLI
   arch_tests                                                     repository rules as tests
 docs/concept/                                                    the design
 .claude/                                                         skills and agents for Claude Code
@@ -99,4 +134,5 @@ Which crate may depend on which is enforced by `crates/arch_tests`; the reasonin
 
 Very strict by design: clippy `pedantic` and `nursery` at deny, no `unwrap`/`expect`/`panic`/
 indexing/`as` outside tests, `#[allow]` itself forbidden, every assertion with a message,
-tests with every change. Commit subjects follow Conventional Commits.
+tests with every change. Commit subjects follow Conventional Commits; versions and the
+changelog are derived from them by release-please (`release-please-config.json`).

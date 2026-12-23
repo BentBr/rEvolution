@@ -51,15 +51,15 @@ Heirs give a clean guarantee: **a genome is only ever removed by the cull, never
 reproduction.** They also explain what you see late in an experiment: the population settles
 at "everyone survives except a few fresh mutants per generation".
 
-### Worked examples (K = 1000, max_brood = 4)
+### Worked examples (K = 100, max_brood = 4)
 
 | Survivors | Target | Broods |
 |---|---|---|
 | 1 | 4 | 4 |
-| 30 | 120 | 4 each |
-| 300 | 1000 | 100 survivors get 4, 200 get 3 |
-| 999 | 1000 | the fittest gets 2, the rest 1 |
-| 1000 | 1000 | 1 each — everyone keeps its place, nothing mutates |
+| 10 | 40 | 4 each |
+| 30 | 100 | 10 survivors get 4, 20 get 3 |
+| 99 | 100 | the earliest arrival gets 2, the rest 1 |
+| 100 | 100 | 1 each — everyone keeps its place, nothing mutates |
 | 0 | — | extinction, see below |
 
 Note the last full row: at total adaptation the *gene pool* is frozen (heirs only). Survival
@@ -98,7 +98,9 @@ complexity only where the habitat rewards it.
 ## Extinction [built]
 
 If nobody survives there is nobody to reproduce. The habitat is then **recolonised** by a
-fresh set of random founders, and the chronicle records the extinction. Reason: an unattended
+fresh set of random founders, and the chronicle records the extinction. The recolonisers
+start a new **lineage**: the generation count shown starts again at 1, and the **extinction
+counter** goes up by one. The count of generations overall keeps running next to it. Reason: an unattended
 run of 10 000 generations must not silently stop at generation 37.
 
 This is honest random search — no gradient, no "the closest ones live". On The Wall it
@@ -116,14 +118,15 @@ screen and already adapts on all built-in habitats.
 
 ## Measured behaviour of the built version
 
-Default settings (20 s lifespan, 4 loci, 100 founders, K = 1000), release build, seeds 1–3,
-1 000 generations each:
+Default settings (20 s lifespan, 4 loci, 100 founders, K = 100), release build, seeds 1–3,
+1 000 generations each. Generation numbers count over all lineages.
 
-| Habitat | Extinctions before take-off | Survivors in generation 50 | Total adaptation in generation | Deaths until then |
+| Habitat | Extinctions | Survivors in generation 50 | Total adaptation in generation | Deaths until then |
 |---|---|---|---|---|
-| Open Plain | 1 / 0 / 0 | 1000 / 988 / 996 | 7 / 70 / 73 | 199 / 8 518 / 958 |
-| The Wall | 2 / 5 / 3 | 987 / 990 / 987 | 132 / 133 / 95 | 7 488 / 2 695 / 4 048 |
-| Chicane | 12 / 272 / 57 | 848 / 0 / 0 | 232 / 392 / 68 | 14 217 / 32 852 / 5 861 |
+| Open Plain | 1 / 0 / 0 | 100 / 99 / 100 | 6 / 51 / 19 | 199 / 1 346 / 168 |
+| The Mire | 7 / 7 / 3 | 99 / 100 / 93 | 18 / 23 / 55 | 816 / 856 / 1 058 |
+| The Wall | 2 / 5 / 3 | 97 / 98 / 95 | 59 / 37 / 91 | 1 174 / 793 / 1 260 |
+| Chicane | 12 / 272 / 57 | 76 / 0 / 0 | 153 / 338 / 65 | 3 205 / 28 177 / 5 809 |
 
 What the numbers show:
 

@@ -1,6 +1,6 @@
 ---
 name: crate-game-app
-description: Use when touching crates/game_app - the Bevy 0.20 application - window, camera, sprites, HUD, playback speed and pause, keyboard input, CLI flags, headless mode, screenshot capture. Symptoms - black or cropped window, sprites not updating, a system not running, clippy needless_pass_by_value on a system, adding UI, running or visually checking the game.
+description: Use when touching crates/game_app - the Bevy 0.20 application - window, main menu, setup screen, pause and save dialogs, habitat creator, HUD, Evoly inspector, playback speed, fast-forward, keyboard and mouse input, CLI flags, headless mode, screenshot capture. Symptoms - black or cropped window, a button not reacting, sprites not updating, a system not running, clippy needless_pass_by_value on a system, adding UI, running or visually checking the game.
 paths:
   - "crates/game_app/**"
 ---
@@ -8,56 +8,104 @@ paths:
 # crate-game-app (`game_app`)
 
 The only crate that knows Bevy. It shows what the domain computes and lets the player control
-time. It contains **no rules of evolution**.
+it. It contains **no rules of evolution**.
+
+## Pure modules (tested, measured by coverage)
 
 | File | Responsibility |
 |---|---|
-| `crates/game_app/src/main.rs` | CLI dispatch, window setup, plugin assembly. |
-| `crates/game_app/src/cli.rs` | Pure argument parsing -> `Options`. |
+| `crates/game_app/src/cli.rs` | Argument parsing -> `Options`. |
 | `crates/game_app/src/headless.rs` | `--headless N`: fast-forward, print chronicle, optional `--save`. |
-| `crates/game_app/src/lab.rs` | `Lab` (experiment + generation on screen), `Playback`, `Speed`. Engine-free apart from `Resource`. |
-| `crates/game_app/src/plugins/playback.rs` | Fixed-rate ticking, keys (Space, 1-5). |
-| `crates/game_app/src/plugins/view.rs` | Camera, habitat sprites, one sprite per Evoly. |
-| `crates/game_app/src/plugins/hud.rs` | The text overlay. |
+| `crates/game_app/src/lab.rs` | `Lab` (experiment + generation on screen + census + selection), `Playback`, `Speed`; `tick`, `fast_forward`, `restore`, `select_at`. |
+| `crates/game_app/src/shell/mod.rs` | `Shell`: which `Screen` is open. `UiAction` in, `Effect`s out (`Shell::apply`). `Notice`. |
+| `crates/game_app/src/shell/form.rs` | `SetupForm`: the new-experiment settings in whole steps, limits, `config()`. |
+| `crates/game_app/src/shell/rows.rs` | `Shell::panel()`: what each screen shows as `Row`s (title, text, button, stepper). |
+| `crates/game_app/src/shell/creator.rs` | `Creator`: draft, `Tool`, the name being edited, press / drag / release, `load`. |
+| `crates/game_app/src/shell/notice.rs` | `Notice` (one-line messages), `flaw_text`, the reserved built-in habitat names. |
+| `crates/game_app/src/shell/awards.rs` | The achievements screen; achievement -> title and text. |
+| `crates/game_app/src/texts.rs` | HUD texts: counters, census, inspector, fast-forward, compass heading. |
+| `crates/game_app/src/session.rs` | Save / load of the lab and of habitats through the library; `unlock` for achievements. |
+
+## Bevy side (thin)
+
+| File | Responsibility |
+|---|---|
+| `crates/game_app/src/main.rs` | CLI dispatch, library folder, window, resources. |
+| `crates/game_app/src/plugins/mod.rs` | The one place that orders all systems; `font`. |
+| `crates/game_app/src/plugins/pointer.rs` | Pointer position in habitat coordinates. |
+| `crates/game_app/src/plugins/menu.rs` | Draws the panel; hit-tests buttons; keys -> `UiAction`. |
+| `crates/game_app/src/plugins/effects.rs` | Carries out `Effect`s: start, load, save, settings, quit. |
+| `crates/game_app/src/plugins/playback.rs` | Fixed-rate ticking, keys (Space, 1-5, 6), fast-forward. |
+| `crates/game_app/src/plugins/creator.rs` | Mouse press / drag / release for the creator. |
+| `crates/game_app/src/plugins/awards.rs` | Checks the chronicle once per generation, announces unlocks. |
+| `crates/game_app/src/plugins/view.rs` | Camera and its `framing` (the creator canvas sits below the tool bar), the stage (habitat or draft), Evoly sprites, selection by click. |
+| `crates/game_app/src/plugins/hud.rs` | Four text blocks (`Slot`) fed by `texts.rs`. |
 | `crates/game_app/src/plugins/screenshot.rs` | `--screenshot FILE`: capture the window, then exit. |
+
+## How a click travels
+
+`menu::clicks` finds the button under the pointer -> `Shell::apply(UiAction)` changes the
+state and returns `Effect`s -> `Pending` -> `effects::perform` does the I/O and inserts or
+removes the `Lab` resource -> `menu::render` redraws when `Shell::panel()` changed.
+To add a menu entry: a `UiAction` (and `Effect` if it needs the outside world), its handling
+in `Shell::apply`, its `Row` in `rows.rs`, its text in `domain_i18n`. All testable without Bevy.
 
 ## Running it
 
 ```bash
-cargo run -p game_app                                   # window (runs until closed)
+cargo run -p game_app                                   # window, opens on the main menu
 cargo run -p game_app -- --help                         # all flags
 cargo run -p game_app --release -- --headless 1000      # no window, prints the chronicle
-cargo run -p game_app -- --screenshot /tmp/shot.png     # capture after ~5 s, then exit
+cargo run -p game_app -- --start lab --screenshot /tmp/shot.png   # capture after ~5 s, exit
 ```
 
 The window never exits by itself. To check rendering non-interactively use `--screenshot` and
-read the PNG - OS-level screen capture is usually blocked for agents.
+read the PNG; `--start menu|setup|load|lab|creator|habitats|achievements`, `--locale en|de` and `--data-dir DIR`
+select what is captured. OS-level screen capture is usually blocked for agents. Clicks and
+drags cannot be scripted yet: the systems feeding them are checked by hand.
 
 ## Structure rules
 
-- **Thin systems, tested helpers.** Each plugin file holds its systems and the pure functions
-  they call (`hud_text`, `to_screen`, `speed_for`, `step_for`); the helpers carry the tests.
-  New logic goes into a helper or into `lab.rs`, not into a system body.
-- **Simulation runs in `FixedUpdate`** at `TICKS_PER_SECOND`; speed = ticks per fixed step
-  (`Lab::advance`). Never tie simulation to frame time.
-- A plugin is a plain `fn plugin(app: &mut App)` (or a function returning such a closure when
-  it needs a parameter).
+- **Thin systems, tested logic.** A system moves data between ECS and a pure function. New
+  behaviour goes into `lab.rs`, `shell/`, `texts.rs` or a helper beside the system.
+- **Every text comes from `domain_i18n`** (`crate-domain-i18n` skill). No literals for the
+  player here.
+- **The `Lab` resource exists only while an experiment is loaded.** Systems take
+  `Option<Res<Lab>>` or run under `playback::playing`.
+- **Simulation runs in `FixedUpdate`** at `TICKS_PER_SECOND`; speed = ticks per fixed step.
+  Fast-forward runs whole generations per frame in `Update`. Both must produce the chronicle
+  the headless runner produces (`fast_forward_matches_ticking_and_headless`).
+- **Mutate `Shell` only when something happened.** `menu::render` skips work by comparing
+  panels, but every `ResMut<Shell>` write still costs a panel rebuild.
 - Everything is `pub(crate)` at most: this is a binary, `unreachable_pub` is denied.
 
 ## Bevy 0.20 notes (verified against this code)
 
-- Events are **messages**: `MessageWriter<AppExit>`, `MessageReader<T>` - not `EventWriter`.
+- Events are **messages**: `MessageWriter<AppExit>`, `MessageReader<KeyboardInput>`.
 - Spawn component tuples: `Camera2d`, `Sprite::from_color(color, size)`, `Text::new(..)` +
   `Node`. No `*Bundle` types.
+- **`Button` and `Interaction` are deprecated in 0.20** (warnings are errors here). Buttons
+  are plain nodes with a `Clickable` component, hit-tested in `menu::clicks` with
+  `ComputedNode::contains_point(UiGlobalTransform, physical_cursor_position)`.
+- Typed text: `KeyboardInput::logical_key` (`Key::Character`), not `KeyCode`, so the keyboard
+  layout is respected.
 - `ScalingMode` lives in `bevy::camera`; the camera uses `ScalingMode::AutoMin` so the whole
-  habitat fits any window. The camera stays at z = 0, sprites at z <= 0.
+  habitat fits any window. Evolies at z = 0, stage layers below (`Layer::depth`).
+- Pointer -> habitat: `Camera::viewport_to_world_2d`, then `view::to_habitat`.
 - Screenshots: `bevy::render::view::window::screenshot::{Screenshot, save_to_disk}`; needs the
   `png` feature.
 - **Rendering is split from types**: `bevy_sprite` + `bevy_sprite_render`, `bevy_ui` +
   `bevy_ui_render` must all be in the feature list (root `Cargo.toml`), or the window is black.
+- **Fonts**: the default font is ASCII only. `plugins::font` selects the system monospace font
+  (`system_font_discovery` feature); use it for every `Text`. That font has the four straight
+  arrows but **no diagonal ones** - they fall back to a colour emoji. `texts::arrow` therefore
+  builds diagonals from two straight arrows. Check a new symbol in a screenshot.
+- A bar over the canvas: do not use a camera viewport (the UI is laid out in it too). Widen
+  the projection and move the camera instead (`view::framing`).
 - `bevy_log` is not enabled: the app prints nothing. Enable the feature if you need engine logs.
-- System parameters trip `clippy::needless_pass_by_value`; each plugin file carries one
-  module-level `#![expect(...)]` with the reason. Add it to a new plugin file only if it fires.
+- System parameters trip `clippy::needless_pass_by_value`; plugin files carry one module-level
+  `#![expect(...)]` with the reason. Add it to a new file only if the lint fires there. More
+  than seven parameters trip `too_many_arguments`: split the system.
 
 When unsure about a 0.20 API, read the crate source under `~/.cargo/registry/src/` or the
 docs - do not trust examples written for older versions.
@@ -65,4 +113,4 @@ docs - do not trust examples written for older versions.
 ## Coverage
 
 `scripts/coverage.sh` ignores `main.rs` and `plugins/` (system bodies cannot run headless).
-`cli.rs`, `headless.rs` and `lab.rs` are measured - which is another reason logic belongs there.
+Everything else is measured - which is another reason logic belongs there.

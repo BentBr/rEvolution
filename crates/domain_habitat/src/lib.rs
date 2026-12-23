@@ -1,27 +1,68 @@
 //! Habitats: the world one generation lives in.
 //!
 //! A [`Habitat`] has outer bounds, a *nursery* where Evolies are born, a
-//! *refuge* that shelters them from the cull, and solid *barriers* in between.
+//! *refuge* that shelters them from the cull, solid *barriers* and slowing
+//! *impediments* in between. Built-in ones come from [`HabitatId`]; custom ones
+//! are assembled by the habitat creator and checked with [`Habitat::validate`].
 
+mod draft;
 mod presets;
 
 use domain_math::{Rect, Vec2};
 use domain_prng::Prng;
+pub use draft::{
+    HabitatDraft, MIN_PIECE_SIDE, PieceId, PieceKind, STANDARD_HEIGHT, STANDARD_WIDTH,
+};
 pub use presets::HabitatId;
+use serde::{Deserialize, Serialize};
+
+/// Share of its pace an Evoly keeps while crossing an impediment.
+pub const IMPEDIMENT_PACE: f32 = 0.35;
+/// Thinnest allowed barrier. Must stay above the longest possible step, or Evolies tunnel.
+pub const MIN_BARRIER_THICKNESS: f32 = 40.0;
+/// Smallest allowed side of the nursery and the refuge.
+pub const MIN_ZONE_SIDE: f32 = 40.0;
+
+/// Why a habitat cannot be used for an experiment.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum HabitatFlaw {
+    /// The nursery or the refuge reaches outside the bounds.
+    ZoneOutsideBounds,
+    /// The nursery or the refuge is smaller than [`MIN_ZONE_SIDE`].
+    ZoneTooSmall,
+    /// Nursery and refuge overlap: Evolies would be born saved.
+    ZonesOverlap,
+    /// A barrier covers the centre of the nursery or the refuge.
+    ZoneWalledIn,
+    /// A barrier is thinner than [`MIN_BARRIER_THICKNESS`].
+    BarrierTooThin,
+}
 
 /// Geometry of one habitat. All coordinates are habitat units.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Habitat {
     bounds: Rect,
     nursery: Rect,
     refuge: Rect,
     barriers: Vec<Rect>,
+    #[serde(default)]
+    impediments: Vec<Rect>,
+}
+
+const fn overlap(a: Rect, b: Rect) -> bool {
+    a.min().x < b.max().x && b.min().x < a.max().x && a.min().y < b.max().y && b.min().y < a.max().y
 }
 
 impl Habitat {
     #[must_use]
-    pub const fn new(bounds: Rect, nursery: Rect, refuge: Rect, barriers: Vec<Rect>) -> Self {
-        Self { bounds, nursery, refuge, barriers }
+    pub const fn new(
+        bounds: Rect,
+        nursery: Rect,
+        refuge: Rect,
+        barriers: Vec<Rect>,
+        impediments: Vec<Rect>,
+    ) -> Self {
+        Self { bounds, nursery, refuge, barriers, impediments }
     }
 
     #[must_use]
@@ -44,6 +85,40 @@ impl Habitat {
         &self.barriers
     }
 
+    #[must_use]
+    pub fn impediments(&self) -> &[Rect] {
+        &self.impediments
+    }
+
+    /// Checks the rules every habitat must meet, reporting the first one broken.
+    ///
+    /// # Errors
+    /// The [`HabitatFlaw`] that makes this habitat unusable.
+    pub fn validate(&self) -> Result<(), HabitatFlaw> {
+        for zone in [self.nursery, self.refuge] {
+            if !(self.bounds.contains(zone.min()) && self.bounds.contains(zone.max())) {
+                return Err(HabitatFlaw::ZoneOutsideBounds);
+            }
+            if zone.width() < MIN_ZONE_SIDE || zone.height() < MIN_ZONE_SIDE {
+                return Err(HabitatFlaw::ZoneTooSmall);
+            }
+            if !self.is_passable(zone.center()) {
+                return Err(HabitatFlaw::ZoneWalledIn);
+            }
+        }
+        if overlap(self.nursery, self.refuge) {
+            return Err(HabitatFlaw::ZonesOverlap);
+        }
+        if self
+            .barriers
+            .iter()
+            .any(|b| b.width() < MIN_BARRIER_THICKNESS || b.height() < MIN_BARRIER_THICKNESS)
+        {
+            return Err(HabitatFlaw::BarrierTooThin);
+        }
+        Ok(())
+    }
+
     /// Whether an Evoly may stand at `point`: inside the bounds, outside every barrier.
     #[must_use]
     pub fn is_passable(&self, point: Vec2) -> bool {
@@ -54,6 +129,18 @@ impl Habitat {
     #[must_use]
     pub const fn shelters(&self, point: Vec2) -> bool {
         self.refuge.contains(point)
+    }
+
+    /// Whether `point` lies in an impediment.
+    #[must_use]
+    pub fn impedes(&self, point: Vec2) -> bool {
+        self.impediments.iter().any(|impediment| impediment.contains(point))
+    }
+
+    /// Share of its pace an Evoly keeps at `point`: [`IMPEDIMENT_PACE`] inside an impediment, else `1.0`.
+    #[must_use]
+    pub fn pace_factor(&self, point: Vec2) -> f32 {
+        if self.impedes(point) { IMPEDIMENT_PACE } else { 1.0 }
     }
 
     /// A random birth place in the nursery. This is the *environmental variance*:
@@ -87,29 +174,55 @@ impl Habitat {
 mod tests {
     use super::*;
 
+    fn rect(x0: f32, y0: f32, x1: f32, y1: f32) -> Rect {
+        Rect::new(Vec2::new(x0, y0), Vec2::new(x1, y1))
+    }
+
+    /// 400 x 200 corridor: nursery west, refuge east, a wall with a gap in the north, a bog behind it.
     fn corridor() -> Habitat {
         Habitat::new(
-            Rect::new(Vec2::ZERO, Vec2::new(100.0, 50.0)),
-            Rect::new(Vec2::new(5.0, 5.0), Vec2::new(15.0, 45.0)),
-            Rect::new(Vec2::new(85.0, 5.0), Vec2::new(95.0, 45.0)),
-            vec![Rect::new(Vec2::new(45.0, 0.0), Vec2::new(55.0, 30.0))],
+            rect(0.0, 0.0, 400.0, 200.0),
+            rect(10.0, 10.0, 60.0, 190.0),
+            rect(340.0, 10.0, 390.0, 190.0),
+            vec![rect(180.0, 0.0, 220.0, 120.0)],
+            vec![rect(240.0, 0.0, 300.0, 200.0)],
         )
+    }
+
+    fn with_zones(nursery: Rect, refuge: Rect, barriers: Vec<Rect>) -> Habitat {
+        Habitat::new(rect(0.0, 0.0, 400.0, 200.0), nursery, refuge, barriers, Vec::new())
     }
 
     #[test]
     fn passable_excludes_barriers_and_outside() {
         let habitat = corridor();
-        assert!(habitat.is_passable(Vec2::new(20.0, 20.0)), "open ground");
-        assert!(!habitat.is_passable(Vec2::new(50.0, 10.0)), "inside the barrier");
-        assert!(habitat.is_passable(Vec2::new(50.0, 40.0)), "the gap above the barrier");
-        assert!(!habitat.is_passable(Vec2::new(-1.0, 10.0)), "outside the bounds");
+        assert!(habitat.is_passable(Vec2::new(100.0, 100.0)), "open ground");
+        assert!(!habitat.is_passable(Vec2::new(200.0, 50.0)), "inside the barrier");
+        assert!(habitat.is_passable(Vec2::new(200.0, 150.0)), "the gap above the barrier");
+        assert!(!habitat.is_passable(Vec2::new(-1.0, 50.0)), "outside the bounds");
+        assert!(
+            habitat.is_passable(Vec2::new(270.0, 50.0)),
+            "an impediment slows but does not block"
+        );
     }
 
     #[test]
     fn shelters_only_inside_refuge() {
         let habitat = corridor();
-        assert!(habitat.shelters(Vec2::new(90.0, 20.0)), "inside the refuge");
-        assert!(!habitat.shelters(Vec2::new(10.0, 20.0)), "the nursery is not the refuge");
+        assert!(habitat.shelters(Vec2::new(360.0, 100.0)), "inside the refuge");
+        assert!(!habitat.shelters(Vec2::new(30.0, 100.0)), "the nursery is not the refuge");
+    }
+
+    #[test]
+    fn impediments_slow_only_inside() {
+        let habitat = corridor();
+        assert!(habitat.impedes(Vec2::new(270.0, 100.0)), "inside the bog");
+        assert!(!habitat.impedes(Vec2::new(100.0, 100.0)), "open ground");
+        assert!(
+            (habitat.pace_factor(Vec2::new(270.0, 100.0)) - IMPEDIMENT_PACE).abs() < 1e-6,
+            "slowed pace"
+        );
+        assert!((habitat.pace_factor(Vec2::new(100.0, 100.0)) - 1.0).abs() < 1e-6, "full pace");
     }
 
     #[test]
@@ -123,21 +236,21 @@ mod tests {
 
     #[test]
     fn travel_moves_freely_on_open_ground() {
-        let habitat = corridor();
+        let from = Vec2::new(100.0, 100.0);
         assert_eq!(
-            habitat.travel(Vec2::new(20.0, 20.0), Vec2::new(3.0, -2.0)),
-            Vec2::new(23.0, 18.0),
+            corridor().travel(from, Vec2::new(3.0, -2.0)),
+            Vec2::new(103.0, 98.0),
             "free step"
         );
     }
 
     #[test]
     fn travel_slides_along_a_barrier() {
-        let habitat = corridor();
         // Heading north-east into the barrier's west face: east is blocked, north still works.
+        let from = Vec2::new(178.0, 50.0);
         assert_eq!(
-            habitat.travel(Vec2::new(44.0, 10.0), Vec2::new(3.0, 2.0)),
-            Vec2::new(44.0, 12.0),
+            corridor().travel(from, Vec2::new(4.0, 2.0)),
+            Vec2::new(178.0, 52.0),
             "slides north"
         );
     }
@@ -145,15 +258,61 @@ mod tests {
     #[test]
     fn travel_stops_at_the_bounds() {
         let habitat = corridor();
+        let from = Vec2::new(1.0, 100.0);
+        assert_eq!(habitat.travel(from, Vec2::new(-3.0, 0.0)), from, "blocked by the edge");
         assert_eq!(
-            habitat.travel(Vec2::new(1.0, 20.0), Vec2::new(-3.0, 0.0)),
-            Vec2::new(1.0, 20.0),
-            "blocked by the edge"
-        );
-        assert_eq!(
-            habitat.travel(Vec2::new(1.0, 20.0), Vec2::new(-3.0, 2.0)),
-            Vec2::new(1.0, 22.0),
+            habitat.travel(from, Vec2::new(-3.0, 2.0)),
+            Vec2::new(1.0, 102.0),
             "slides along the edge"
         );
+    }
+
+    #[test]
+    fn a_well_formed_habitat_validates() {
+        assert_eq!(corridor().validate(), Ok(()), "the corridor is fine");
+    }
+
+    #[test]
+    fn validation_names_the_flaw() {
+        let nursery = rect(10.0, 10.0, 60.0, 190.0);
+        let refuge = rect(340.0, 10.0, 390.0, 190.0);
+        let check = |habitat: Habitat| habitat.validate();
+        assert_eq!(
+            check(with_zones(nursery, rect(340.0, 10.0, 450.0, 190.0), Vec::new())),
+            Err(HabitatFlaw::ZoneOutsideBounds),
+            "refuge sticks out"
+        );
+        assert_eq!(
+            check(with_zones(rect(10.0, 10.0, 30.0, 190.0), refuge, Vec::new())),
+            Err(HabitatFlaw::ZoneTooSmall),
+            "nursery only 20 wide"
+        );
+        assert_eq!(
+            check(with_zones(nursery, rect(40.0, 10.0, 120.0, 190.0), Vec::new())),
+            Err(HabitatFlaw::ZonesOverlap),
+            "refuge overlaps the nursery"
+        );
+        assert_eq!(
+            check(with_zones(nursery, refuge, vec![rect(0.0, 50.0, 100.0, 150.0)])),
+            Err(HabitatFlaw::ZoneWalledIn),
+            "a barrier covers the nursery centre"
+        );
+        assert_eq!(
+            check(with_zones(nursery, refuge, vec![rect(200.0, 0.0, 210.0, 100.0)])),
+            Err(HabitatFlaw::BarrierTooThin),
+            "a 10-wide barrier can be tunnelled"
+        );
+    }
+
+    #[test]
+    fn a_save_without_impediments_still_loads() {
+        let json = r#"{"bounds":{"min":{"x":0.0,"y":0.0},"max":{"x":400.0,"y":200.0}},
+            "nursery":{"min":{"x":10.0,"y":10.0},"max":{"x":60.0,"y":190.0}},
+            "refuge":{"min":{"x":340.0,"y":10.0},"max":{"x":390.0,"y":190.0}},"barriers":[]}"#;
+        let habitat: Habitat = serde_json::from_str(json).unwrap();
+        assert!(habitat.impediments().is_empty(), "missing field defaults to no impediments");
+        let round_trip: Habitat =
+            serde_json::from_str(&serde_json::to_string(&corridor()).unwrap()).unwrap();
+        assert_eq!(round_trip, corridor(), "round trip");
     }
 }

@@ -1,0 +1,186 @@
+//! Census: what a set of genomes looks like as a whole.
+//!
+//! A [`Census`] gives, for every heritable trait, the lowest, average and
+//! highest value found in a group of genomes - the living population, or the
+//! survivors of a cull. It only describes; nothing in the simulation reads it,
+//! so it can never become a hidden fitness score.
+
+use domain_genetics::Genome;
+use domain_math::{count, ratio};
+use serde::{Deserialize, Serialize};
+
+/// Lowest, average and highest value of one trait within a group.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct Spread {
+    pub min: f32,
+    pub mean: f32,
+    pub max: f32,
+}
+
+/// How one locus (motor gene position) varies within a group.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct LocusSpread {
+    /// Net eastward thrust (east minus west), `-1.0..=1.0`.
+    pub east: Spread,
+    /// Net northward thrust (north minus south), `-1.0..=1.0`.
+    pub north: Spread,
+    /// Share of the lifespan this gene is expressed for, `0.0..=1.0`.
+    pub share: Spread,
+}
+
+/// The traits of a group of genomes, summarised.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Census {
+    /// How many genomes were counted.
+    pub count: u32,
+    pub vigor: Spread,
+    pub aggression: Spread,
+    pub altruism: Spread,
+    /// One entry per locus, in expression order.
+    pub loci: Vec<LocusSpread>,
+}
+
+#[derive(Debug, Clone, Copy)]
+struct Tally {
+    min: f32,
+    max: f32,
+    sum: f32,
+}
+
+impl Tally {
+    const EMPTY: Self = Self { min: f32::INFINITY, max: f32::NEG_INFINITY, sum: 0.0 };
+
+    fn of(values: impl Iterator<Item = f32>) -> Self {
+        values.fold(Self::EMPTY, |tally, value| Self {
+            min: tally.min.min(value),
+            max: tally.max.max(value),
+            sum: tally.sum + value,
+        })
+    }
+
+    fn spread(self, counted: u32) -> Spread {
+        Spread { min: self.min, mean: self.sum * ratio(1, counted), max: self.max }
+    }
+}
+
+impl Census {
+    /// Summarises `genomes`. `None` for an empty group: there is nothing to describe.
+    #[must_use]
+    pub fn of<'a>(genomes: impl IntoIterator<Item = &'a Genome>) -> Option<Self> {
+        let group: Vec<&Genome> = genomes.into_iter().collect();
+        let first = group.first()?;
+        let counted = count(group.len());
+        let trait_spread =
+            |read: fn(&Genome) -> f32| Tally::of(group.iter().map(|g| read(g))).spread(counted);
+        let loci = (0..first.motor().len())
+            .map(|locus| {
+                let thrusts = || {
+                    group.iter().filter_map(move |g| g.motor().get(locus)).map(|gene| gene.thrust())
+                };
+                LocusSpread {
+                    east: Tally::of(thrusts().map(|thrust| thrust.x)).spread(counted),
+                    north: Tally::of(thrusts().map(|thrust| thrust.y)).spread(counted),
+                    share: Tally::of(group.iter().map(|g| g.span_share(locus))).spread(counted),
+                }
+            })
+            .collect();
+        Some(Self {
+            count: counted,
+            vigor: trait_spread(|g| g.temperament().vigor.get()),
+            aggression: trait_spread(|g| g.temperament().aggression.get()),
+            altruism: trait_spread(|g| g.temperament().altruism.get()),
+            loci,
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use domain_genetics::{Allele, LocusCount, MotorGene, Temperament};
+    use domain_prng::Prng;
+
+    use super::*;
+
+    fn genome(east: f32, vigor: f32) -> Genome {
+        let gene = MotorGene {
+            west: Allele::new(0.0),
+            east: Allele::new(east),
+            north: Allele::new(0.5),
+            south: Allele::new(0.25),
+            span: Allele::new(0.5),
+        };
+        let temperament = Temperament {
+            vigor: Allele::new(vigor),
+            aggression: Allele::new(0.2),
+            altruism: Allele::new(0.8),
+        };
+        Genome::new(vec![gene, gene], temperament)
+    }
+
+    fn close(actual: f32, expected: f32) -> bool {
+        (actual - expected).abs() < 1e-5
+    }
+
+    #[test]
+    fn an_empty_group_has_no_census() {
+        assert_eq!(Census::of(std::iter::empty()), None, "nothing to describe");
+    }
+
+    #[test]
+    fn a_single_genome_has_no_spread() {
+        let only = genome(0.75, 0.4);
+        let census = Census::of([&only]).unwrap();
+        assert_eq!(census.count, 1, "one genome");
+        assert!(
+            close(census.vigor.min, 0.4) && close(census.vigor.max, 0.4),
+            "min = max: {:?}",
+            census.vigor
+        );
+        assert!(close(census.vigor.mean, 0.4), "mean of one value");
+        assert_eq!(census.loci.len(), 2, "two loci");
+    }
+
+    #[test]
+    fn spreads_cover_the_whole_group() {
+        let group = [genome(1.0, 0.1), genome(0.5, 0.3), genome(0.0, 0.8)];
+        let census = Census::of(&group).unwrap();
+        assert_eq!(census.count, 3, "three genomes");
+        assert!(
+            close(census.vigor.min, 0.1) && close(census.vigor.max, 0.8),
+            "vigor range: {:?}",
+            census.vigor
+        );
+        assert!(close(census.vigor.mean, 0.4), "vigor mean: {}", census.vigor.mean);
+        assert!(
+            close(census.aggression.mean, 0.2) && close(census.altruism.mean, 0.8),
+            "shared traits"
+        );
+        let first = census.loci[0];
+        assert!(
+            close(first.east.min, 0.0) && close(first.east.max, 1.0),
+            "east thrust range: {:?}",
+            first.east
+        );
+        assert!(close(first.east.mean, 0.5), "east thrust mean");
+        assert!(close(first.north.mean, 0.25), "north minus south");
+        assert!(close(first.share.mean, 0.5), "two equal genes share the lifespan");
+    }
+
+    #[test]
+    fn a_random_population_stays_within_the_allele_range() {
+        let mut prng = Prng::from_seed(11);
+        let group: Vec<Genome> =
+            (0..50).map(|_| Genome::random(LocusCount::new(4), &mut prng)).collect();
+        let census = Census::of(&group).unwrap();
+        assert_eq!(census.loci.len(), 4, "one entry per locus");
+        for spread in [census.vigor, census.aggression, census.altruism] {
+            assert!(spread.min >= 0.0 && spread.max <= 1.0, "traits are alleles: {spread:?}");
+            assert!(
+                spread.min <= spread.mean && spread.mean <= spread.max,
+                "mean lies in the range: {spread:?}"
+            );
+        }
+        let shares: f32 = census.loci.iter().map(|locus| locus.share.mean).sum();
+        assert!(close(shares, 1.0), "mean shares add up to the whole lifespan, got {shares}");
+    }
+}

@@ -1,4 +1,4 @@
-//! Headless mode: fast-forward generations, print the chronicle, optionally save it.
+//! Headless mode: fast-forward generations, print the chronicle, optionally save the experiment.
 
 use std::io::{self, Write};
 use std::path::Path;
@@ -36,14 +36,14 @@ fn summarize(experiment: &Experiment, out: &mut impl Write) -> io::Result<()> {
 
 /// Simulates `generations` generations, reporting progress and a summary to `out`.
 ///
-/// With `save_to`, the chronicle and the earned achievements are written there afterwards.
+/// With `save_to`, the experiment is written there afterwards as a save the game can load.
 pub(crate) fn run(
-    config: ExperimentConfig,
+    config: &ExperimentConfig,
     generations: u32,
     save_to: Option<&Path>,
     out: &mut impl Write,
 ) -> io::Result<()> {
-    let mut experiment = Experiment::new(config);
+    let mut experiment = Experiment::new(config.clone());
     let every = generations.checked_div(PROGRESS_LINES).unwrap_or(0).max(1);
     writeln!(
         out,
@@ -67,10 +67,13 @@ pub(crate) fn run(
     }
     summarize(&experiment, out)?;
     if let Some(path) = save_to {
-        let game = SaveGame {
-            chronicle: experiment.chronicle().clone(),
-            achievements: earned(experiment.chronicle()),
-        };
+        let achievements = earned(experiment.chronicle());
+        let game = SaveGame::new(
+            format!("{} seed {}", config.habitat.name(), config.seed),
+            experiment,
+            None,
+            achievements,
+        );
         save(path, &game).map_err(io::Error::other)?;
         writeln!(out, "saved to {}", path.display())?;
     }
@@ -89,7 +92,7 @@ mod tests {
         // A small carrying capacity keeps the 200-generation test fast in debug builds.
         let reproduction = Reproduction { carrying_capacity: 80, ..Reproduction::default() };
         ExperimentConfig {
-            habitat: HabitatId::OpenPlain,
+            habitat: HabitatId::OpenPlain.into(),
             founders: 20,
             reproduction,
             ..ExperimentConfig::default()
@@ -98,7 +101,7 @@ mod tests {
 
     fn output(generations: u32) -> String {
         let mut buffer = Vec::new();
-        run(config(), generations, None, &mut buffer).unwrap();
+        run(&config(), generations, None, &mut buffer).unwrap();
         String::from_utf8(buffer).unwrap()
     }
 
@@ -135,15 +138,15 @@ mod tests {
         let path =
             std::env::temp_dir().join(format!("revolution-headless-{}.json", std::process::id()));
         let mut buffer = Vec::new();
-        run(config(), 4, Some(&path), &mut buffer).unwrap();
+        run(&config(), 4, Some(&path), &mut buffer).unwrap();
         let loaded = load(&path).unwrap().unwrap();
         drop(std::fs::remove_file(&path));
-        assert_eq!(loaded.chronicle.generations(), 4, "all generations are saved");
-        assert_eq!(
-            loaded.achievements,
-            earned(&loaded.chronicle),
-            "achievements match the chronicle"
-        );
+        let chronicle = loaded.experiment.chronicle();
+        assert_eq!(chronicle.generations(), 4, "all generations are saved");
+        assert_eq!(loaded.generations, 4, "and listed in the summary");
+        assert_eq!(loaded.name, "Open Plain seed 1", "named after habitat and seed");
+        assert_eq!(loaded.in_progress, None, "saved between two generations");
+        assert_eq!(loaded.achievements, earned(chronicle), "achievements match the chronicle");
         assert!(String::from_utf8(buffer).unwrap().contains("saved to "), "the save is reported");
     }
 
@@ -151,7 +154,7 @@ mod tests {
     fn an_unwritable_save_path_fails_the_run() {
         let path = std::env::temp_dir().join("revolution-no-such-dir").join("save.json");
         assert!(
-            run(config(), 1, Some(&path), &mut Vec::new()).is_err(),
+            run(&config(), 1, Some(&path), &mut Vec::new()).is_err(),
             "the error is not swallowed"
         );
     }

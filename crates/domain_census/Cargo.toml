@@ -1,0 +1,18 @@
+[package]
+name = "domain_census"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "rEvolution census: range and average of the traits in a set of genomes"
+
+[lints]
+workspace = true
+
+[dependencies]
+domain_genetics.workspace = true
+domain_math.workspace = true
+serde.workspace = true
+
+[dev-dependencies]
+domain_prng.workspace = true

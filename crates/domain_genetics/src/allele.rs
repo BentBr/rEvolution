@@ -1,10 +1,27 @@
 //! The value at one locus.
 
 use domain_prng::Prng;
+use serde::{Deserialize, Serialize};
 
 /// A heritable value, always within `0.0..=1.0`.
-#[derive(Debug, Clone, Copy, PartialEq, PartialOrd)]
+///
+/// Deserialization goes through [`Allele::new`], so a hand-edited save cannot
+/// smuggle in an out-of-range value.
+#[derive(Debug, Clone, Copy, PartialEq, PartialOrd, Serialize, Deserialize)]
+#[serde(from = "f32", into = "f32")]
 pub struct Allele(f32);
+
+impl From<f32> for Allele {
+    fn from(value: f32) -> Self {
+        Self::new(value)
+    }
+}
+
+impl From<Allele> for f32 {
+    fn from(allele: Allele) -> Self {
+        allele.0
+    }
+}
 
 impl Allele {
     pub const MIN: Self = Self(0.0);
@@ -49,6 +66,15 @@ mod tests {
         assert_eq!(Allele::new(0.9).nudged(0.5), Allele::MAX, "nudge past the top clamps");
         assert_eq!(Allele::new(0.1).nudged(-0.5), Allele::MIN, "nudge past the bottom clamps");
         assert!((Allele::new(0.4).nudged(0.1).get() - 0.5).abs() < 1e-6, "in-range nudge adds");
+    }
+
+    #[test]
+    fn serde_round_trips_and_clamps() {
+        let allele: Allele = serde_json::from_str("0.25").unwrap();
+        assert_eq!(allele, Allele::new(0.25), "plain number");
+        assert_eq!(serde_json::to_string(&allele).unwrap(), "0.25", "serializes as a number");
+        let wild: Allele = serde_json::from_str("7.5").unwrap();
+        assert_eq!(wild, Allele::MAX, "out-of-range input is clamped");
     }
 
     #[test]

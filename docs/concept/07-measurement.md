@@ -28,6 +28,24 @@ One record per generation, kept for the whole experiment (10 000 records ≈ 250
 
 Derived: deaths, survival rate, is-extinction, is-flawless, is-total-adaptation.
 
+From the records [built]: the **best generation** (most survivors, the earliest on a tie),
+the number of **extinctions**, and the generation count of the current **lineage** (since the
+last extinction) next to the count overall.
+
+## The census [built]
+
+A picture of a group of Evolies as a whole (`crates/domain_census/src/lib.rs`): for vigor,
+aggression, altruism and for every motor gene (net east thrust, net north thrust, share of
+the lifespan) the **average, the lowest and the highest value**.
+
+- of the **living population** - the overall state, shown while watching;
+- of the **survivors of the last cull** - the range of genomes that made it.
+
+A narrow range among survivors means the habitat demands something specific; a wide one
+means it does not care about that trait. The census only describes: no rule of the game
+reads it. It is kept for the latest generation only; a census per generation in the chronicle
+is part of the gene-pool statistics [planned M4].
+
 ## Over the whole experiment [built]
 
 - generations simulated

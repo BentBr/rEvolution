@@ -12,3 +12,4 @@ workspace = true
 [dependencies]
 domain_genetics.workspace = true
 domain_prng.workspace = true
+serde.workspace = true

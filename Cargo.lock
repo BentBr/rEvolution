@@ -1838,6 +1838,27 @@ dependencies = [
 ]
 
 [[package]]
+name = "dirs"
+version = "7.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8d57d423b3c82e89b9a24ca3091fee61f456a26edbd28d26c65906f4bc1dcd8f"
+dependencies = [
+ "dirs-sys",
+]
+
+[[package]]
+name = "dirs-sys"
+version = "0.5.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e01a3366d27ee9890022452ee61b2b63a67e6f13f58900b651ff5665f0bb1fab"
+dependencies = [
+ "libc",
+ "option-ext",
+ "redox_users",
+ "windows-sys 0.101.0",
+]
+
+[[package]]
 name = "dispatch"
 version = "0.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1899,6 +1920,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "domain_census"
+version = "0.1.0"
+dependencies = [
+ "domain_genetics",
+ "domain_math",
+ "domain_prng",
+ "serde",
+]
+
+[[package]]
 name = "domain_chronicle"
 version = "0.1.0"
 dependencies = [
@@ -1910,6 +1941,7 @@ dependencies = [
 name = "domain_experiment"
 version = "0.1.0"
 dependencies = [
+ "domain_census",
  "domain_chronicle",
  "domain_genetics",
  "domain_habitat",
@@ -1917,6 +1949,8 @@ dependencies = [
  "domain_prng",
  "domain_selection",
  "domain_simulation",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
@@ -1925,6 +1959,8 @@ version = "0.1.0"
 dependencies = [
  "domain_math",
  "domain_prng",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
@@ -1933,17 +1969,30 @@ version = "0.1.0"
 dependencies = [
  "domain_math",
  "domain_prng",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "domain_i18n"
+version = "0.1.0"
+dependencies = [
+ "serde",
 ]
 
 [[package]]
 name = "domain_math"
 version = "0.1.0"
+dependencies = [
+ "serde",
+]
 
 [[package]]
 name = "domain_prng"
 version = "0.1.0"
 dependencies = [
  "domain_math",
+ "serde",
 ]
 
 [[package]]
@@ -1952,6 +2001,7 @@ version = "0.1.0"
 dependencies = [
  "domain_genetics",
  "domain_prng",
+ "serde",
 ]
 
 [[package]]
@@ -1962,6 +2012,7 @@ dependencies = [
  "domain_habitat",
  "domain_math",
  "domain_prng",
+ "serde",
 ]
 
 [[package]]
@@ -2137,9 +2188,17 @@ dependencies = [
  "hashbrown 0.17.2",
  "linebender_resource_handle",
  "memmap2",
+ "objc2 0.6.5",
+ "objc2-core-foundation",
+ "objc2-core-text",
+ "objc2-foundation 0.3.2",
  "parlance",
  "read-fonts 0.41.0",
+ "roxmltree",
  "smallvec",
+ "windows",
+ "windows-core",
+ "yeslogic-fontconfig-sys",
 ]
 
 [[package]]
@@ -2239,9 +2298,12 @@ version = "0.1.0"
 dependencies = [
  "bevy",
  "domain_achievements",
+ "domain_census",
+ "domain_chronicle",
  "domain_experiment",
  "domain_genetics",
  "domain_habitat",
+ "domain_i18n",
  "domain_math",
  "domain_selection",
  "domain_simulation",
@@ -2556,8 +2618,12 @@ dependencies = [
 name = "infra_persistence"
 version = "0.1.0"
 dependencies = [
+ "dirs",
  "domain_achievements",
- "domain_chronicle",
+ "domain_experiment",
+ "domain_habitat",
+ "domain_i18n",
+ "domain_simulation",
  "serde",
  "serde_json",
  "thiserror 2.0.24",
@@ -3185,6 +3251,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "objc2-core-text"
+version = "0.3.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0cde0dfb48d25d2b4862161a4d5fcc0e3c24367869ad306b0c9ec0073bfed92d"
+dependencies = [
+ "bitflags 2.13.2",
+ "objc2-core-foundation",
+]
+
+[[package]]
 name = "objc2-encode"
 version = "4.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3364,6 +3440,12 @@ name = "once_cell_polyfill"
 version = "1.70.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "384b8ab6d37215f3c5301a95a4accb5d64aa607f1fcb26a11b5303878451b4fe"
+
+[[package]]
+name = "option-ext"
+version = "0.2.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "04744f49eae99ab78e0d5c0b603ab218f515ea8cfe5a456d7629ad883a3b6e7d"
 
 [[package]]
 name = "orbclient"
@@ -3720,6 +3802,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "redox_users"
+version = "0.5.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "60dc65c0ff1a7ae1294b0c67b9f14baf70b644404010370171787bfac1038fc0"
+dependencies = [
+ "libredox",
+ "thiserror 2.0.24",
+]
+
+[[package]]
 name = "regex-automata"
 version = "0.4.19"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3753,6 +3845,15 @@ dependencies = [
  "serde_derive",
  "typeid",
  "unicode-ident",
+]
+
+[[package]]
+name = "roxmltree"
+version = "0.21.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f1964b10c76125c36f8afe190065a4bf9a87bf324842c05701330bba9f1cacbb"
+dependencies = [
+ "memchr",
 ]
 
 [[package]]
@@ -5046,6 +5147,17 @@ name = "yazi"
 version = "0.2.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ac366ea532fa8ee6a992cec9dea525b1dc284e69702f36c2ab5fbebadc81ec86"
+
+[[package]]
+name = "yeslogic-fontconfig-sys"
+version = "6.0.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b2232035104db97d8ded0e24a20d6ba61a0f904e5830d437f411d9a499336224"
+dependencies = [
+ "dlib",
+ "once_cell",
+ "pkg-config",
+]
 
 [[package]]
 name = "yoke"
