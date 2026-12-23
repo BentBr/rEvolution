@@ -31,7 +31,8 @@ Not in M0: predation, energy, background fast-forward, any menu or chart.
 - Overall state: average and range of every trait, for the population and for the survivors.
 - Counters: best result so far, extinctions, generation count restarting per lineage.
 - Impediments (slow zones) and a fourth habitat, The Mire.
-- Habitat creator: draw, move and erase zones, barriers and impediments; save and reuse.
+- Habitat creator: draw, move and erase zones, barriers and impediments; save, load, change.
+- Achievements screen: unlocked ones named, the rest hidden; kept across experiments.
 - Workspace now 14 crates (`domain_census`, `domain_i18n` added).
 
 ## M1 — Make it readable
@@ -43,8 +44,7 @@ Not in M0: predation, energy, background fast-forward, any menu or chart.
 - HUD layout: the overview panel covers part of the nursery; give it its own area.
 - Survival sparkline of the last 100 generations.
 - The inspected Evoly's motor programme as a path preview.
-- Achievement list and a toast when one unlocks (achievements are computed and saved, but
-  not shown in the window yet).
+- Achievement toast listing everything unlocked at once (today the first one is named).
 
 ## M2 — Long runs
 

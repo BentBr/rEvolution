@@ -235,8 +235,30 @@ fn settings_default_until_saved() {
 }
 
 #[test]
+fn unlocked_achievements_are_remembered_across_experiments() {
+    let scratch = Scratch::new("achievements");
+    let library = Library::new(scratch.0.join("fresh"));
+    assert_eq!(library.achievements(), BTreeSet::new(), "nothing unlocked before the first save");
+    let unlocked = BTreeSet::from([AchievementId::Abiogenesis, AchievementId::Century]);
+    library.save_achievements(&unlocked).expect("save");
+    assert_eq!(library.achievements(), unlocked, "read back as stored");
+    fs::write(scratch.0.join("fresh/achievements.json"), "garbage").expect("write");
+    assert_eq!(library.achievements(), BTreeSet::new(), "an unreadable file counts as none");
+    let blocked = Library::new(scratch.file("fresh/achievements.json"));
+    assert!(
+        matches!(blocked.save_achievements(&unlocked), Err(PersistenceError::Io(_))),
+        "a folder that cannot be created is an I/O error"
+    );
+}
+
+#[test]
 fn the_platform_library_ends_in_the_game_folder() {
     if let Some(library) = Library::in_platform_folder() {
-        assert!(library.root().ends_with("rEvolution"), "got {}", library.root().display());
+        let folder = library.root().file_name().and_then(|name| name.to_str()).unwrap_or_default();
+        assert!(
+            folder == "rEvolution" || folder == ".rEvolution",
+            "the game's own folder (hidden on macOS), got {}",
+            library.root().display()
+        );
     }
 }

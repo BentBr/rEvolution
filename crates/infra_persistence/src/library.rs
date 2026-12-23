@@ -1,9 +1,11 @@
 //! The library: the folder that holds saved experiments, saved habitats and the settings.
 
+use std::collections::BTreeSet;
 use std::fs;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
+use domain_achievements::AchievementId;
 use domain_habitat::Habitat;
 use domain_i18n::Locale;
 use serde::{Deserialize, Serialize};
@@ -11,9 +13,12 @@ use serde::{Deserialize, Serialize};
 use crate::{PersistenceError, SAVE_FORMAT, SaveGame, SaveSummary, read, save, summary, write};
 
 const APP_FOLDER: &str = "rEvolution";
+/// The folder Windows keeps for the saves of games, inside the user's folder.
+const WINDOWS_GAMES_FOLDER: &str = "Saved Games";
 const SAVES: &str = "saves";
 const HABITATS: &str = "habitats";
 const SETTINGS: &str = "settings.json";
+const ACHIEVEMENTS: &str = "achievements.json";
 const EXTENSION: &str = "json";
 
 /// What the player set once and expects to find again.
@@ -27,6 +32,13 @@ struct SettingsFile {
     format: u32,
     #[serde(flatten)]
     settings: Settings,
+}
+
+/// Every achievement unlocked on this machine, over all experiments.
+#[derive(Debug, Serialize, Deserialize)]
+struct AchievementsFile {
+    format: u32,
+    achievements: BTreeSet<AchievementId>,
 }
 
 /// A habitat made in the habitat creator, as stored on disk.
@@ -73,6 +85,17 @@ fn json_files(folder: &Path) -> Result<Vec<PathBuf>, PersistenceError> {
     Ok(files)
 }
 
+/// Where the game keeps its files for a user whose home folder is `home`:
+/// `~/.rEvolution` on macOS, `Saved Games\rEvolution` in the user's folder on Windows.
+/// Other systems have their own data folder and get `None` here.
+fn folder_in_home(home: &Path, system: &str) -> Option<PathBuf> {
+    match system {
+        "macos" => Some(home.join(format!(".{APP_FOLDER}"))),
+        "windows" => Some(home.join(WINDOWS_GAMES_FOLDER).join(APP_FOLDER)),
+        _ => None,
+    }
+}
+
 /// The folder all files of the game live in.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Library {
@@ -85,11 +108,15 @@ impl Library {
         Self { root: root.into() }
     }
 
-    /// The library in the platform's data folder (`~/Library/Application Support/rEvolution`,
-    /// `%APPDATA%\rEvolution`, `~/.local/share/rEvolution`); `None` where there is no such folder.
+    /// The library in the folder the platform expects: `~/.rEvolution` on macOS,
+    /// `C:\Users\<name>\Saved Games\rEvolution` on Windows, the data folder elsewhere
+    /// (`~/.local/share/rEvolution`); `None` where no such folder can be found.
     #[must_use]
     pub fn in_platform_folder() -> Option<Self> {
-        dirs::data_dir().map(|folder| Self::new(folder.join(APP_FOLDER)))
+        dirs::home_dir()
+            .and_then(|home| folder_in_home(&home, std::env::consts::OS))
+            .or_else(|| dirs::data_dir().map(|folder| folder.join(APP_FOLDER)))
+            .map(Self::new)
     }
 
     #[must_use]
@@ -168,11 +195,50 @@ impl Library {
         fs::create_dir_all(&self.root)?;
         write(&self.root.join(SETTINGS), &SettingsFile { format: SAVE_FORMAT, settings })
     }
+
+    /// The achievements unlocked so far, over all experiments; none when nothing
+    /// was stored or the file is unreadable.
+    #[must_use]
+    pub fn achievements(&self) -> BTreeSet<AchievementId> {
+        read::<AchievementsFile>(&self.root.join(ACHIEVEMENTS))
+            .ok()
+            .flatten()
+            .map_or_else(BTreeSet::new, |file| file.achievements)
+    }
+
+    /// Stores the unlocked achievements.
+    ///
+    /// # Errors
+    /// [`PersistenceError::Io`] when the folder or file cannot be written.
+    pub fn save_achievements(
+        &self,
+        achievements: &BTreeSet<AchievementId>,
+    ) -> Result<(), PersistenceError> {
+        fs::create_dir_all(&self.root)?;
+        let file = AchievementsFile { format: SAVE_FORMAT, achievements: achievements.clone() };
+        write(&self.root.join(ACHIEVEMENTS), &file)
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn each_system_has_its_own_place_in_the_home_folder() {
+        let home = Path::new("/home/ada");
+        assert_eq!(
+            folder_in_home(home, "macos"),
+            Some(PathBuf::from("/home/ada/.rEvolution")),
+            "a hidden folder in the home folder on macOS"
+        );
+        assert_eq!(
+            folder_in_home(home, "windows"),
+            Some(home.join("Saved Games").join("rEvolution")),
+            "the folder for the saves of games on Windows"
+        );
+        assert_eq!(folder_in_home(home, "linux"), None, "elsewhere the data folder is used");
+    }
 
     #[test]
     fn file_stems_are_safe_file_names() {

@@ -60,6 +60,12 @@ the canvas.
 | Move | drags the piece under the pointer; it stops at the habitat edge |
 | Erase | a click removes a barrier or impediment |
 
+**Load habitat** puts a habitat on the canvas to be changed: any saved one, or a built-in
+one as a starting point. A saved habitat is saved again under its own name, which replaces
+it. Built-in habitats cannot be overwritten: their names (in either language) are refused,
+so a changed built-in habitat needs a name of its own. **Reset** returns to the empty
+habitat. The canvas is drawn below the tool bar, never under it.
+
 A habitat can be saved under a name once it is valid, and is then offered in the experiment
 setup next to the built-in ones. Valid means:
 

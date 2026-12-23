@@ -28,7 +28,8 @@ New experiment form there, and define the experiment for --headless.
   --save <FILE>      (headless) write the experiment to FILE; it can be loaded in the game
   --locale <CODE>    (window) en | de; default: the language chosen in the main menu
   --data-dir <DIR>   (window) folder for saves, habitats and settings
-  --start <SCREEN>   (window) open on menu | setup | load | lab | creator (default menu)
+  --start <SCREEN>   (window) open on menu | setup | load | lab | creator | habitats |
+                     achievements (default menu)
   --screenshot <FILE> (window) save a PNG of the window after a few seconds, then exit
   --help             show this text
 
@@ -66,6 +67,8 @@ fn screen(name: &str) -> Option<Screen> {
         "load" => Some(Screen::Load),
         "lab" => Some(Screen::Lab),
         "creator" => Some(Screen::Creator),
+        "habitats" => Some(Screen::HabitatList),
+        "achievements" => Some(Screen::Achievements),
         _ => None,
     }
 }
@@ -218,6 +221,8 @@ mod tests {
             ("setup", Screen::Setup),
             ("load", Screen::Load),
             ("lab", Screen::Lab),
+            ("habitats", Screen::HabitatList),
+            ("achievements", Screen::Achievements),
         ] {
             assert_eq!(parse_str(&["--start", name]).unwrap().start, expected, "--start {name}");
         }

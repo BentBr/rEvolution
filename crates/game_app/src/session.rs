@@ -1,8 +1,10 @@
 //! Saving and loading the lab through the library: the file work behind the menu entries.
 
+use std::collections::BTreeSet;
 use std::path::Path;
 
-use domain_achievements::earned;
+use domain_achievements::{AchievementId, earned};
+use domain_chronicle::Chronicle;
 use domain_habitat::Habitat;
 use infra_persistence::{Library, SaveGame, load};
 
@@ -35,6 +37,26 @@ pub(crate) fn save_habitat(library: &Library, name: &str, habitat: &Habitat) -> 
         Ok(_) => Notice::HabitatSaved(name.to_owned()),
         Err(error) => Notice::SaveFailed(error.to_string()),
     }
+}
+
+/// Adds what `chronicle` has earned to the achievements `known` so far and stores them.
+/// Returns the newly unlocked ones; when storing fails they still count for this session.
+pub(crate) fn unlock(
+    library: &Library,
+    known: &mut BTreeSet<AchievementId>,
+    chronicle: &Chronicle,
+) -> Vec<AchievementId> {
+    if known.len() >= AchievementId::ALL.len() {
+        return Vec::new();
+    }
+    let fresh: Vec<AchievementId> =
+        earned(chronicle).into_iter().filter(|id| !known.contains(id)).collect();
+    if !fresh.is_empty() {
+        known.extend(fresh.iter().copied());
+        // Best effort: a full disk must not stop the experiment; the next unlock retries.
+        drop(library.save_achievements(known));
+    }
+    fresh
 }
 
 #[cfg(test)]
@@ -155,5 +177,43 @@ mod tests {
         let habitats = library.habitats().unwrap();
         assert_eq!(habitats.len(), 1, "listed");
         assert_eq!(habitats[0].habitat, mire, "with its geometry");
+    }
+
+    #[test]
+    fn achievements_are_unlocked_once_and_stored() {
+        let scratch = Scratch::new("unlock");
+        let library = Library::new(&scratch.0);
+        let mut lab = Lab::new(1, ExperimentConfig::default());
+        let mut known = BTreeSet::new();
+        assert_eq!(
+            unlock(&library, &mut known, lab.experiment().chronicle()),
+            Vec::new(),
+            "nothing is earned before the first cull"
+        );
+        assert_eq!(library.achievements(), BTreeSet::new(), "and nothing is written");
+        lab.fast_forward(1);
+        let fresh = unlock(&library, &mut known, lab.experiment().chronicle());
+        assert!(fresh.contains(&AchievementId::Abiogenesis), "the first generation: {fresh:?}");
+        assert_eq!(library.achievements(), known, "stored for the next session");
+        assert_eq!(
+            unlock(&library, &mut known, lab.experiment().chronicle()),
+            Vec::new(),
+            "the same achievement is not announced twice"
+        );
+    }
+
+    #[test]
+    fn nothing_is_checked_once_everything_is_unlocked() {
+        let scratch = Scratch::new("complete");
+        let library = Library::new(&scratch.0);
+        let mut known: BTreeSet<AchievementId> = AchievementId::ALL.into_iter().collect();
+        let mut lab = lab();
+        lab.fast_forward(1);
+        assert_eq!(
+            unlock(&library, &mut known, lab.experiment().chronicle()),
+            Vec::new(),
+            "nothing left to unlock"
+        );
+        assert!(!scratch.0.join("achievements.json").exists(), "and no file is touched");
     }
 }

@@ -6,19 +6,25 @@
 //! the [`Effect`]s (start, save, load, ...) that need the outside world. What a
 //! screen shows comes from [`Shell::panel`].
 
+mod awards;
 mod creator;
 mod form;
+mod notice;
 mod rows;
 
+use std::collections::BTreeSet;
 use std::path::PathBuf;
 
 use bevy::prelude::Resource;
 pub(crate) use creator::{Creator, Tool};
+use domain_achievements::AchievementId;
 use domain_experiment::ExperimentConfig;
-use domain_habitat::{Habitat, HabitatFlaw};
-use domain_i18n::{Locale, Msg};
+use domain_habitat::{Habitat, HabitatId};
+use domain_i18n::Locale;
 pub(crate) use form::{Field, SetupForm, Step};
 use infra_persistence::{SaveSummary, SavedHabitat};
+use notice::is_reserved;
+pub(crate) use notice::{Notice, flaw_text};
 pub(crate) use rows::{Layout, Panel, Row};
 
 /// Longest name a save or habitat can be given.
@@ -36,6 +42,9 @@ pub(crate) enum Screen {
     SaveDialog,
     Creator,
     HabitatNameDialog,
+    /// The habitats that can be put on the creator's canvas.
+    HabitatList,
+    Achievements,
 }
 
 /// Something the player did.
@@ -45,6 +54,8 @@ pub(crate) enum UiAction {
     Adjust(Field, Step),
     Start,
     Load(usize),
+    /// Put a habitat on the creator's canvas: built-in ones first, then the saved ones.
+    LoadHabitat(usize),
     SwitchLocale,
     Quit,
     /// Escape, or a "Back" button.
@@ -72,45 +83,6 @@ pub(crate) enum Effect {
     Quit,
 }
 
-/// A one-line message for the player, kept until the next action.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) enum Notice {
-    Saved(String),
-    SaveFailed(String),
-    LoadFailed(String),
-    NameRequired,
-    HabitatSaved(String),
-    Flaw(HabitatFlaw),
-    /// Fast-forward stopped: every Evoly survived this generation.
-    AllSurvived(u32),
-}
-
-pub(crate) const fn flaw_text(flaw: HabitatFlaw) -> Msg {
-    match flaw {
-        HabitatFlaw::ZoneOutsideBounds => Msg::FlawOutside,
-        HabitatFlaw::ZoneTooSmall => Msg::FlawTooSmall,
-        HabitatFlaw::ZonesOverlap => Msg::FlawOverlap,
-        HabitatFlaw::ZoneWalledIn => Msg::FlawWalledIn,
-        HabitatFlaw::BarrierTooThin => Msg::FlawThin,
-    }
-}
-
-impl Notice {
-    pub(crate) fn text(&self, locale: Locale) -> String {
-        match self {
-            Self::Saved(name) => Msg::Saved.with(locale, &[name]),
-            Self::SaveFailed(reason) => Msg::SaveFailed.with(locale, &[reason]),
-            Self::LoadFailed(reason) => Msg::LoadFailed.with(locale, &[reason]),
-            Self::NameRequired => Msg::NameRequired.text(locale).to_owned(),
-            Self::HabitatSaved(name) => Msg::HabitatSaved.with(locale, &[name]),
-            Self::Flaw(flaw) => flaw_text(*flaw).text(locale).to_owned(),
-            Self::AllSurvived(generation) => {
-                Msg::FastReached.with(locale, &[&generation.to_string()])
-            }
-        }
-    }
-}
-
 #[derive(Debug, Clone, PartialEq, Resource)]
 pub(crate) struct Shell {
     pub(crate) screen: Screen,
@@ -124,6 +96,10 @@ pub(crate) struct Shell {
     pub(crate) name: String,
     pub(crate) notice: Option<Notice>,
     pub(crate) creator: Creator,
+    /// Achievements unlocked so far, over all experiments.
+    pub(crate) achievements: BTreeSet<AchievementId>,
+    /// Where saves, habitats and settings are stored, for the player to read.
+    pub(crate) folder: String,
 }
 
 impl Shell {
@@ -137,6 +113,8 @@ impl Shell {
             name: String::new(),
             notice: None,
             creator: Creator::default(),
+            achievements: BTreeSet::new(),
+            folder: String::new(),
         }
     }
 
@@ -149,13 +127,14 @@ impl Shell {
         let leaving_lab = matches!(self.screen, Screen::Pause) && screen == Screen::MainMenu;
         let effects = match screen {
             Screen::MainMenu if leaving_lab => vec![Effect::LeaveLab],
-            Screen::Setup | Screen::Load => vec![Effect::RefreshLibrary],
+            Screen::Setup | Screen::Load | Screen::HabitatList => vec![Effect::RefreshLibrary],
             Screen::HabitatNameDialog => {
                 // Only a habitat that can be used gets a name.
                 if let Err(flaw) = self.creator.draft.build() {
                     self.notice = Some(Notice::Flaw(flaw));
                     return Vec::new();
                 }
+                self.name = self.creator.name.clone().unwrap_or_default();
                 Vec::new()
             }
             _ => Vec::new(),
@@ -167,10 +146,12 @@ impl Shell {
     const fn cancel(&mut self) -> Vec<Effect> {
         let back = match self.screen {
             Screen::MainMenu => return Vec::new(),
-            Screen::Setup | Screen::Load | Screen::Creator => Screen::MainMenu,
+            Screen::Setup | Screen::Load | Screen::Creator | Screen::Achievements => {
+                Screen::MainMenu
+            }
             Screen::Lab | Screen::SaveDialog => Screen::Pause,
             Screen::Pause => Screen::Lab,
-            Screen::HabitatNameDialog => Screen::Creator,
+            Screen::HabitatNameDialog | Screen::HabitatList => Screen::Creator,
         };
         self.screen = back;
         Vec::new()
@@ -189,15 +170,33 @@ impl Shell {
             self.screen = Screen::Pause;
             return vec![Effect::Save(name)];
         }
+        if is_reserved(&name) {
+            self.notice = Some(Notice::NameReserved);
+            return Vec::new();
+        }
         match self.creator.draft.build() {
             Ok(habitat) => {
                 self.screen = Screen::Creator;
+                self.creator.name = Some(name.clone());
                 vec![Effect::SaveHabitat(name, habitat)]
             }
             Err(flaw) => {
                 self.notice = Some(Notice::Flaw(flaw));
                 Vec::new()
             }
+        }
+    }
+
+    /// Puts habitat number `index` of the list (built-in ones, then saved ones) on the canvas.
+    fn load_habitat(&mut self, index: usize) {
+        let presets = HabitatId::ALL;
+        let chosen = presets.get(index).map(|id| (None, id.build())).or_else(|| {
+            let saved = self.customs.get(index.checked_sub(presets.len())?)?;
+            Some((Some(saved.name.clone()), saved.habitat.clone()))
+        });
+        if let Some((name, habitat)) = chosen {
+            self.creator.load(name, &habitat);
+            self.screen = Screen::Creator;
         }
     }
 
@@ -218,6 +217,10 @@ impl Shell {
                 .saves
                 .get(index)
                 .map_or_else(Vec::new, |(path, _)| vec![Effect::Load(path.clone())]),
+            UiAction::LoadHabitat(index) => {
+                self.load_habitat(index);
+                Vec::new()
+            }
             UiAction::SwitchLocale => {
                 self.locale = self.locale.next();
                 vec![Effect::SaveSettings]
@@ -254,6 +257,7 @@ impl Shell {
 
 #[cfg(test)]
 mod tests {
+    use domain_habitat::HabitatFlaw;
     use domain_math::Vec2;
 
     use super::*;
@@ -300,6 +304,8 @@ mod tests {
             (Screen::Pause, Screen::Lab),
             (Screen::SaveDialog, Screen::Pause),
             (Screen::HabitatNameDialog, Screen::Creator),
+            (Screen::HabitatList, Screen::Creator),
+            (Screen::Achievements, Screen::MainMenu),
             (Screen::MainMenu, Screen::MainMenu),
         ] {
             shell.screen = from;
@@ -458,6 +464,8 @@ mod tests {
             Notice::HabitatSaved("d".to_owned()),
             Notice::Flaw(HabitatFlaw::ZonesOverlap),
             Notice::AllSurvived(12),
+            Notice::NameReserved,
+            Notice::Unlocked(AchievementId::Stasis),
         ];
         for notice in notices {
             for locale in Locale::ALL {
@@ -469,5 +477,98 @@ mod tests {
             "Every Evoly survived generation 12",
             "filled in"
         );
+        assert_eq!(
+            Notice::Unlocked(AchievementId::DeepTime).text(Locale::De),
+            "Erfolg freigeschaltet: Tiefenzeit",
+            "an unlocked achievement is named in the language of the window"
+        );
+    }
+
+    fn saved(name: &str, id: HabitatId) -> SavedHabitat {
+        SavedHabitat { format: 1, name: name.to_owned(), habitat: id.build() }
+    }
+
+    #[test]
+    fn a_built_in_habitat_can_be_loaded_but_not_saved_under_its_own_name() {
+        let mut shell = shell();
+        shell.screen = Screen::Creator;
+        assert_eq!(
+            shell.apply(UiAction::Open(Screen::HabitatList)),
+            vec![Effect::RefreshLibrary],
+            "the saved habitats are re-read for the list"
+        );
+        shell.apply(UiAction::LoadHabitat(2));
+        assert_eq!(shell.screen, Screen::Creator, "back on the canvas");
+        assert_eq!(
+            shell.creator.draft.build(),
+            Ok(HabitatId::TheWall.build()),
+            "The Wall is on the canvas"
+        );
+        assert_eq!(shell.creator.name, None, "a built-in habitat lends no name");
+        shell.apply(UiAction::Open(Screen::HabitatNameDialog));
+        assert_eq!(shell.name, "", "so the name has to be typed");
+        for reserved in ["The Wall", "  the wall ", "Die Mauer", "CHICANE"] {
+            shell.name = reserved.to_owned();
+            assert_eq!(shell.apply(UiAction::Confirm), Vec::new(), "{reserved:?} is refused");
+            assert_eq!(shell.notice, Some(Notice::NameReserved), "with the reason");
+            assert_eq!(shell.screen, Screen::HabitatNameDialog, "the dialog stays open");
+        }
+        shell.name = "The Wall 2".to_owned();
+        assert_eq!(
+            shell.apply(UiAction::Confirm),
+            vec![Effect::SaveHabitat("The Wall 2".to_owned(), HabitatId::TheWall.build())],
+            "a name of its own is fine"
+        );
+    }
+
+    #[test]
+    fn a_saved_habitat_is_loaded_changed_and_saved_under_its_name_again() {
+        let mut shell = shell();
+        shell.screen = Screen::HabitatList;
+        shell.customs = vec![saved("Bog", HabitatId::TheMire)];
+        shell.apply(UiAction::LoadHabitat(HabitatId::ALL.len()));
+        assert_eq!(shell.creator.name.as_deref(), Some("Bog"), "its name is remembered");
+        assert_eq!(
+            shell.creator.draft.build(),
+            Ok(HabitatId::TheMire.build()),
+            "its geometry is on the canvas"
+        );
+        shell.apply(UiAction::Tool(Tool::Barrier));
+        shell.creator.press(Vec2::new(1000.0, 100.0));
+        shell.creator.drag_to(Vec2::new(1100.0, 300.0));
+        shell.creator.release();
+        shell.apply(UiAction::Open(Screen::HabitatNameDialog));
+        assert_eq!(shell.name, "Bog", "the name is offered again");
+        let effects = shell.apply(UiAction::Confirm);
+        let changed = shell.creator.draft.build().unwrap();
+        assert_ne!(changed, HabitatId::TheMire.build(), "the change is part of it");
+        assert_eq!(
+            effects,
+            vec![Effect::SaveHabitat("Bog".to_owned(), changed)],
+            "saved under the same name, which replaces the file"
+        );
+    }
+
+    #[test]
+    fn loading_a_habitat_that_is_not_listed_changes_nothing() {
+        let mut shell = shell();
+        shell.screen = Screen::HabitatList;
+        let before = shell.clone();
+        assert_eq!(shell.apply(UiAction::LoadHabitat(99)), Vec::new(), "nothing to do");
+        assert_eq!(shell, before, "still on the list, canvas untouched");
+    }
+
+    #[test]
+    fn a_new_name_is_remembered_and_reset_forgets_it() {
+        let mut shell = shell();
+        shell.screen = Screen::Creator;
+        shell.name = "left over from a saved experiment".to_owned();
+        shell.apply(UiAction::Open(Screen::HabitatNameDialog));
+        assert_eq!(shell.name, "", "a new habitat starts without a name");
+        type_name(&mut shell, "Plain two");
+        shell.apply(UiAction::Confirm);
+        assert_eq!(shell.creator.name.as_deref(), Some("Plain two"), "now it is being edited");
+        shell.apply(UiAction::ClearDraft);
+        assert_eq!(shell.creator.name, None, "reset starts a new habitat");
     }
 }

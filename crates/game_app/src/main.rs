@@ -36,6 +36,8 @@ const FALLBACK_DATA_DIR: &str = "savegame";
 fn opening(options: &Options, library: &Library) -> (Shell, Pending) {
     let locale = options.locale.unwrap_or_else(|| library.settings().locale);
     let mut shell = Shell::new(locale, &options.config);
+    shell.achievements = library.achievements();
+    shell.folder = library.root().display().to_string();
     let effects = match options.start {
         Screen::Lab => shell.apply(UiAction::Start),
         screen => shell.apply(UiAction::Open(screen)),

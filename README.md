@@ -22,7 +22,8 @@ cargo run -p game_app --release
 
 The game opens on the main menu: **New experiment** (choose habitat, seed, founders, capacity,
 offspring per survivor, motor genes, lifespan, mutation), **Load experiment**,
-**Habitat creator**, **Language** (English / Deutsch).
+**Habitat creator**, **Achievements**, **Language** (English / Deutsch). The version of
+the game is shown below the menu.
 
 In a running experiment:
 
@@ -36,6 +37,8 @@ In a running experiment:
 
 In the habitat creator: pick a tool (nursery, refuge, barrier, impediment, move, erase) and
 drag on the canvas. A valid habitat can be saved and then appears in the experiment setup.
+**Load habitat** puts a saved or built-in habitat on the canvas to change it; a built-in one
+has to be saved under a name of its own. **Reset** starts over.
 
 Options (`cargo run -p game_app -- --help`). The experiment flags preset the setup screen and
 define headless runs:
@@ -51,8 +54,8 @@ define headless runs:
 | `--headless <n>` | simulate *n* generations without a window and print the chronicle | — |
 | `--save <file>` | with `--headless`: write the experiment as a save the game can load | — |
 | `--locale <code>` | `en` or `de` | as chosen in the menu |
-| `--data-dir <dir>` | folder for saves, habitats and settings | platform data folder |
-| `--start <screen>` | open on `menu`, `setup`, `load`, `lab` or `creator` | `menu` |
+| `--data-dir <dir>` | folder for saves, habitats, settings and achievements | see below |
+| `--start <screen>` | open on `menu`, `setup`, `load`, `lab`, `creator`, `habitats` or `achievements` | `menu` |
 | `--screenshot <file>` | render a few seconds, save a PNG of the window, exit | — |
 
 ```bash
@@ -60,8 +63,15 @@ define headless runs:
 cargo run -p game_app --release -- --headless 10000 --habitat chicane --seed 3
 ```
 
-Saves, custom habitats and the language setting live in the platform's data folder
-(`~/Library/Application Support/rEvolution` on macOS, `%APPDATA%\rEvolution` on Windows).
+Saves, custom habitats, unlocked achievements and the language setting are stored in
+
+| System | Folder |
+|---|---|
+| macOS | `~/.rEvolution` |
+| Windows | `C:\Users\<name>\Saved Games\rEvolution` |
+| Linux | `~/.local/share/rEvolution` |
+
+with `saves/` and `habitats/` inside. The load screen shows the folder in use.
 Every save records the game version that wrote it.
 
 ## Requirements

@@ -1,7 +1,10 @@
 //! What each screen shows: a list of rows the UI draws without knowing what they mean.
 
+use domain_habitat::HabitatId;
 use domain_i18n::Msg;
+use infra_persistence::GAME_VERSION;
 
+use super::form::preset_name;
 use super::{Field, Screen, Shell, Step, Tool, UiAction, flaw_text};
 
 /// How many saved experiments the load screen lists.
@@ -38,15 +41,15 @@ pub(crate) struct Panel {
 }
 
 impl Shell {
-    fn label(&self, msg: Msg) -> String {
+    pub(super) fn label(&self, msg: Msg) -> String {
         msg.text(self.locale).to_owned()
     }
 
-    fn button(&self, msg: Msg, action: UiAction) -> Row {
+    pub(super) fn button(&self, msg: Msg, action: UiAction) -> Row {
         Row::Button(self.label(msg), action)
     }
 
-    fn back(&self) -> Row {
+    pub(super) fn back(&self) -> Row {
         self.button(Msg::Back, UiAction::Cancel)
     }
 
@@ -57,11 +60,13 @@ impl Shell {
             self.button(Msg::NewExperiment, UiAction::Open(Screen::Setup)),
             self.button(Msg::LoadExperiment, UiAction::Open(Screen::Load)),
             self.button(Msg::HabitatCreator, UiAction::Open(Screen::Creator)),
+            self.button(Msg::Achievements, UiAction::Open(Screen::Achievements)),
             Row::Button(
                 Msg::Language.with(self.locale, &[self.locale.name()]),
                 UiAction::SwitchLocale,
             ),
             self.button(Msg::Quit, UiAction::Quit),
+            Row::Text(Msg::Version.with(self.locale, &[GAME_VERSION])),
         ]
     }
 
@@ -87,6 +92,24 @@ impl Shell {
             |(index, (_, save))| {
                 let entry = [save.name.as_str(), &save.generations.to_string(), &save.game_version];
                 Row::Button(Msg::SaveEntry.with(self.locale, &entry), UiAction::Load(index))
+            },
+        ));
+        rows.push(Row::Text(Msg::DataFolder.with(self.locale, &[&self.folder])));
+        rows.push(self.back());
+        rows
+    }
+
+    /// Everything the creator can open: the built-in habitats, then the saved ones.
+    fn habitat_list(&self) -> Vec<Row> {
+        let mut rows = vec![Row::Title(self.label(Msg::CreatorLoad))];
+        rows.extend(HabitatId::ALL.into_iter().enumerate().map(|(index, id)| {
+            let name = preset_name(id).text(self.locale);
+            Row::Button(Msg::BuiltIn.with(self.locale, &[name]), UiAction::LoadHabitat(index))
+        }));
+        rows.extend(self.customs.iter().take(MAX_LISTED_SAVES).enumerate().map(
+            |(index, saved)| {
+                let position = index.saturating_add(HabitatId::ALL.len());
+                Row::Button(saved.name.clone(), UiAction::LoadHabitat(position))
             },
         ));
         rows.push(self.back());
@@ -125,11 +148,16 @@ impl Shell {
                 Row::Button(shown, UiAction::Tool(tool))
             })
             .collect();
+        rows.push(self.button(Msg::CreatorLoad, UiAction::Open(Screen::HabitatList)));
         rows.push(self.button(Msg::CreatorClear, UiAction::ClearDraft));
         rows.push(self.button(Msg::CreatorSave, UiAction::Open(Screen::HabitatNameDialog)));
         rows.push(self.back());
         let verdict = self.creator.draft.build().map_or_else(flaw_text, |_| Msg::CreatorValid);
-        rows.push(Row::Text(self.label(verdict)));
+        let verdict = self.label(verdict);
+        rows.push(Row::Text(match &self.creator.name {
+            Some(name) => format!("{} | {verdict}", Msg::CreatorEditing.with(self.locale, &[name])),
+            None => verdict,
+        }));
         rows.push(Row::Text(self.label(Msg::CreatorHint)));
         rows
     }
@@ -145,6 +173,8 @@ impl Shell {
             Screen::SaveDialog => (Layout::Center, self.name_dialog(Msg::SaveExperiment)),
             Screen::Creator => (Layout::TopBar, self.creator()),
             Screen::HabitatNameDialog => (Layout::Center, self.name_dialog(Msg::CreatorSave)),
+            Screen::HabitatList => (Layout::Center, self.habitat_list()),
+            Screen::Achievements => (Layout::Center, self.achievement_rows()),
         };
         if let Some(notice) = &self.notice {
             rows.push(Row::Text(notice.text(self.locale)));
@@ -193,8 +223,20 @@ mod tests {
         let panel = shell(Screen::MainMenu).panel();
         assert_eq!(
             buttons(&panel),
-            ["New experiment", "Load experiment", "Habitat creator", "Language: English", "Quit"],
+            [
+                "New experiment",
+                "Load experiment",
+                "Habitat creator",
+                "Achievements",
+                "Language: English",
+                "Quit"
+            ],
             "main menu entries"
+        );
+        assert_eq!(
+            texts(&panel),
+            ["An evolution simulator", &format!("Version {GAME_VERSION}")],
+            "the tagline and the version of the game"
         );
         let mut german = shell(Screen::MainMenu);
         german.locale = Locale::De;
@@ -204,6 +246,7 @@ mod tests {
                 "Neues Experiment",
                 "Experiment laden",
                 "Habitat-Editor",
+                "Erfolge",
                 "Sprache: Deutsch",
                 "Beenden"
             ],
@@ -237,7 +280,12 @@ mod tests {
     #[test]
     fn the_load_screen_lists_saves_or_says_there_are_none() {
         let mut shell = shell(Screen::Load);
-        assert_eq!(texts(&shell.panel()), ["No saved experiments yet"], "empty library");
+        shell.folder = "/home/ada/.rEvolution".to_owned();
+        assert_eq!(
+            texts(&shell.panel()),
+            ["No saved experiments yet", "Files are stored in /home/ada/.rEvolution"],
+            "empty library, and where it is on disk"
+        );
         let summary = SaveSummary {
             format: 1,
             game_version: "0.1.0".to_owned(),
@@ -304,6 +352,54 @@ mod tests {
             shell.panel().rows.last(),
             Some(&Row::Text("Saved as \"Wall run\"".to_owned())),
             "notice last"
+        );
+    }
+
+    #[test]
+    fn the_habitat_list_offers_built_in_habitats_first_then_saved_ones() {
+        let mut shell = shell(Screen::HabitatList);
+        shell.customs = vec![infra_persistence::SavedHabitat {
+            format: 1,
+            name: "Bog".to_owned(),
+            habitat: HabitatId::TheMire.build(),
+        }];
+        let panel = shell.panel();
+        assert_eq!(
+            buttons(&panel),
+            [
+                "Open Plain (built-in)",
+                "The Mire (built-in)",
+                "The Wall (built-in)",
+                "Chicane (built-in)",
+                "Bog",
+                "Back"
+            ],
+            "built-in habitats are marked, saved ones carry their name"
+        );
+        assert!(
+            panel.rows.contains(&Row::Button("Bog".to_owned(), UiAction::LoadHabitat(4))),
+            "the saved habitat follows the four built-in ones"
+        );
+    }
+
+    #[test]
+    fn the_creator_offers_load_and_reset_and_names_the_habitat_being_edited() {
+        let mut shell = shell(Screen::Creator);
+        let panel = shell.panel();
+        assert!(
+            buttons(&panel).contains(&"Load habitat") && buttons(&panel).contains(&"Reset"),
+            "load and reset: {:?}",
+            buttons(&panel)
+        );
+        assert!(!buttons(&panel).contains(&"Clear"), "the old wording is gone");
+        shell.locale = Locale::De;
+        assert!(buttons(&shell.panel()).contains(&"Zurücksetzen"), "German wording");
+        shell.locale = Locale::En;
+        shell.creator.name = Some("Bog".to_owned());
+        assert!(
+            texts(&shell.panel()).contains(&"Editing \"Bog\" | This habitat can be used"),
+            "the name of the loaded habitat: {:?}",
+            texts(&shell.panel())
         );
     }
 }

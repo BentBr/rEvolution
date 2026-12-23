@@ -1,6 +1,6 @@
 //! The habitat creator: a draft, the selected tool and the drag in progress.
 
-use domain_habitat::{HabitatDraft, PieceId, PieceKind};
+use domain_habitat::{Habitat, HabitatDraft, PieceId, PieceKind};
 use domain_i18n::Msg;
 use domain_math::{Rect, Vec2};
 
@@ -55,6 +55,9 @@ enum Drag {
 pub(crate) struct Creator {
     pub(crate) draft: HabitatDraft,
     pub(crate) tool: Tool,
+    /// The saved habitat being edited; saving offers this name again. `None` for a new
+    /// habitat and for one loaded from a built-in habitat.
+    pub(crate) name: Option<String>,
     drag: Option<Drag>,
 }
 
@@ -62,6 +65,14 @@ impl Creator {
     /// Back to the blank canvas; the selected tool stays.
     pub(crate) fn clear(&mut self) {
         self.draft = HabitatDraft::default();
+        self.name = None;
+        self.drag = None;
+    }
+
+    /// Puts `habitat` on the canvas to be changed; the selected tool stays.
+    pub(crate) fn load(&mut self, name: Option<String>, habitat: &Habitat) {
+        self.draft = HabitatDraft::from(habitat);
+        self.name = name;
         self.drag = None;
     }
 

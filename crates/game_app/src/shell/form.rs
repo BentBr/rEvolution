@@ -57,7 +57,7 @@ pub(crate) enum Step {
 }
 
 /// The translated name of a built-in habitat.
-const fn preset_name(id: HabitatId) -> Msg {
+pub(super) const fn preset_name(id: HabitatId) -> Msg {
     match id {
         HabitatId::OpenPlain => Msg::HabitatOpenPlain,
         HabitatId::TheMire => Msg::HabitatTheMire,

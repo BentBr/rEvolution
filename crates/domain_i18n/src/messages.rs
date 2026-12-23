@@ -36,6 +36,8 @@ messages! {
     LoadExperiment => "Load experiment", "Experiment laden";
     HabitatCreator => "Habitat creator", "Habitat-Editor";
     Language => "Language: {0}", "Sprache: {0}";
+    Achievements => "Achievements", "Erfolge";
+    Version => "Version {0}", "Version {0}";
     Quit => "Quit", "Beenden";
     Back => "Back", "Zurück";
 
@@ -71,6 +73,38 @@ messages! {
     LoadFailed => "Loading failed: {0}", "Laden fehlgeschlagen: {0}";
     NameRequired => "A name is needed", "Ein Name wird benötigt";
 
+    DataFolder => "Files are stored in {0}", "Dateien liegen in {0}";
+
+    // Achievements
+    AchievementsCount => "{0} of {1} unlocked", "{0} von {1} freigeschaltet";
+    AchievementEntry => "{0} - {1}", "{0} - {1}";
+    AchievementHidden => "??? - not unlocked yet", "??? - noch nicht freigeschaltet";
+    AchievementUnlocked => "Achievement unlocked: {0}", "Erfolg freigeschaltet: {0}";
+    AbiogenesisTitle => "Abiogenesis", "Abiogenese";
+    AbiogenesisText => "Finish the first generation", "Die erste Generation abschließen";
+    FirstRefugeTitle => "First Refuge", "Erste Zuflucht";
+    FirstRefugeText => "An Evoly reaches the refuge", "Ein Evoly erreicht die Zuflucht";
+    MassExtinctionTitle => "Mass Extinction", "Massenaussterben";
+    MassExtinctionText => "A generation ends without a single survivor", "Eine Generation endet ohne Überlebende";
+    BottleneckTitle => "Bottleneck", "Flaschenhals";
+    BottleneckText => "Fewer than 5% survive, but at least one does", "Weniger als 5% überleben, aber mindestens eines";
+    LazarusTaxonTitle => "Lazarus Taxon", "Lazarus-Taxon";
+    LazarusTaxonText => "Total adaptation after a bottleneck or an extinction", "Vollständige Anpassung nach Flaschenhals oder Aussterben";
+    TotalAdaptationTitle => "Total Adaptation", "Vollständige Anpassung";
+    TotalAdaptationText => "Every Evoly of a full population reaches the refuge", "Jedes Evoly einer vollen Population erreicht die Zuflucht";
+    StasisTitle => "Stasis", "Stasis";
+    StasisText => "Ten generations of total adaptation in a row", "Zehn Generationen vollständiger Anpassung in Folge";
+    PunctuatedTitle => "Punctuated Equilibrium", "Unterbrochenes Gleichgewicht";
+    PunctuatedText => "Total adaptation within the first 25 generations", "Vollständige Anpassung in den ersten 25 Generationen";
+    CenturyTitle => "Century", "Jahrhundert";
+    CenturyText => "Simulate 100 generations", "100 Generationen simulieren";
+    MillenniumTitle => "Millennium", "Jahrtausend";
+    MillenniumText => "Simulate 1,000 generations", "1.000 Generationen simulieren";
+    DeepTimeTitle => "Deep Time", "Tiefenzeit";
+    DeepTimeText => "Simulate 10,000 generations", "10.000 Generationen simulieren";
+    HecatombTitle => "Hecatomb", "Hekatombe";
+    HecatombText => "100,000 Evolies have died", "100.000 Evolies sind gestorben";
+
     // Heads-up display
     HudGeneration => "generation {0} | tick {1}/{2} | {3}", "Generation {0} | Tick {1}/{2} | {3}";
     Paused => "paused", "pausiert";
@@ -92,7 +126,7 @@ messages! {
     TraitAggression => "aggression", "Aggression";
     TraitAltruism => "altruism", "Altruismus";
     TraitLine => "{0} {1} ({2} - {3})", "{0} {1} ({2} - {3})";
-    LocusLine => "gene {0}: east {1} ({2} - {3}) | north {4} ({5} - {6}) | {7}% of life", "Gen {0}: Ost {1} ({2} - {3}) | Nord {4} ({5} - {6}) | {7}% des Lebens";
+    LocusLine => "gene {0} {1}: {2} | {3} | {4}% of life", "Gen {0} {1}: {2} | {3} | {4}% des Lebens";
 
     // Evoly inspector
     InspectHint => "Click an Evoly to inspect it", "Evoly anklicken, um es zu untersuchen";
@@ -102,7 +136,7 @@ messages! {
     StatusSheltered => "status: in the refuge since tick {0}", "Status: in der Zuflucht seit Tick {0}";
     InspectAction => "now: gene {0} of {1}, heading {2}, {3} units per tick", "jetzt: Gen {0} von {1}, Richtung {2}, {3} Einheiten je Tick";
     InspectImpeded => "slowed down by an impediment", "von einer Bremszone gebremst";
-    InspectGene => "{0} gene {1}: W {2} E {3} N {4} S {5} | {6}% of life", "{0} Gen {1}: W {2} O {3} N {4} S {5} | {6}% des Lebens";
+    InspectGene => "{0} gene {1} {7}: ← {2} → {3} ↑ {4} ↓ {5} | {6}% of life", "{0} Gen {1} {7}: ← {2} → {3} ↑ {4} ↓ {5} | {6}% des Lebens";
     HeadingRest => "nowhere", "nirgendwohin";
     HeadingN => "N", "N";
     HeadingNE => "NE", "NO";
@@ -127,7 +161,11 @@ messages! {
     ToolMove => "Move", "Verschieben";
     ToolErase => "Erase", "Löschen";
     Selected => "[{0}]", "[{0}]";
-    CreatorClear => "Clear", "Leeren";
+    CreatorClear => "Reset", "Zurücksetzen";
+    CreatorLoad => "Load habitat", "Habitat laden";
+    CreatorEditing => "Editing \"{0}\"", "Bearbeite \"{0}\"";
+    BuiltIn => "{0} (built-in)", "{0} (eingebaut)";
+    NameReserved => "Built-in habitats cannot be overwritten: choose another name", "Eingebaute Habitate können nicht überschrieben werden: bitte einen anderen Namen wählen";
     CreatorSave => "Save habitat", "Habitat speichern";
     CreatorHint => "Drag to draw the selected piece. Move drags a piece, Erase removes a barrier or impediment.", "Ziehen zeichnet das gewählte Element. Verschieben bewegt ein Element, Löschen entfernt Barriere oder Bremszone.";
     CreatorValid => "This habitat can be used", "Dieses Habitat ist verwendbar";

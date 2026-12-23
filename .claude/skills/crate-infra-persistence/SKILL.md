@@ -14,7 +14,7 @@ Depends on experiment, simulation, habitat, achievements, i18n, `serde`, `serde_
 | File | Responsibility |
 |---|---|
 | `crates/infra_persistence/src/lib.rs` | `SaveGame`, `SaveSummary`, `SAVE_FORMAT`, `GAME_VERSION`, `save`, `load`, `summary`, `PersistenceError`. |
-| `crates/infra_persistence/src/library.rs` | `Library` (the data folder): `save_game`, `games`, `save_habitat`, `habitats`, `settings`, `save_settings`; `file_stem`. |
+| `crates/infra_persistence/src/library.rs` | `Library` (the data folder): `save_game`, `games`, `save_habitat`, `habitats`, `settings`, `save_settings`, `achievements`, `save_achievements`; `file_stem`. |
 | `crates/infra_persistence/tests/save_load.rs` | Integration tests against real files. |
 
 ## What a save holds
@@ -39,8 +39,17 @@ both continues **exactly** as the unsaved experiment would have
 
 ## The library folder
 
-`Library::in_platform_folder()` -> `<data dir>/rEvolution` (`dirs::data_dir()`), with
-`saves/`, `habitats/` and `settings.json`. `game_app` can override it with `--data-dir`.
+`Library::in_platform_folder()`:
+
+| System | Folder |
+|---|---|
+| macOS | `~/.rEvolution` |
+| Windows | `Saved Games\rEvolution` in the user's folder |
+| elsewhere | `dirs::data_dir()/rEvolution` |
+
+Inside: `saves/`, `habitats/`, `settings.json`, `achievements.json` (unlocked achievements
+over all experiments). `game_app` can override the folder with `--data-dir`. Files written to
+an earlier location are not moved.
 File names come from `file_stem(name)`: lower-case letters and digits, everything else a
 dash - so a typed name can never leave the folder. Same stem = same file = replaced.
 
@@ -52,8 +61,8 @@ dash - so a typed name can never leave the folder. Same stem = same file = repla
 - **Listings skip what they cannot read** (`games`, `habitats`): one broken file must not
   hide the others. `habitats` also drops habitats that fail `Habitat::validate`, so a
   hand-edited file cannot bring a tunnel-thin barrier into the game.
-- `settings()` falls back to the defaults on any problem: a broken settings file must not
-  keep the game from starting.
+- `settings()` and `achievements()` fall back to the defaults on any problem: a broken file
+  must not keep the game from starting.
 - The format is whatever serde derives on the domain types - their field and variant names
   are the format. See those crates' skills.
 

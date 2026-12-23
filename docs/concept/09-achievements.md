@@ -8,6 +8,17 @@ chronicle). No achievement depends on wall-clock time, on how the player clicked
 anything that cannot be re-derived from a saved experiment. That keeps them testable and
 impossible to "miss" — loading an old chronicle awards everything it earned.
 
+## In the window [built]
+
+- Achievements belong to the player, not to one experiment: whatever any experiment earns is
+  added to one list (`achievements.json` in the data folder) and stays there.
+- The chronicle is checked after every finished generation, during fast-forward as well, and
+  when a saved experiment is loaded - so an old save awards everything it earned.
+- Unlocking shows a line at the bottom of the window.
+- The main menu has an **Achievements** screen: all of them in a fixed order, the unlocked
+  ones with name and reason, the others as "???" so nothing is given away.
+- Names and reasons are translated (`crates/domain_i18n/src/messages.rs`).
+
 ## Built
 
 | Achievement | Earned when |

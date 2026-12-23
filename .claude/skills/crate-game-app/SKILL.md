@@ -20,9 +20,11 @@ it. It contains **no rules of evolution**.
 | `crates/game_app/src/shell/mod.rs` | `Shell`: which `Screen` is open. `UiAction` in, `Effect`s out (`Shell::apply`). `Notice`. |
 | `crates/game_app/src/shell/form.rs` | `SetupForm`: the new-experiment settings in whole steps, limits, `config()`. |
 | `crates/game_app/src/shell/rows.rs` | `Shell::panel()`: what each screen shows as `Row`s (title, text, button, stepper). |
-| `crates/game_app/src/shell/creator.rs` | `Creator`: draft, `Tool`, press / drag / release. |
+| `crates/game_app/src/shell/creator.rs` | `Creator`: draft, `Tool`, the name being edited, press / drag / release, `load`. |
+| `crates/game_app/src/shell/notice.rs` | `Notice` (one-line messages), `flaw_text`, the reserved built-in habitat names. |
+| `crates/game_app/src/shell/awards.rs` | The achievements screen; achievement -> title and text. |
 | `crates/game_app/src/texts.rs` | HUD texts: counters, census, inspector, fast-forward, compass heading. |
-| `crates/game_app/src/session.rs` | Save / load of the lab and of habitats through the library. |
+| `crates/game_app/src/session.rs` | Save / load of the lab and of habitats through the library; `unlock` for achievements. |
 
 ## Bevy side (thin)
 
@@ -35,7 +37,8 @@ it. It contains **no rules of evolution**.
 | `crates/game_app/src/plugins/effects.rs` | Carries out `Effect`s: start, load, save, settings, quit. |
 | `crates/game_app/src/plugins/playback.rs` | Fixed-rate ticking, keys (Space, 1-5, 6), fast-forward. |
 | `crates/game_app/src/plugins/creator.rs` | Mouse press / drag / release for the creator. |
-| `crates/game_app/src/plugins/view.rs` | Camera, the stage (habitat or draft), Evoly sprites, selection by click. |
+| `crates/game_app/src/plugins/awards.rs` | Checks the chronicle once per generation, announces unlocks. |
+| `crates/game_app/src/plugins/view.rs` | Camera and its `framing` (the creator canvas sits below the tool bar), the stage (habitat or draft), Evoly sprites, selection by click. |
 | `crates/game_app/src/plugins/hud.rs` | Four text blocks (`Slot`) fed by `texts.rs`. |
 | `crates/game_app/src/plugins/screenshot.rs` | `--screenshot FILE`: capture the window, then exit. |
 
@@ -57,7 +60,7 @@ cargo run -p game_app -- --start lab --screenshot /tmp/shot.png   # capture afte
 ```
 
 The window never exits by itself. To check rendering non-interactively use `--screenshot` and
-read the PNG; `--start menu|setup|load|lab|creator`, `--locale en|de` and `--data-dir DIR`
+read the PNG; `--start menu|setup|load|lab|creator|habitats|achievements`, `--locale en|de` and `--data-dir DIR`
 select what is captured. OS-level screen capture is usually blocked for agents. Clicks and
 drags cannot be scripted yet: the systems feeding them are checked by hand.
 
@@ -94,7 +97,11 @@ drags cannot be scripted yet: the systems feeding them are checked by hand.
 - **Rendering is split from types**: `bevy_sprite` + `bevy_sprite_render`, `bevy_ui` +
   `bevy_ui_render` must all be in the feature list (root `Cargo.toml`), or the window is black.
 - **Fonts**: the default font is ASCII only. `plugins::font` selects the system monospace font
-  (`system_font_discovery` feature); use it for every `Text`.
+  (`system_font_discovery` feature); use it for every `Text`. That font has the four straight
+  arrows but **no diagonal ones** - they fall back to a colour emoji. `texts::arrow` therefore
+  builds diagonals from two straight arrows. Check a new symbol in a screenshot.
+- A bar over the canvas: do not use a camera viewport (the UI is laid out in it too). Widen
+  the projection and move the camera instead (`view::framing`).
 - `bevy_log` is not enabled: the app prints nothing. Enable the feature if you need engine logs.
 - System parameters trip `clippy::needless_pass_by_value`; plugin files carry one module-level
   `#![expect(...)]` with the reason. Add it to a new file only if the lint fires there. More

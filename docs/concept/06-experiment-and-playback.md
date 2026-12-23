@@ -29,7 +29,10 @@ headless runs; fecundity and mutation have no flags.
 
 ## Menus [built]
 
-- **Main menu**: new experiment, load experiment, habitat creator, language, quit.
+- **Main menu**: new experiment, load experiment, habitat creator, achievements, language,
+  quit; below them the version of the game.
+- **Achievements**: every achievement in a fixed order. Unlocked ones show their name and
+  what they were given for; the others show only that something is still hidden.
 - **Language**: English and German, switched in the main menu and remembered. Every text of
   the window comes from one translation table (`crates/domain_i18n/src/messages.rs`); the
   command-line output is English only.
@@ -117,8 +120,10 @@ the previous), but *replicate experiments* with different seeds can — see
   version is the workspace version that release-please maintains
   (`release-please-config.json`). A file in another format is refused with a message naming
   both versions instead of being misread.
-- Files live in the platform's data folder (`rEvolution/saves`, `rEvolution/habitats`,
-  `rEvolution/settings.json`), or in the folder given with `--data-dir`.
+- Files live in `~/.rEvolution` on macOS, in `C:\Users\<name>\Saved Games\rEvolution` on
+  Windows and in `~/.local/share/rEvolution` on Linux - or in the folder given with
+  `--data-dir`. Inside: `saves/`, `habitats/`, `settings.json`, `achievements.json`. The load
+  screen names the folder.
 - `--headless N --save file.json` writes the same kind of file; it can be loaded in the game.
 
 Planned [M4]: migrating old formats instead of refusing them, settings presets, personal bests.

@@ -7,9 +7,12 @@
 
 use bevy::camera::ScalingMode;
 use bevy::prelude::*;
+use bevy::ui::ComputedNode;
+use bevy::window::PrimaryWindow;
 use domain_habitat::{Habitat, PieceKind, STANDARD_HEIGHT, STANDARD_WIDTH};
 use domain_math::{Rect as Area, Vec2 as Point};
 
+use super::menu::MenuRoot;
 use super::pointer::Pointer;
 use crate::lab::{Lab, Playback};
 use crate::shell::{Screen, Shell};
@@ -98,7 +101,7 @@ fn habitat_stage(habitat: &Habitat) -> Vec<(Layer, Area)> {
 /// Every rectangle to draw for the current screen, back to front.
 pub(crate) fn stage(shell: &Shell, lab: Option<&Lab>) -> Vec<(Layer, Area)> {
     match shell.screen {
-        Screen::Creator | Screen::HabitatNameDialog => {
+        Screen::Creator | Screen::HabitatNameDialog | Screen::HabitatList => {
             let creator = &shell.creator;
             let mut stage = vec![(Layer::Ground, creator.draft.bounds())];
             stage.extend(
@@ -110,7 +113,7 @@ pub(crate) fn stage(shell: &Shell, lab: Option<&Lab>) -> Vec<(Layer, Area)> {
         Screen::Lab | Screen::Pause | Screen::SaveDialog => {
             lab.map_or_else(Vec::new, |lab| habitat_stage(lab.experiment().habitat()))
         }
-        Screen::MainMenu | Screen::Setup | Screen::Load => Vec::new(),
+        Screen::MainMenu | Screen::Setup | Screen::Load | Screen::Achievements => Vec::new(),
     }
 }
 
@@ -124,6 +127,60 @@ pub(crate) fn setup(mut commands: Commands) {
         ..OrthographicProjection::default_2d()
     };
     commands.spawn((Camera2d, Projection::Orthographic(projection)));
+}
+
+/// How the camera has to look at the habitat when a bar of height `bar` covers the top of a
+/// `width` x `height` window: the world height that must be visible, and how far the camera
+/// moves north, so that the whole habitat lies below the bar.
+pub(crate) fn framing(width: f32, height: f32, bar: f32) -> (f32, f32) {
+    if width <= 0.0 || height <= 0.0 {
+        return (STANDARD_HEIGHT, 0.0);
+    }
+    let covered = (bar / height).clamp(0.0, 0.5);
+    let needed = STANDARD_HEIGHT / (1.0 - covered);
+    let visible = needed.max(STANDARD_WIDTH * height / width);
+    (needed, covered * visible / 2.0)
+}
+
+/// Whether two world lengths differ by more than anyone could see.
+fn moved(from: f32, to: f32) -> bool {
+    (from - to).abs() > 0.01
+}
+
+/// Keeps the creator's canvas clear of its tool bar; every other screen sees the habitat centred.
+pub(crate) fn frame(
+    shell: Res<Shell>,
+    windows: Query<&Window, With<PrimaryWindow>>,
+    bars: Query<&ComputedNode, With<MenuRoot>>,
+    mut cameras: Query<(&mut Projection, &mut Transform), With<Camera2d>>,
+    mut bar: Local<f32>,
+) {
+    match shell.screen {
+        Screen::Creator => {
+            let tallest = bars.iter().map(|node| node.size().y * node.inverse_scale_factor());
+            *bar = tallest.fold(0.0, f32::max);
+        }
+        // The dialogs opened from the creator keep its framing.
+        Screen::HabitatNameDialog | Screen::HabitatList => {}
+        _ => *bar = 0.0,
+    }
+    let Ok(window) = windows.single() else { return };
+    let (min_height, north) = framing(window.width(), window.height(), *bar);
+    for (mut projection, mut transform) in &mut cameras {
+        let framed = matches!(
+            projection.as_ref(),
+            Projection::Orthographic(lens) if matches!(
+                lens.scaling_mode,
+                ScalingMode::AutoMin { min_height: current, .. } if !moved(current, min_height)
+            )
+        );
+        if !framed && let Projection::Orthographic(lens) = projection.as_mut() {
+            lens.scaling_mode = ScalingMode::AutoMin { min_width: STANDARD_WIDTH, min_height };
+        }
+        if moved(transform.translation.y, north) {
+            transform.translation.y = north;
+        }
+    }
 }
 
 /// Redraws the habitat whenever the rectangles to show have changed.
@@ -252,9 +309,31 @@ mod tests {
     }
 
     #[test]
+    fn the_camera_frames_the_habitat_below_a_bar() {
+        assert_eq!(framing(1600.0, 900.0, 0.0), (900.0, 0.0), "no bar: the habitat is centred");
+        let (visible, north) = framing(1600.0, 900.0, 180.0);
+        assert!((visible - 1125.0).abs() < 0.01, "a fifth is covered, so more is shown: {visible}");
+        // The bar covers the top fifth of what is visible; its lower edge is the habitat's north edge.
+        let bar_bottom = north + visible / 2.0 - visible / 5.0;
+        assert!(
+            (bar_bottom - 450.0).abs() < 0.01,
+            "the habitat ends where the bar ends: {bar_bottom}"
+        );
+        let (tall_visible, tall_north) = framing(800.0, 900.0, 90.0);
+        assert!((tall_visible - 1000.0).abs() < 0.01, "what a narrow window needs: {tall_visible}");
+        assert!(
+            (tall_north - 90.0).abs() < 0.01,
+            "a narrow window shows 1800 units, a tenth of them under the bar: {tall_north}"
+        );
+        assert_eq!(framing(0.0, 0.0, 50.0), (900.0, 0.0), "a window without a size is left alone");
+        let (capped, _) = framing(1600.0, 900.0, 5000.0);
+        assert!((capped - 1800.0).abs() < 0.01, "a bar never takes more than half: {capped}");
+    }
+
+    #[test]
     fn menus_show_no_habitat() {
         let lab = Lab::new(1, ExperimentConfig::default());
-        for screen in [Screen::MainMenu, Screen::Setup, Screen::Load] {
+        for screen in [Screen::MainMenu, Screen::Setup, Screen::Load, Screen::Achievements] {
             assert!(stage(&shell(screen), Some(&lab)).is_empty(), "{screen:?} is a plain menu");
         }
         assert!(stage(&shell(Screen::Lab), None).is_empty(), "no experiment, nothing to draw");

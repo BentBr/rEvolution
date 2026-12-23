@@ -1,6 +1,7 @@
 //! Bevy plugins. Systems stay thin: they move data between ECS and the pure
 //! modules (`lab`, `shell`, `texts`, `session`), which carry the unit tests.
 
+pub(crate) mod awards;
 pub(crate) mod creator;
 pub(crate) mod effects;
 pub(crate) mod hud;
@@ -40,7 +41,9 @@ pub(crate) fn plugin(app: &mut App) {
                     .chain()
                     .run_if(playback::playing),
                 effects::perform,
+                awards::record,
                 menu::render,
+                view::frame,
                 view::draw_stage,
                 view::sync,
                 hud::refresh,

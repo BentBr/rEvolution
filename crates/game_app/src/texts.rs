@@ -42,6 +42,35 @@ pub(crate) fn heading(thrust: Vec2) -> Msg {
     }
 }
 
+/// Arrows pointing where a thrust goes, as drawn on screen; a dot for standing still.
+///
+/// Always two characters wide so columns line up. A diagonal is two straight arrows:
+/// the system fonts have no diagonal ones and would fall back to an emoji.
+pub(crate) fn arrow(thrust: Vec2) -> &'static str {
+    match heading(thrust) {
+        Msg::HeadingN => "↑ ",
+        Msg::HeadingNE => "↑→",
+        Msg::HeadingE => "→ ",
+        Msg::HeadingSE => "↓→",
+        Msg::HeadingS => "↓ ",
+        Msg::HeadingSW => "↓←",
+        Msg::HeadingW => "← ",
+        Msg::HeadingNW => "↑←",
+        _ => "· ",
+    }
+}
+
+/// One axis of a motor gene across a group: an arrow for where the average points, and
+/// the average and range as strengths in that direction.
+fn axis_line(spread: Spread, forward: &str, backward: &str, locale: Locale) -> String {
+    let (arrow, mean, low, high) = if spread.mean < 0.0 {
+        (backward, -spread.mean, -spread.max, -spread.min)
+    } else {
+        (forward, spread.mean, spread.min, spread.max)
+    };
+    Msg::TraitLine.with(locale, &[arrow, &number(mean), &number(low), &number(high)])
+}
+
 /// The counters: generation, population, last and best result, totals, the goal.
 pub(crate) fn stats(lab: &Lab, playback: Playback, locale: Locale) -> String {
     let generation = lab.generation();
@@ -123,12 +152,9 @@ fn census_lines(census: &Census, locale: Locale) -> Vec<String> {
             locale,
             &[
                 &index.saturating_add(1).to_string(),
-                &number(locus.east.mean),
-                &number(locus.east.min),
-                &number(locus.east.max),
-                &number(locus.north.mean),
-                &number(locus.north.min),
-                &number(locus.north.max),
+                arrow(Vec2::new(locus.east.mean, locus.north.mean)),
+                &axis_line(locus.east, "→", "←", locale),
+                &axis_line(locus.north, "↑", "↓", locale),
                 &percent(locus.share.mean),
             ],
         )
@@ -178,7 +204,11 @@ pub(crate) fn inspector(lab: &Lab, locale: Locale) -> String {
             &[
                 &action.gene_index.saturating_add(1).to_string(),
                 &genome.motor().len().to_string(),
-                heading(action.thrust).text(locale),
+                &format!(
+                    "{} {}",
+                    arrow(action.thrust).trim_end(),
+                    heading(action.thrust).text(locale)
+                ),
                 &number(action.pace),
             ],
         ),
@@ -205,6 +235,7 @@ pub(crate) fn inspector(lab: &Lab, locale: Locale) -> String {
                 &number(gene.north.get()),
                 &number(gene.south.get()),
                 &percent(genome.span_share(locus)),
+                arrow(gene.thrust()),
             ],
         )
     }));
@@ -299,9 +330,16 @@ mod tests {
         let before = census(&lab, Locale::En);
         assert!(before.starts_with("Population now"), "population block first: {before}");
         assert!(
-            before.contains("vigor ") && before.contains("gene 4: east "),
+            before.contains("vigor ") && before.contains("gene 4 "),
             "traits and all four loci: {before}"
         );
+        let locus = before.lines().find(|line| line.starts_with("gene 1 ")).unwrap_or_default();
+        assert!(
+            (locus.contains("→ ") || locus.contains("← "))
+                && (locus.contains("↑ ") || locus.contains("↓ ")),
+            "each axis is shown as an arrow: {locus}"
+        );
+        assert!(!before.contains("east") && !before.contains("north"), "no words for it: {before}");
         assert!(
             before.ends_with("Survivors of the last generation: none"),
             "nobody culled yet: {before}"
@@ -345,6 +383,16 @@ mod tests {
             "traits: {text}"
         );
         assert_eq!(text.matches("% of life").count(), 4, "one line per motor gene: {text}");
+        let gene =
+            lines.iter().find(|line| line.starts_with("> gene")).copied().unwrap_or_default();
+        for direction in ["← ", "→ ", "↑ ", "↓ "] {
+            assert!(gene.contains(direction), "{direction} is shown with its strength: {gene}");
+        }
+        let thrust = lab.selected().map(|(_, evoly)| evoly.genome().motor()[0].thrust()).unwrap();
+        assert!(
+            lines[3].contains(&format!("heading {} ", arrow(thrust).trim_end())),
+            "the current heading as an arrow: {text}"
+        );
         assert_eq!(
             text.matches("> gene").count(),
             1,
@@ -385,5 +433,51 @@ mod tests {
         for (x, y, expected) in cases {
             assert_eq!(heading(Vec2::new(x, y)), expected, "thrust ({x}, {y})");
         }
+    }
+
+    #[test]
+    fn arrows_point_where_the_thrust_goes() {
+        let cases = [
+            (0.0, 0.0, "· "),
+            (1.0, 0.0, "→ "),
+            (-0.5, 0.1, "← "),
+            (0.0, 0.8, "↑ "),
+            (0.1, -0.9, "↓ "),
+            (0.5, 0.5, "↑→"),
+            (-0.5, 0.6, "↑←"),
+            (0.7, -0.6, "↓→"),
+            (-0.3, -0.3, "↓←"),
+        ];
+        for (x, y, expected) in cases {
+            let shown = arrow(Vec2::new(x, y));
+            assert_eq!(shown, expected, "thrust ({x}, {y})");
+            assert_eq!(shown.chars().count(), 2, "always two characters wide: {shown:?}");
+            assert!(
+                shown.chars().all(|sign| "↑↓←→· ".contains(sign)),
+                "only signs the system fonts have: {shown:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn an_axis_points_where_the_average_goes_and_gives_strengths_in_that_direction() {
+        let eastward = Spread { min: 0.5, mean: 0.63, max: 0.72 };
+        assert_eq!(
+            axis_line(eastward, "→", "←", Locale::En),
+            "→ 0.63 (0.50 - 0.72)",
+            "a positive average keeps its numbers"
+        );
+        let southward = Spread { min: -0.62, mean: -0.55, max: -0.47 };
+        assert_eq!(
+            axis_line(southward, "↑", "↓", Locale::En),
+            "↓ 0.55 (0.47 - 0.62)",
+            "a negative average turns the arrow and the range around"
+        );
+        let mixed = Spread { min: -0.14, mean: -0.02, max: 0.06 };
+        assert_eq!(
+            axis_line(mixed, "→", "←", Locale::En),
+            "← 0.02 (-0.06 - 0.14)",
+            "a range across zero keeps the sign of those going the other way"
+        );
     }
 }
