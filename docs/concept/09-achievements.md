@@ -84,6 +84,7 @@ fast-forward is announced when it ends.
 |---|---|---|
 | **Carrying Capacity** | The population first fills the habitat completely. | — |
 | **Living Fossil** | 1 000 total-adaptation generations in a row. | — |
+| **Cosmopolitan** | Total adaptation (100 % survival) reached in every built-in habitat. | career across experiments |
 | **The Big Five** | Five extinctions in one experiment — and total adaptation afterwards. | — |
 
 ### Survival against the odds

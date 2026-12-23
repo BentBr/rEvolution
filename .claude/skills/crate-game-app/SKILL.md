@@ -16,16 +16,16 @@ it. It contains **no rules of evolution**.
 |---|---|
 | `crates/game_app/src/cli.rs` | Argument parsing -> `Options`. `--seed <SEED>` is text (`seed_from_text`) and sets `seed_given`. |
 | `crates/game_app/src/headless.rs` | `--headless N`: fast-forward, print chronicle, optional `--until-adapted` (stop when all survive) and `--save`. |
-| `crates/game_app/src/lab.rs` | `Lab` (experiment + generation on screen + census + selection), `Playback`, `Speed`; `tick`, `advance` (holds still while the question for a number is open), `skip`, `restore`, `select_at`. |
+| `crates/game_app/src/lab.rs` | `Lab` (experiment + generation on screen + census + selection), `Playback`, `Speed`; `tick`, `advance` (holds still while the question for a number is open), `skip`, `restore`, `select_at`. Speeds: 1x 3x 5x 10x 20x (keys 1-5), 50x and 100x (keys 8, 9; 6 and 7 fast-forward). |
 | `crates/game_app/src/shell/mod.rs` | `Shell`: its state and `Shell::apply` (`UiAction` in, `Effect`s out). |
 | `crates/game_app/src/shell/action.rs` | `Screen`, `UiAction`, `Copied`, `Effect`. |
 | `crates/game_app/src/shell/moves.rs` | Moving between screens: `open`, `cancel`, `confirm`, and the keys that are text (`text_action`). |
-| `crates/game_app/src/shell/form.rs` | `SetupForm`: the new-experiment settings in whole steps (`adjust`; the seed is not stepped), `config()`, `Refused`. |
-| `crates/game_app/src/shell/entry.rs` | What the form takes when typed: limits (`range`), `enter` takes a value or refuses it, `reseed`. |
+| `crates/game_app/src/shell/form.rs` | `SetupForm`: the new-experiment settings in whole steps (`adjust`; the seed is not stepped), `config()`, `Refused`. Percentages (`growth`, `rate`, `step`, `loss`, `speed`, `slow`) are kept in hundredths of a percent; `loss_on`/`slow_on` are the two switches - a value counts only while its switch is on. |
+| `crates/game_app/src/shell/entry.rs` | What the form takes when typed: limits (`range`), `enter` takes a value or refuses it, `reseed`. `is_share`, `written`, `hundredths`: percentages take a whole number or two decimals (point or comma). `is_on`, `toggle`, `settle`: the switches. |
 | `crates/game_app/src/shell/typing.rs` | Typing into the setup form: `Editing` (`field: None` is the settings code), `Shell::edit`, `edit_code`, `type_value`, `erase_value`, `commit` (refused: a `Notice`, and the value stays open); `setup_action` (adjust, edit, `Reseed`, `Copy`, start, pick habitat) and the code box `code_entry` (`Row::Entry`). |
-| `crates/game_app/src/shell/code.rs` | The settings code: `code(config)` writes every setting as one base64 string (own base64, version prefix `1`), `form(code, customs)` reads it back through `SetupForm::enter` or says why not (`BadCode`). A custom habitat travels by name and must be saved locally. |
+| `crates/game_app/src/shell/code.rs` | The settings code: `code(config)` writes every setting as one base64 string (own base64, version prefix `1`), `form(code, customs)` reads it back through `SetupForm::enter` or says why not (`BadCode`). A custom habitat travels by name and must be saved locally. Version prefix is now `2` (three more lines: deletion, top speed, refuge slow-down; decimals with a comma because the point parts the lines); a code with prefix `1` is still read. |
 | `crates/game_app/src/shell/overview.rs` | `value`: one setting of a running experiment as text; `experiment_settings`: the read-only `Screen::ExperimentSettings` (`Row::Facts`) with the buttons that copy the seed and the settings code (`UiAction::Copy` -> `Effect::Copy`, `Notice::Copied`). |
-| `crates/game_app/src/shell/field.rs` | `Field` (one line of the form), its label and tooltip text, `Step`, names of the built-in habitats. |
+| `crates/game_app/src/shell/field.rs` | `Field` (one line of the form), its label and tooltip text, `Step`, names of the built-in habitats. `Switch` (`Deletion`, `RefugeSlow`) and `Field::switch`: a line that is shown only while its switch is on (`Row::Check`, `UiAction::Toggle`). |
 | `crates/game_app/src/shell/panel.rs` | What a screen is made of: `Panel`, `Layout`, `Row`, `Card`, `Picture`. |
 | `crates/game_app/src/shell/credits.rs` | The credits screen; its tests keep it and `CREDITS.md` complete (`credits` skill). The address of the repository (`REPOSITORY`) is a button: `UiAction::OpenRepository` -> `Effect::OpenLink`, opened with the system's browser command in `plugins/effects.rs`. |
 | `crates/game_app/src/shell/rows.rs` | `Shell::panel()`: what each screen shows as `Row`s (title, text, group heading, button, stepper with its tooltip `hint`, card, progress) and in which `Layout`. The main menu's achievements button carries the count ("3/23"). |
@@ -50,7 +50,7 @@ it. It contains **no rules of evolution**.
 | `crates/game_app/src/plugins/menu.rs` | Redraws the panel when it changed; hit-tests `Clickable`s and colours them on hover; keys -> `UiAction`; Cmd/Ctrl+V while typing pastes the clipboard (`arboard`) as `UiAction::Type` per character. |
 | `crates/game_app/src/plugins/theme.rs` | Colours, radii, `Fonts` (a `latin` and a `wide` set; `follow_language` switches every text when `is_wide(locale)` changes, except those marked `KeepFont`), `Icon`, `UiScale` for the window size. |
 | `crates/game_app/src/plugins/widgets.rs` | Buttons, progress bars; `look`: icon and main action of a `UiAction`. |
-| `crates/game_app/src/plugins/stepper.rs` | The stepper widget of the setup form; the seed's has one button, the die (`UiAction::Reseed`). |
+| `crates/game_app/src/plugins/stepper.rs` | The stepper widget of the setup form; the seed's has one button, the die (`UiAction::Reseed`). `check`: the checkbox of a `Row::Check`. |
 | `crates/game_app/src/plugins/cards.rs` | Habitat, badge and list cards. |
 | `crates/game_app/src/plugins/screens.rs` | One layout per `Layout`: page, dialog, top bar. |
 | `crates/game_app/src/plugins/opening.rs` | Main menu and setup screen. |

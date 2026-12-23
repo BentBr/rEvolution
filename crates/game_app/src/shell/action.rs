@@ -7,7 +7,7 @@ use domain_habitat::Habitat;
 use domain_i18n::Locale;
 use infra_persistence::DisplayMode;
 
-use super::{Dial, Field, Step, Tool};
+use super::{Dial, Field, Step, Switch, Tool};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub(crate) enum Screen {
@@ -46,6 +46,8 @@ pub(crate) enum UiAction {
     EditCode,
     /// Give the setup form another random seed.
     Reseed,
+    /// Switch something of the setup form on or off.
+    Toggle(Switch),
     /// Put something of the running experiment on the clipboard.
     Copy(Copied),
     Start,

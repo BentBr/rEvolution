@@ -1,4 +1,5 @@
-//! A line of the setup form: a name, its value, and the buttons that change it.
+//! The lines of the setup form: a name, its value and the buttons that change it,
+//! or a box that is ticked or not.
 
 use bevy::ecs::hierarchy::ChildSpawnerCommands;
 use bevy::prelude::*;
@@ -6,8 +7,39 @@ use bevy::prelude::*;
 use super::menu::Clickable;
 use super::theme::{ABYSS, EVOLY, Icon, LIFT, RADIUS_CONTROL, SHELL};
 use super::tooltip::Hint;
-use super::widgets::{Kit, Tone, VALUE_WIDTH, icon_button, line, rounded, words};
+use super::widgets::{Kit, Tone, VALUE_WIDTH, icon, icon_button, line, rounded, words};
 use crate::shell::UiAction;
+
+/// Something that is on or off: a box, ticked while it is on, and what it stands
+/// for. A click anywhere on the line switches it over.
+pub(crate) fn check(
+    parent: &mut ChildSpawnerCommands,
+    kit: &Kit,
+    (label, hint): (&str, &str),
+    on: bool,
+    action: UiAction,
+) {
+    let row = Node { min_height: Val::Px(44.0), ..line(12.0) };
+    parent.spawn((row, Hint(hint.to_owned()))).with_children(|row| {
+        let (rest, hover) = if on { (EVOLY, EVOLY) } else { (ABYSS, LIFT) };
+        let frame = Node {
+            width: Val::Px(26.0),
+            height: Val::Px(26.0),
+            flex_shrink: 0.0,
+            justify_content: JustifyContent::Center,
+            align_items: AlignItems::Center,
+            border_radius: rounded(7.0),
+            ..default()
+        };
+        row.spawn((Clickable::new(action, rest, hover), frame, BackgroundColor(rest)))
+            .with_children(|frame| {
+                if on {
+                    frame.spawn(icon(kit, Icon::Check, 18.0, ABYSS));
+                }
+            });
+        row.spawn(words(label, kit.fonts.text(16.0), SHELL));
+    });
+}
 
 /// A labelled value with "less" and "more" to either side; the line explains itself
 /// in a tooltip.

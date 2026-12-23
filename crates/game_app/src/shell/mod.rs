@@ -30,7 +30,7 @@ use bevy::prelude::Resource;
 pub(crate) use creator::{Creator, Tool};
 use domain_experiment::ExperimentConfig;
 use domain_i18n::Locale;
-pub(crate) use field::{Field, Step, preset_name};
+pub(crate) use field::{Field, Step, Switch, preset_name};
 pub(crate) use form::SetupForm;
 use infra_persistence::{Career, SaveSummary, SavedHabitat, Settings, Unlocked};
 pub(crate) use notice::{Notice, flaw_text};
@@ -125,6 +125,7 @@ impl Shell {
             | UiAction::Edit(_)
             | UiAction::EditCode
             | UiAction::Reseed
+            | UiAction::Toggle(_)
             | UiAction::Copy(_)
             | UiAction::Start
             | UiAction::PickHabitat(_) => self.setup_action(action),

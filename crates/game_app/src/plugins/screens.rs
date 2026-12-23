@@ -8,7 +8,7 @@ use super::controls::{choice, entry, facts, languages, slider};
 use super::menu::MenuRoot;
 use super::opening::{main_menu, setup};
 use super::scroll::PageBody;
-use super::stepper::stepper;
+use super::stepper::{check, stepper};
 use super::theme::{ABYSS, EVOLY, HULL, Icon, MIST, RADIUS_PANEL, SHELL, VEIL};
 use super::widgets::{
     Kit, Shape, Tone, button, column, icon_button, line, look, progress, rounded, words,
@@ -52,6 +52,9 @@ pub(crate) fn plain(parent: &mut ChildSpawnerCommands, kit: &Kit, row: &Row, ton
         }
         Row::Stepper { label, value, down, up, hint, edit, typing } => {
             stepper(parent, kit, (label, value, hint), (*down, *up), (*edit, *typing));
+        }
+        Row::Check { label, on, action, hint } => {
+            check(parent, kit, (label, hint), *on, *action);
         }
         Row::Facts(pairs) => facts(parent, kit, pairs),
         Row::Entry { label, value, edit, typing } => {

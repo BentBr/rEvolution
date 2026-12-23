@@ -32,6 +32,9 @@ pub struct Lifecycle {
     pub stride: f32,
     /// How many ticks of its life an Evoly lasts in tar pits: with this many it dies.
     pub tar_ticks: u32,
+    /// The share of its pace an Evoly keeps inside the refuge: `1.0` moves on as
+    /// before, `0.0` stops where it arrives.
+    pub refuge_pace: f32,
 }
 
 /// One living individual: its inherited genome plus this lifespan's state.
@@ -88,10 +91,11 @@ impl Evoly {
         let thrust = self.genome.motor().get(gene_index).map_or(Vec2::ZERO, |gene| gene.thrust());
         let impeded = habitat.impedes(self.position);
         let drag = self.genome.temperament().vigor.get().mul_add(-VIGOR_DRAG, 1.0);
+        let calm = if habitat.shelters(self.position) { lifecycle.refuge_pace } else { 1.0 };
         Action {
             gene_index,
             thrust,
-            pace: lifecycle.stride * drag * habitat.pace_factor(self.position),
+            pace: lifecycle.stride * drag * habitat.pace_factor(self.position) * calm,
             impeded,
         }
     }
@@ -277,7 +281,8 @@ mod tests {
 
     use super::*;
 
-    const LIFECYCLE: Lifecycle = Lifecycle { lifespan_ticks: 300, stride: 6.0, tar_ticks: 60 };
+    const LIFECYCLE: Lifecycle =
+        Lifecycle { lifespan_ticks: 300, stride: 6.0, tar_ticks: 60, refuge_pace: 1.0 };
 
     fn walker(west: f32, east: f32, vigor: f32) -> Genome {
         let gene = MotorGene {
@@ -574,5 +579,37 @@ mod tests {
         assert_eq!(resumed, stepped, "also when it takes over mid-lifespan");
         resumed.run_to_end(&habitat);
         assert_eq!(resumed, stepped, "and running a finished generation changes nothing");
+    }
+
+    #[test]
+    fn the_refuge_slows_an_evoly_down_only_once_it_is_inside() {
+        let habitat = HabitatId::OpenPlain.build();
+        let live = |refuge_pace: f32, ticks: u32| {
+            let lifecycle = Lifecycle { refuge_pace, ..LIFECYCLE };
+            let genomes = vec![walker(0.0, 1.0, 0.0)];
+            let mut generation =
+                Generation::spawn(genomes, &habitat, lifecycle, &mut Prng::from_seed(1));
+            for _ in 0..ticks {
+                generation.step(&habitat);
+            }
+            generation.evolies()[0].clone()
+        };
+        let arrival = live(1.0, 300).arrival_tick().expect("the runner arrives");
+        for refuge_pace in [0.5, 0.0] {
+            let slowed = live(refuge_pace, 300);
+            assert_eq!(slowed.arrival_tick(), Some(arrival), "{refuge_pace}: it arrives as before");
+            assert_eq!(
+                live(refuge_pace, arrival).position(),
+                live(1.0, arrival).position(),
+                "{refuge_pace}: outside the refuge nothing is slowed"
+            );
+        }
+        let (free, half, held) =
+            (live(1.0, arrival + 10), live(0.5, arrival + 10), live(0.0, arrival + 10));
+        let entry = live(1.0, arrival + 1).position().x;
+        assert!((held.position().x - entry).abs() < 1e-3, "at 0 it stays where it came in");
+        let (covered, halved) = (free.position().x - entry, half.position().x - entry);
+        assert!(covered > 1.0, "at full pace it moves on: {covered}");
+        assert!((halved - covered / 2.0).abs() < 1e-2, "at half pace half as far: {halved}");
     }
 }

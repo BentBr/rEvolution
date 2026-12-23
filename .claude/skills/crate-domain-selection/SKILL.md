@@ -20,6 +20,10 @@ remainder   = target % survivors
 brood(rank) = base + 1 for the `remainder` fittest, else base
 ```
 
+A mutating child is `parent.mutated(mutation).grown(growth).pruned(deletion)` - in that
+order, which is the order of the random draws. `Reproduction::deletion` is the chance to
+lose a gene (0 = off, draws nothing).
+
 `offspring(parents, rules, prng)`: per parent, the first child is `parent.mutated(..)`, the
 second (`HEIR`) is its **heir** (exact clone), every further child mutates again. `parents` must already be ranked fittest first -
 `domain_simulation` delivers them that way.

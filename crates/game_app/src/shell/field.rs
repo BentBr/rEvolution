@@ -19,12 +19,34 @@ pub(crate) enum Field {
     MutationRate,
     MutationStep,
     Ancestry,
+    DeletionChance,
+    TopSpeed,
+    RefugeSlow,
+}
+
+/// Something of the form that is on or off. While it is off, the line it belongs
+/// to is not shown.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Switch {
+    /// Whether children can lose a motor gene.
+    Deletion,
+    /// Whether Evolies slow down inside the refuge.
+    RefugeSlow,
+}
+
+impl Switch {
+    pub(crate) const fn label(self) -> Msg {
+        match self {
+            Self::Deletion => Msg::CheckDeletion,
+            Self::RefugeSlow => Msg::CheckRefugeSlow,
+        }
+    }
 }
 
 impl Field {
     /// Every line, in the order of the enum. Only the tests need the whole list.
     #[cfg(test)]
-    pub(crate) const ALL: [Self; 13] = [
+    pub(crate) const ALL: [Self; 16] = [
         Self::Habitat,
         Self::Seed,
         Self::Founders,
@@ -38,7 +60,19 @@ impl Field {
         Self::MutationRate,
         Self::MutationStep,
         Self::Ancestry,
+        Self::DeletionChance,
+        Self::TopSpeed,
+        Self::RefugeSlow,
     ];
+
+    /// What switches this line on and off, if anything does.
+    pub(crate) const fn switch(self) -> Option<Switch> {
+        match self {
+            Self::DeletionChance => Some(Switch::Deletion),
+            Self::RefugeSlow => Some(Switch::RefugeSlow),
+            _ => None,
+        }
+    }
 
     pub(crate) const fn label(self) -> Msg {
         match self {
@@ -55,6 +89,9 @@ impl Field {
             Self::MutationRate => Msg::FieldMutationRate,
             Self::MutationStep => Msg::FieldMutationStep,
             Self::Ancestry => Msg::FieldAncestry,
+            Self::DeletionChance => Msg::FieldDeletionChance,
+            Self::TopSpeed => Msg::FieldTopSpeed,
+            Self::RefugeSlow => Msg::FieldRefugeSlow,
         }
     }
 }
@@ -76,6 +113,9 @@ impl Field {
             Self::MutationRate => Msg::HintMutationRate,
             Self::MutationStep => Msg::HintMutationStep,
             Self::Ancestry => Msg::HintAncestry,
+            Self::DeletionChance => Msg::HintDeletionChance,
+            Self::TopSpeed => Msg::HintTopSpeed,
+            Self::RefugeSlow => Msg::HintRefugeSlow,
         }
     }
 }

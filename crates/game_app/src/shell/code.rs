@@ -14,9 +14,12 @@ use super::form::{BURSTS, SetupForm};
 use super::overview;
 
 /// The first part of every code: how the rest is to be read.
-const VERSION: &str = "1";
+const VERSION: &str = "2";
+/// How many of the [`TYPED`] lines a code of the first kind holds. It is still read.
+const TYPED_BEFORE: usize = 10;
 /// The lines of the form that are written as they are typed, in the code's order.
-const TYPED: [Field; 10] = [
+/// A percentage is written with a comma: the point parts the lines.
+const TYPED: [Field; 13] = [
     Field::Seed,
     Field::Founders,
     Field::Capacity,
@@ -27,6 +30,9 @@ const TYPED: [Field; 10] = [
     Field::Lifespan,
     Field::MutationRate,
     Field::MutationStep,
+    Field::DeletionChance,
+    Field::TopSpeed,
+    Field::RefugeSlow,
 ];
 const ANCESTRIES: [AncestryRecord; 3] =
     [AncestryRecord::Off, AncestryRecord::Note, AncestryRecord::Tree];
@@ -89,7 +95,8 @@ fn bytes(text: &str) -> Option<Vec<u8>> {
 /// The settings of `config` as a code.
 pub(crate) fn code(config: &ExperimentConfig) -> String {
     let mut parts = vec![VERSION.to_owned()];
-    parts.extend(TYPED.iter().map(|field| overview::value(config, *field, Locale::En)));
+    let typed = |field: &Field| overview::value(config, *field, Locale::En).replace('.', ",");
+    parts.extend(TYPED.iter().map(typed));
     let burst = config.reproduction.growth.burst;
     let place = |found: Option<usize>| found.unwrap_or(0).to_string();
     parts.push(place(BURSTS.iter().position(|known| *known == burst)));
@@ -110,11 +117,13 @@ pub(crate) fn form(code: &str, customs: &[SavedHabitat]) -> Result<SetupForm, Ba
     let plain = bytes(code).and_then(|raw| String::from_utf8(raw).ok());
     let plain = plain.ok_or(BadCode::Unreadable)?;
     let mut parts = plain.splitn(TYPED.len().saturating_add(4), '.');
-    if parts.next() != Some(VERSION) {
-        return Err(BadCode::Unreadable);
-    }
+    let lines = match parts.next() {
+        Some(VERSION) => TYPED.len(),
+        Some("1") => TYPED_BEFORE,
+        _ => return Err(BadCode::Unreadable),
+    };
     let mut form = SetupForm::from_config(&ExperimentConfig::default());
-    for field in TYPED {
+    for field in TYPED.into_iter().take(lines) {
         let part = parts.next().ok_or(BadCode::Unreadable)?;
         form.enter(field, part).map_err(|_| BadCode::Unreadable)?;
     }
@@ -123,6 +132,7 @@ pub(crate) fn form(code: &str, customs: &[SavedHabitat]) -> Result<SetupForm, Ba
     let ancestry = number().and_then(|index| ANCESTRIES.get(index)).ok_or(BadCode::Unreadable)?;
     form.burst = burst;
     form.ancestry = *ancestry;
+    form.settle();
     let habitat = parts.next().ok_or(BadCode::Unreadable)?;
     let presets = HabitatId::ALL.len();
     form.habitat = if let Some(name) = habitat.strip_prefix('c') {
@@ -138,6 +148,7 @@ pub(crate) fn form(code: &str, customs: &[SavedHabitat]) -> Result<SetupForm, Ba
 
 #[cfg(test)]
 mod tests {
+    use domain_experiment::Motion;
     use domain_genetics::{Burst, Growth, LocusCount, MutationConfig};
     use domain_habitat::HabitatDraft;
     use domain_selection::Reproduction;
@@ -156,8 +167,10 @@ mod tests {
                 max_brood: 3,
                 mutation: MutationConfig { rate: 0.12, step: 0.07 },
                 growth: Growth { chance: 0.03, limit: LocusCount::new(40), burst: Burst::UpTo(3) },
+                deletion: 0.0025,
             },
             ancestry: AncestryRecord::Tree,
+            motion: Motion { speed: 1.5, refuge_pace: 0.25 },
         }
     }
 
@@ -230,5 +243,21 @@ mod tests {
         }
         let fine = base64(b"1.1.100.100.4.4.4.5.20.10.5.0.1.p0");
         assert!(form(&fine, &[]).is_ok(), "while a well-formed one is taken: {fine}");
+    }
+
+    #[test]
+    fn a_code_of_the_first_kind_is_still_read() {
+        // "1.<seed>.<founders>.<capacity>.<brood>.<loci>.<limit>.<growth>.<lifespan>.<rate>.<step>.<burst>.<ancestry>.<habitat>"
+        let old = base64(b"1.00000000A1.40.300.3.6.40.3.25.12.7.3.2.p3");
+        let config = form(&old, &[]).expect("a code of the first kind").config(&[]);
+        assert_eq!(config.founders, 40, "its lines are taken over");
+        assert_eq!(config.habitat, HabitatId::Chicane.into(), "its habitat too");
+        assert!((config.reproduction.mutation.step - 0.07).abs() < 1e-6, "whole percent then");
+        assert_eq!(config.motion, Motion::default(), "what it did not know stays standard");
+        assert!(config.reproduction.deletion.abs() < f32::EPSILON, "and off");
+        let new = code(&tuned());
+        let plain = String::from_utf8(bytes(&new).unwrap()).unwrap();
+        assert!(plain.starts_with("2."), "a new code says so: {plain}");
+        assert!(plain.contains(".0,25.150.75."), "decimals with a comma, the point parts: {plain}");
     }
 }

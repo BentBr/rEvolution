@@ -3,11 +3,14 @@
 use domain_i18n::Msg;
 
 use super::code::BadCode;
+use super::entry::is_share;
 use super::form::Refused;
 use super::{Copied, Effect, Field, Notice, Row, Screen, Shell, UiAction, code};
 
 /// The longest number the form takes: its largest value has four digits.
 const MAX_DIGITS: usize = 4;
+/// The longest percentage: "100.00".
+const MAX_SHARE: usize = 6;
 /// The longest settings code taken: far more than one with a long habitat name has.
 const MAX_CODE: usize = 400;
 
@@ -26,12 +29,14 @@ impl Editing {
         match self.field {
             None => MAX_CODE,
             Some(Field::Seed) => domain_experiment::SEED_LENGTH,
+            Some(field) if is_share(field) => MAX_SHARE,
             Some(_) => MAX_DIGITS,
         }
     }
 
     /// The character as this field takes it, if it takes it at all: digits for a
-    /// number, letters and digits for a seed.
+    /// number - with a point or a comma for a percentage -, letters and digits for a
+    /// seed.
     fn accepted(&self, character: char) -> Option<char> {
         match self.field {
             // Base64 tells capitals from small letters.
@@ -39,6 +44,9 @@ impl Editing {
                 .then_some(character),
             Some(Field::Seed) => {
                 character.is_ascii_alphanumeric().then(|| character.to_ascii_uppercase())
+            }
+            Some(field) if is_share(field) => {
+                (character.is_ascii_digit() || ".,".contains(character)).then_some(character)
             }
             Some(_) => character.is_ascii_digit().then_some(character),
         }
@@ -89,6 +97,12 @@ impl Shell {
                 Vec::new()
             }
             UiAction::Reseed if self.screen == Screen::Setup => vec![Effect::NewSeed],
+            UiAction::Toggle(switch) => {
+                if self.screen == Screen::Setup {
+                    self.form.toggle(switch);
+                }
+                Vec::new()
+            }
             UiAction::Copy(what) => self.running.as_ref().map_or_else(Vec::new, |config| {
                 self.notice = Some(Notice::Copied);
                 vec![Effect::Copy(match what {
@@ -251,7 +265,7 @@ mod tests {
             shell.apply(UiAction::Cancel);
         }
         let text = Notice::OutOfRange(Field::Founders, 10, 1000).text(Locale::En);
-        assert_eq!(text, "Founders: a whole number from 10 to 1000", "the player is told");
+        assert_eq!(text, "Founders: a number from 10 to 1000", "the player is told");
     }
 
     #[test]

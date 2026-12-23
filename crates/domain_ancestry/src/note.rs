@@ -25,6 +25,10 @@ pub struct Ancestry {
     /// genes then no longer line up, so `changed_genes` stays empty.
     #[serde(default)]
     gained: u8,
+    /// How many fewer motor genes than the parent it has (gene deletion). The
+    /// genes then no longer line up either.
+    #[serde(default)]
+    lost: u8,
 }
 
 impl Ancestry {
@@ -37,6 +41,7 @@ impl Ancestry {
         changed_genes: 0,
         changed_temperament: false,
         gained: 0,
+        lost: 0,
     };
 
     /// The founder with this 1-based `number`: the start of a line.
@@ -50,7 +55,9 @@ impl Ancestry {
     pub fn child(self, parent: &Genome, child: &Genome) -> Self {
         let longer = child.motor().len().saturating_sub(parent.motor().len());
         let gained = u8::try_from(longer).unwrap_or(u8::MAX);
-        let aligned = if gained == 0 { parent.motor() } else { &[] };
+        let shorter = parent.motor().len().saturating_sub(child.motor().len());
+        let lost = u8::try_from(shorter).unwrap_or(u8::MAX);
+        let aligned = if gained == 0 && lost == 0 { parent.motor() } else { &[] };
         let changed_genes = aligned
             .iter()
             .zip(child.motor())
@@ -60,7 +67,8 @@ impl Ancestry {
             .filter_map(|locus| 1_u128.checked_shl(locus))
             .fold(0, |mask, bit| mask | bit);
         let changed_temperament = parent.temperament() != child.temperament();
-        let mutated = u32::from(changed_genes != 0 || changed_temperament || gained != 0);
+        let resized = gained != 0 || lost != 0;
+        let mutated = u32::from(changed_genes != 0 || changed_temperament || resized);
         Self {
             founder: self.founder,
             generations: self.generations.saturating_add(1),
@@ -68,6 +76,7 @@ impl Ancestry {
             changed_genes,
             changed_temperament,
             gained,
+            lost,
         }
     }
 
@@ -108,6 +117,12 @@ impl Ancestry {
     #[must_use]
     pub const fn gained(self) -> u8 {
         self.gained
+    }
+
+    /// How many motor genes of the parent's genome its birth left out.
+    #[must_use]
+    pub const fn lost(self) -> u8 {
+        self.lost
     }
 
     /// Whether the temperament differs from the parent's.
@@ -227,5 +242,20 @@ mod tests {
         );
         let old = r#"{"founder":1,"generations":2,"mutations":1,"changed_genes":4,"changed_temperament":false}"#;
         assert_eq!(serde_json::from_str::<Ancestry>(old).unwrap().gained(), 0, "an older save");
+    }
+
+    #[test]
+    fn a_lost_gene_is_noted_as_such() {
+        let parent = genome();
+        // Whichever gene goes - the last one included - the birth counts as a change.
+        for seed in 0..20 {
+            let child = parent.clone().pruned(1.0, &mut Prng::from_seed(seed));
+            let note = Ancestry::founder(1).child(&parent, &child);
+            assert_eq!(note.lost(), 1, "seed {seed}: one gene fewer than the parent");
+            assert_eq!(note.gained(), 0, "seed {seed}: none gained");
+            assert_eq!(note.changed_genes().count(), 0, "seed {seed}: no locus is named");
+            assert_eq!(note.mutations(), 1, "seed {seed}: losing a gene is a change");
+        }
+        assert_eq!(Ancestry::founder(1).child(&parent, &parent).lost(), 0, "a copy lost nothing");
     }
 }

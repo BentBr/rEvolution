@@ -12,7 +12,7 @@ One generation, tick by tick. Depends on genetics, habitat, math, prng. All in
 
 | Type | Role |
 |---|---|
-| `Lifecycle { lifespan_ticks, stride, tar_ticks }` | The fixed rules of one lifespan; `tar_ticks` is how many ticks of its life an Evoly lasts in tar pits. |
+| `Lifecycle { lifespan_ticks, stride, tar_ticks, refuge_pace }` | The fixed rules of one lifespan; `refuge_pace` is the share of its pace an Evoly keeps inside the refuge (1.0 = unchanged); `tar_ticks` is how many ticks of its life an Evoly lasts in tar pits. |
 | `Evoly` | Genome + this lifespan's state (`position`, `arrival_tick`, ticks in tar, `mired_tick`; `is_mired`). `action(tick, lifecycle, habitat)` -> `Action`. |
 | `Action { gene_index, thrust, pace, impeded }` | What an Evoly does this tick - the single source for both movement and the inspector. |
 | `Generation` | The population in progress: `spawn`, `step`, `run_to_end`, `is_finished`, `sheltered`, `conclude`. |
@@ -21,7 +21,8 @@ One generation, tick by tick. Depends on genetics, habitat, math, prng. All in
 ## One tick per Evoly
 
 phase = tick / lifespan -> `genome.gene_at(phase)` -> pace = `stride * (1 - 0.5 * vigor) *
-habitat.pace_factor(position)` (impediments and tar pits slow) -> `habitat.travel` -> where
+habitat.pace_factor(position)` (impediments and tar pits slow) `* refuge_pace` where
+`habitat.shelters(position)` -> `habitat.travel` -> where
 `habitat.harms`, one more tick in tar; with `tar_ticks` of them the Evoly is **mired** ->
 inside the refuge keeps or sets `arrival_tick`, outside clears it.
 

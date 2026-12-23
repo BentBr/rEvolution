@@ -6,6 +6,7 @@
 //! an [`Allele`] in `0..=1`, so one mutation operator covers the whole genome.
 
 mod allele;
+mod deletion;
 mod genome;
 mod growth;
 mod mutation;

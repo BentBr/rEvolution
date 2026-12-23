@@ -20,6 +20,9 @@ pub(crate) const fn speed_for(key: KeyCode) -> Option<Speed> {
         KeyCode::Digit3 => Some(Speed::X5),
         KeyCode::Digit4 => Some(Speed::X10),
         KeyCode::Digit5 => Some(Speed::X20),
+        // 6 and 7 fast-forward.
+        KeyCode::Digit8 => Some(Speed::X50),
+        KeyCode::Digit9 => Some(Speed::X100),
         _ => None,
     }
 }
@@ -231,7 +234,10 @@ mod tests {
     #[test]
     fn number_keys_select_speeds() {
         assert_eq!(speed_for(KeyCode::Digit1), Some(Speed::X1), "1 is real time");
-        assert_eq!(speed_for(KeyCode::Digit5), Some(Speed::X20), "5 is the fastest");
+        assert_eq!(speed_for(KeyCode::Digit5), Some(Speed::X20), "5 is twenty times");
+        assert_eq!(speed_for(KeyCode::Digit9), Some(Speed::X100), "9 is the fastest");
+        assert_eq!(speed_for(KeyCode::Digit6), None, "6 and 7 fast-forward");
+        assert_eq!(speed_for(KeyCode::Digit7), None, "6 and 7 fast-forward");
         assert_eq!(speed_for(KeyCode::KeyA), None, "other keys do nothing");
     }
 

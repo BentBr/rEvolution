@@ -1,6 +1,6 @@
-//! The new-experiment form: whole numbers the player steps up and down.
+//! The new-experiment form: numbers the player steps up and down or types.
 
-use domain_experiment::{AncestryRecord, ExperimentConfig, HabitatChoice, seed_text};
+use domain_experiment::{AncestryRecord, ExperimentConfig, HabitatChoice, Motion, seed_text};
 use domain_genetics::{Burst, Growth, LocusCount, MutationConfig};
 use domain_habitat::HabitatId;
 use domain_i18n::{Locale, Msg};
@@ -8,6 +8,7 @@ use domain_math::ratio;
 use domain_selection::Reproduction;
 use infra_persistence::SavedHabitat;
 
+use super::entry::{hundredths, is_share, written};
 use super::field::{Field, Step, preset_name};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -21,13 +22,27 @@ pub(crate) struct SetupForm {
     pub(super) loci: u8,
     /// The most motor genes a genome may grow to; growth is off while it equals `loci`.
     pub(super) loci_limit: u8,
-    pub(super) growth_percent: u32,
+    /// Chance of a new gene. Like every percentage of the form it is kept in
+    /// hundredths of a percent: `525` is 5.25 %.
+    pub(super) growth: u32,
     /// Index into [`BURSTS`].
     pub(super) burst: usize,
     pub(super) lifespan: u32,
-    pub(super) rate_percent: u32,
-    pub(super) step_percent: u32,
+    /// Mutation rate, in hundredths of a percent.
+    pub(super) rate: u32,
+    /// Mutation step, in hundredths of a percent.
+    pub(super) step: u32,
     pub(super) ancestry: AncestryRecord,
+    /// Chance of losing a gene, in hundredths of a percent; it counts while
+    /// `loss_on` is set.
+    pub(super) loss: u32,
+    pub(super) loss_on: bool,
+    /// Top speed, in hundredths of a percent of the standard pace.
+    pub(super) speed: u32,
+    /// How much slower Evolies are in the refuge, in hundredths of a percent; it
+    /// counts while `slow_on` is set.
+    pub(super) slow: u32,
+    pub(super) slow_on: bool,
 }
 
 /// The choices for how many genes are gained at once.
@@ -37,7 +52,7 @@ pub(super) const BURSTS: [Burst; 4] =
 /// Why a typed value was not taken over.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Refused {
-    /// Not a whole number between these two, both included.
+    /// Not a number between these two, both included (a percentage: in hundredths).
     OutOfRange(u32, u32),
     /// Not a seed: one to ten letters and digits.
     NoSeed,
@@ -70,9 +85,12 @@ fn stepped(value: u32, step: Step, by: u32, min: u32, max: u32) -> u32 {
 }
 
 impl SetupForm {
-    /// The form filled from `config`. Mutation starts at the standard 10 % / 5 %:
-    /// the form works in whole percent and does not read fractions back.
+    /// The form filled from `config`. An experiment without growth shows the standard
+    /// 5 % for it: the chance only counts once genomes may grow.
     pub(crate) fn from_config(config: &ExperimentConfig) -> Self {
+        let reproduction = &config.reproduction;
+        let (loss, slow) =
+            (hundredths(reproduction.deletion), hundredths(1.0 - config.motion.refuge_pace));
         let habitat = match &config.habitat {
             HabitatChoice::Preset(id) => {
                 HabitatId::ALL.iter().position(|preset| preset == id).unwrap_or(0)
@@ -87,12 +105,21 @@ impl SetupForm {
             brood: config.reproduction.max_brood,
             loci: config.loci.get(),
             loci_limit: config.reproduction.growth.limit.get().max(config.loci.get()),
-            growth_percent: 5,
-            burst: 0,
+            growth: if reproduction.growth.chance > 0.0 {
+                hundredths(reproduction.growth.chance)
+            } else {
+                500
+            },
+            burst: BURSTS.iter().position(|burst| *burst == reproduction.growth.burst).unwrap_or(0),
             lifespan: config.lifespan_seconds,
-            rate_percent: 10,
-            step_percent: 5,
+            rate: hundredths(reproduction.mutation.rate),
+            step: hundredths(reproduction.mutation.step),
             ancestry: config.ancestry,
+            loss,
+            loss_on: loss > 0,
+            speed: hundredths(config.motion.speed),
+            slow,
+            slow_on: slow > 0,
         }
     }
 
@@ -131,10 +158,16 @@ impl SetupForm {
             | Field::GrowthChance
             | Field::Lifespan
             | Field::MutationRate
-            | Field::MutationStep => {
+            | Field::MutationStep
+            | Field::DeletionChance
+            | Field::TopSpeed
+            | Field::RefugeSlow => {
                 let by = match field {
                     Field::Founders | Field::Capacity => 10,
                     Field::Lifespan => 5,
+                    // Ten percent of the standard pace; one percent of everything else.
+                    Field::TopSpeed => 1_000,
+                    _ if is_share(field) => 100,
                     _ => 1,
                 };
                 if let (Some(now), Some((min, max))) = (self.number(field), self.range(field)) {
@@ -176,7 +209,7 @@ impl SetupForm {
     fn growth(&self) -> Growth {
         if self.loci_limit > self.loci {
             Growth {
-                chance: ratio(self.growth_percent, 100),
+                chance: ratio(self.growth, 10_000),
                 limit: LocusCount::new(self.loci_limit),
                 burst: self.burst(),
             }
@@ -210,12 +243,15 @@ impl SetupForm {
             Field::Brood => self.brood.to_string(),
             Field::Loci => self.loci.to_string(),
             Field::LociLimit => self.loci_limit.to_string(),
-            Field::GrowthChance => self.growth_percent.to_string(),
+            Field::GrowthChance => written(self.growth),
             Field::GrowthBurst => burst_text(self.burst(), locale),
             Field::Lifespan => self.lifespan.to_string(),
-            Field::MutationRate => self.rate_percent.to_string(),
-            Field::MutationStep => self.step_percent.to_string(),
+            Field::MutationRate => written(self.rate),
+            Field::MutationStep => written(self.step),
             Field::Ancestry => ancestry_text(self.ancestry, locale),
+            Field::DeletionChance => written(self.loss),
+            Field::TopSpeed => written(self.speed),
+            Field::RefugeSlow => written(self.slow),
         }
     }
 
@@ -231,12 +267,17 @@ impl SetupForm {
                 carrying_capacity: self.capacity,
                 max_brood: self.brood,
                 mutation: MutationConfig {
-                    rate: ratio(self.rate_percent, 100),
-                    step: ratio(self.step_percent, 100),
+                    rate: ratio(self.rate, 10_000),
+                    step: ratio(self.step, 10_000),
                 },
                 growth: self.growth(),
+                deletion: if self.loss_on { ratio(self.loss, 10_000) } else { 0.0 },
             },
             ancestry: self.ancestry,
+            motion: Motion {
+                speed: ratio(self.speed, 10_000),
+                refuge_pace: if self.slow_on { 1.0 - ratio(self.slow, 10_000) } else { 1.0 },
+            },
         }
     }
 }

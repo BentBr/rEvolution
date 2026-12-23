@@ -14,7 +14,7 @@ Concept: `docs/concept/06-experiment-and-playback.md`.
 | File | Responsibility |
 |---|---|
 | `crates/domain_experiment/src/lib.rs` | `Experiment`, constants. |
-| `crates/domain_experiment/src/config.rs` | `ExperimentConfig`, `HabitatChoice` (`Preset` / `Custom`), `AncestryRecord` (`Off` / `Note` / `Tree`). |
+| `crates/domain_experiment/src/config.rs` | `ExperimentConfig`, `HabitatChoice` (`Preset` / `Custom`), `AncestryRecord` (`Off` / `Note` / `Tree`), `Motion { speed, refuge_pace }` (top speed as a multiple of `STRIDE`, clamped to `SLOWEST`..`FASTEST` = 0.25..4 so a step stays shorter than the thinnest barrier; the share of the pace kept in the refuge). `lifecycle()` turns both into the `Lifecycle`. |
 | `crates/domain_experiment/src/seed.rs` | The seed as text: `seed_text` (10 characters, base 36, zero padded), `seed_from_text` (1-10 letters and digits, any case), `SEED_LENGTH`, `SEED_SPAN` (36^10). The seed itself stays a `u64`. |
 | `crates/domain_experiment/tests/evolution.rs` | Integration: the proof that evolution works. |
 

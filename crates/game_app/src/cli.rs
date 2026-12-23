@@ -37,7 +37,7 @@ New experiment form there, and define the experiment for --headless.
   --screenshot <FILE> (window) save a PNG of the window after a few seconds, then exit
   --help             show this text
 
-KEYS (experiment): Space pause | 1 2 3 4 5 = speed 1x 3x 5x 10x 20x
+KEYS (experiment): Space pause | 1 2 3 4 5 8 9 = speed 1x 3x 5x 10x 20x 50x 100x
                    6 fast-forward until every Evoly survives
                    7 fast-forward a number of generations (type it, Enter starts)
                    click an Evoly | Up/Down its ancestors (with a family tree) | Esc menu";

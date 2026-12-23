@@ -13,11 +13,21 @@ use super::{Field, Screen, Shell, Step, Tool, UiAction, flaw_text};
 const MAX_LISTED_SAVES: usize = 12;
 
 /// The settings of an experiment under their headings, in the order the setup shows them.
-pub(crate) const GROUPS: [(Msg, &[Field]); 4] = [
+pub(crate) const GROUPS: [(Msg, &[Field]); 5] = [
     (Msg::GroupPopulation, &[Field::Seed, Field::Founders, Field::Capacity, Field::Brood]),
     (Msg::GroupLife, &[Field::Lifespan, Field::Ancestry]),
-    (Msg::GroupGenome, &[Field::Loci, Field::LociLimit, Field::GrowthChance, Field::GrowthBurst]),
     (Msg::GroupMutation, &[Field::MutationRate, Field::MutationStep]),
+    (
+        Msg::GroupGenome,
+        &[
+            Field::Loci,
+            Field::LociLimit,
+            Field::GrowthChance,
+            Field::GrowthBurst,
+            Field::DeletionChance,
+        ],
+    ),
+    (Msg::GroupMotion, &[Field::TopSpeed, Field::RefugeSlow]),
 ];
 
 /// What a built-in habitat asks of its Evolies, in one line.
@@ -120,7 +130,22 @@ impl Shell {
         rows.push(self.code_entry());
         for (heading, fields) in GROUPS {
             rows.push(Row::Group(self.label(heading)));
-            rows.extend(fields.iter().map(|field| self.stepper(*field)));
+            for field in fields {
+                // A line with a switch shows the switch, and itself while that is on.
+                let on = field.switch().is_none_or(|switch| {
+                    let on = self.form.is_on(switch);
+                    rows.push(Row::Check {
+                        label: self.label(switch.label()),
+                        on,
+                        action: UiAction::Toggle(switch),
+                        hint: self.label(field.hint()),
+                    });
+                    on
+                });
+                if on {
+                    rows.push(self.stepper(*field));
+                }
+            }
         }
         rows.push(self.button(Msg::StartExperiment, UiAction::Start));
         rows.push(self.back());
@@ -273,7 +298,7 @@ mod tests {
     use domain_i18n::Locale;
     use infra_persistence::SaveSummary;
 
-    use super::super::Notice;
+    use super::super::{Notice, Switch};
     use super::*;
 
     fn shell(screen: Screen) -> Shell {
@@ -395,7 +420,10 @@ mod tests {
                 _ => None,
             })
             .collect();
-        assert_eq!(steppers.len(), Field::ALL.len(), "one line per field");
+        // Two lines belong to a switch that is off: they show their switch only.
+        assert_eq!(steppers.len(), Field::ALL.len() - 2, "one line per field that counts");
+        let checks = panel.rows.iter().filter(|row| matches!(row, Row::Check { on: false, .. }));
+        assert_eq!(checks.count(), 2, "and the two switches, both off");
         assert_eq!(steppers[0], ("Habitat", "The Wall"), "the habitat comes first");
         assert!(steppers.contains(&("Founders", "100")), "founders: {steppers:?}");
         assert!(steppers.contains(&("Carrying capacity", "100")), "capacity: {steppers:?}");
@@ -409,7 +437,7 @@ mod tests {
             .collect();
         assert_eq!(
             headings,
-            ["Population", "Life and record", "Genome", "Mutation"],
+            ["Population", "Life and record", "Mutation", "Genome", "Movement"],
             "the settings stand under their headings"
         );
         let grouped: usize = GROUPS.iter().map(|(_, fields)| fields.len()).sum();
@@ -565,6 +593,9 @@ mod tests {
         for locale in Locale::ALL {
             let mut shell = shell(Screen::Setup);
             shell.locale = locale;
+            // With both switches on, every line is there.
+            shell.apply(UiAction::Toggle(Switch::Deletion));
+            shell.apply(UiAction::Toggle(Switch::RefugeSlow));
             let rows = shell.panel().rows;
             let lines: Vec<(String, String)> = rows
                 .iter()

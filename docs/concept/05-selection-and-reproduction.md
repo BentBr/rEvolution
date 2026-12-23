@@ -94,11 +94,11 @@ fast" is these two numbers — and both are experiment settings to play with:
 
 Finding that sweet spot per habitat is one of the game's goals ([08](08-goals.md)).
 
-### Structural mutation [planned M6]
+### Structural mutation [built]
 
 - **Gene duplication**: a motor gene is copied in place (splitting its span), raising the
-  locus count up to the configured maximum.
-- **Gene deletion**: a motor gene is dropped.
+  locus count up to the configured maximum - see "Growing genomes" below.
+- **Gene deletion**: a motor gene is dropped - see "Shrinking genomes" below.
 
 Then "degrees of freedom" becomes the *ceiling*, and populations start simple and grow
 complexity only where the habitat rewards it.
@@ -141,6 +141,21 @@ Optional (off by default): genomes start with few motor genes and may grow up to
   growth replay exactly as before.
 - The ancestry note of such a child says how many genes it gained instead of naming changed
   genes (the positions no longer line up with the parent's).
+
+## Shrinking genomes: gene deletion [built]
+
+Optional (off by default), and independent of growth.
+
+- Each mutating child (never the heir) loses **one** motor gene with the chance set for the
+  experiment, after its alleles were copied and after its chance to gain genes.
+- Which gene goes is drawn at random. The others stay as they are and share the lifespan
+  among themselves, so - unlike a gained gene - a lost one changes how the child moves at
+  once. Whether the shorter genome is worth it is decided by the cull alone.
+- The last gene is never lost.
+- Switched off, or with a single gene, no random number is drawn for it: experiments
+  without deletion replay exactly as before.
+- The ancestry note of such a child says how many genes it lost instead of naming changed
+  genes.
 
 ## Ancestry [built]
 

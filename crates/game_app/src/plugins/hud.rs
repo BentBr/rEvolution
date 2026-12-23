@@ -25,12 +25,14 @@ pub(crate) const SIDE: f32 = 400.0;
 pub(crate) const BOTTOM: f32 = 104.0;
 pub(crate) const TILES: usize = 5;
 /// The speed buttons, each with the key that does the same.
-pub(crate) const SPEEDS: [(Speed, KeyCode); 5] = [
+pub(crate) const SPEEDS: [(Speed, KeyCode); 7] = [
     (Speed::X1, KeyCode::Digit1),
     (Speed::X3, KeyCode::Digit2),
     (Speed::X5, KeyCode::Digit3),
     (Speed::X10, KeyCode::Digit4),
     (Speed::X20, KeyCode::Digit5),
+    (Speed::X50, KeyCode::Digit8),
+    (Speed::X100, KeyCode::Digit9),
 ];
 
 /// One text on screen.

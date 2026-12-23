@@ -86,6 +86,8 @@ messages! {
         HintMutationStep, HintAncestry, GroupPopulation, GroupLife, GroupGenome, GroupMutation,
         SeeAllHabitats, HabitatOpenPlainTake, HabitatTheMireTake, HabitatTheWallTake,
         HabitatChicaneTake, HabitatOwn, SetupTypeHint, FieldOutOfRange, SeedInvalid,
+        FieldDeletionChance, HintDeletionChance, CheckDeletion, FieldTopSpeed, HintTopSpeed,
+        CheckRefugeSlow, FieldRefugeSlow, HintRefugeSlow, GroupMotion,
         SettingsCode, SettingsCodeHint, CodeInvalid, CodeHabitat,
     ];
     "saves" => [
@@ -121,7 +123,7 @@ messages! {
     "inspector" => [
         InspectHint, InspectTitle,         InspectImpeded, InspectFounder, InspectLineage, InspectBirthCopy,
         InspectBirthChanged, InspectChangedGene, InspectChangedTemperament,
-        InspectGained, InspectAncestorsHint, InspectAncestor, InspectAncestorCopies, GeneActive, StateRefuge, StateRoaming, StateMired, StateSince,
+        InspectGained, InspectLost, InspectAncestorsHint, InspectAncestor, InspectAncestorCopies, GeneActive, StateRefuge, StateRoaming, StateMired, StateSince,
         StateHeading, FamilyLine, HeadingRest, HeadingN, HeadingNE, HeadingE,
         HeadingSE, HeadingS, HeadingSW, HeadingW, HeadingNW,
     ];

@@ -9,7 +9,7 @@
 mod config;
 mod seed;
 
-pub use config::{AncestryRecord, ExperimentConfig, HabitatChoice};
+pub use config::{AncestryRecord, ExperimentConfig, HabitatChoice, Motion};
 use domain_ancestry::{Ancestry, Pedigree};
 use domain_census::Census;
 use domain_chronicle::{Chronicle, GenerationRecord};

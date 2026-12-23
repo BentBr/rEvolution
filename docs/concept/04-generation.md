@@ -43,7 +43,9 @@ out the far side — are a deliberate later difficulty step [planned M5].
 
 1. **Phase** = current tick ÷ lifespan ticks (0 at birth, 1 at the cull).
 2. **Express**: look up the motor gene active at this phase.
-3. **Pace** = stride × (1 − 0.5 × vigor). Stride is 6 units per tick.
+3. **Pace** = stride × (1 − 0.5 × vigor). Stride is 6 units per tick × the experiment's top
+   speed (25–400 %, standard 100 %). Inside the refuge the pace is multiplied by what the
+   experiment leaves of it there (standard: all of it).
 4. **Move** by `thrust × pace`, **sliding** along anything in the way: try the full step;
    if blocked, try the east–west part alone; then the north–south part alone; else stay.
 5. **Tar**: inside a tar pit → one more tick in tar; with the 60th the Evoly is mired: it
@@ -53,7 +55,8 @@ out the far side — are a deliberate later difficulty step [planned M5].
 Evolies do not collide with each other; many can share a spot. (Contact matters only for
 predation.)
 
-The stride is deliberately smaller than the thinnest barrier (40 units), so nobody tunnels
+The stride - at most 24 units at the highest top speed - is deliberately smaller than the
+thinnest barrier (40 units), so nobody tunnels
 through a wall in a single step. A habitat test enforces the barrier thickness.
 
 ## Custom habitats [built]

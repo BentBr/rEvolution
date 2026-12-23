@@ -17,6 +17,14 @@ Heredity: what an Evoly inherits and how copies differ. Depends on `domain_math`
 | `crates/domain_genetics/src/mutation.rs` | `MutationConfig { rate, step }` and the per-allele copy operator. |
 | `crates/domain_genetics/src/lib.rs` | Re-exports. |
 
+## Deletion
+
+`crates/domain_genetics/src/deletion.rs`: `Genome::pruned(chance, prng)` drops one random
+motor gene with `chance`; never the last one. It draws nothing when the chance is 0 or the
+genome has one gene - that keeps experiments without deletion replaying identically (tested).
+The setting is `Reproduction::deletion` in `domain_selection`, applied after `mutated` and
+`grown`.
+
 ## Growth (gene duplication)
 
 `crates/domain_genetics/src/growth.rs`: `Growth { chance, limit, burst }`, `Burst`

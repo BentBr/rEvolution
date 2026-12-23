@@ -3,6 +3,7 @@
 use domain_habitat::{HabitatFlaw, HabitatId};
 use domain_i18n::{Locale, Msg, size};
 
+use super::entry::{is_share, written};
 use super::field::{Field, preset_name};
 
 /// A one-line message for the player, kept until the next action.
@@ -22,7 +23,7 @@ pub(crate) enum Notice {
     /// Fast-forward ran the generations it was asked for; this is the last one.
     FastDone(u32),
     AchievementsReset,
-    /// A typed value of the setup form is no whole number between these two.
+    /// A typed value of the setup form is no number between these two.
     OutOfRange(Field, u32, u32),
     /// A typed seed is not one to ten letters and digits.
     SeedInvalid,
@@ -68,7 +69,10 @@ impl Notice {
             Self::FastDone(generation) => Msg::FastDone.with(locale, &[&generation.to_string()]),
             Self::AchievementsReset => Msg::AchievementsResetDone.text(locale).to_owned(),
             Self::OutOfRange(field, min, max) => {
-                let parts = [field.label().text(locale), &min.to_string(), &max.to_string()];
+                let shown = |value: u32| {
+                    if is_share(*field) { written(value) } else { value.to_string() }
+                };
+                let parts = [field.label().text(locale), &shown(*min), &shown(*max)];
                 Msg::FieldOutOfRange.with(locale, &parts)
             }
             Self::SeedInvalid => Msg::SeedInvalid.text(locale).to_owned(),

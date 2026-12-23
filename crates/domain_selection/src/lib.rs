@@ -6,7 +6,7 @@
 //! Only the indivisible remainder goes to the fittest. Reproduction is clonal
 //! and the new comes first: a survivor's first child mutates, its second is an
 //! exact copy (its *heir*), all further children mutate again - and, where the
-//! experiment allows it, a mutating child may gain a motor gene. A survivor
+//! experiment allows it, a mutating child may gain a motor gene or lose one. A survivor
 //! with room for one child only therefore leaves a mutated one: evolution does
 //! not stop when the habitat is full.
 
@@ -25,6 +25,10 @@ pub struct Reproduction {
     /// Whether and how children gain motor genes. Off unless set.
     #[serde(default)]
     pub growth: Growth,
+    /// Probability that a mutating child loses one motor gene at its birth. Off
+    /// unless set.
+    #[serde(default)]
+    pub deletion: f32,
 }
 
 impl Default for Reproduction {
@@ -34,6 +38,7 @@ impl Default for Reproduction {
             max_brood: 4,
             mutation: MutationConfig::default(),
             growth: Growth::NONE,
+            deletion: 0.0,
         }
     }
 }
@@ -77,7 +82,10 @@ pub fn offspring(parents: &[Genome], reproduction: &Reproduction, prng: &mut Prn
             children.push(if child == HEIR {
                 parent.clone()
             } else {
-                parent.mutated(reproduction.mutation, prng).grown(reproduction.growth, prng)
+                parent
+                    .mutated(reproduction.mutation, prng)
+                    .grown(reproduction.growth, prng)
+                    .pruned(reproduction.deletion, prng)
             });
         }
     }
@@ -96,6 +104,7 @@ mod tests {
             max_brood,
             mutation: MutationConfig { rate: 1.0, step: 0.05 },
             growth: Growth::NONE,
+            deletion: 0.0,
         }
     }
 
@@ -247,6 +256,28 @@ mod tests {
             offspring(&parents, &plain, &mut Prng::from_seed(7)),
             offspring(&parents, &at_limit, &mut Prng::from_seed(7)),
             "a limit the genomes already reach draws nothing: the same children"
+        );
+    }
+
+    #[test]
+    fn with_deletion_every_mutating_child_loses_a_gene_and_the_heir_none() {
+        let parents = parents(2);
+        let losing = Reproduction { deletion: 1.0, ..rules(8, 4) };
+        let children = offspring(&parents, &losing, &mut Prng::from_seed(5));
+        assert_eq!(children.len(), 8, "four children each");
+        for (parent, brood) in parents.iter().zip(children.chunks(4)) {
+            let lengths: Vec<usize> = brood.iter().map(|child| child.motor().len()).collect();
+            assert_eq!(lengths, vec![2, 3, 2, 2], "all but the heir are one gene shorter");
+            assert_eq!(&brood[1], parent, "the heir is an exact copy");
+        }
+        assert_eq!(
+            offspring(&parents, &rules(8, 4), &mut Prng::from_seed(5)),
+            offspring(
+                &parents,
+                &Reproduction { deletion: 0.0, ..rules(8, 4) },
+                &mut Prng::from_seed(5)
+            ),
+            "switched off it draws nothing: the same children"
         );
     }
 }

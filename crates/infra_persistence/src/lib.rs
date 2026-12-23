@@ -37,7 +37,7 @@ use thiserror::Error;
 /// **Raise it with every change to a stored type** - a field added, removed,
 /// reordered or retyped anywhere inside a saved experiment. Files of another format
 /// are refused and removed. A test pins the layout and fails when this was forgotten.
-pub const SAVE_FORMAT: u32 = 3;
+pub const SAVE_FORMAT: u32 = 4;
 /// Layout version of the achievements file.
 ///
 /// It has its own number so that a new layout of the saves does not cost the player

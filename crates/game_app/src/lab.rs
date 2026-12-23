@@ -19,6 +19,8 @@ pub(crate) enum Speed {
     X5,
     X10,
     X20,
+    X50,
+    X100,
 }
 
 impl Speed {
@@ -29,6 +31,8 @@ impl Speed {
             Self::X5 => 5,
             Self::X10 => 10,
             Self::X20 => 20,
+            Self::X50 => 50,
+            Self::X100 => 100,
         }
     }
 }
@@ -231,9 +235,8 @@ mod tests {
         let mut lab = lab();
         lab.advance(Playback { speed: Speed::X5, ..Playback::default() });
         assert_eq!(lab.generation().tick(), 5, "5x speed");
-        let ticks: Vec<u32> =
-            [Speed::X1, Speed::X3, Speed::X5, Speed::X10, Speed::X20].map(Speed::ticks).to_vec();
-        assert_eq!(ticks, vec![1, 3, 5, 10, 20], "the offered speeds");
+        let ticks: Vec<u32> = crate::plugins::hud::SPEEDS.map(|(speed, _)| speed.ticks()).to_vec();
+        assert_eq!(ticks, vec![1, 3, 5, 10, 20, 50, 100], "the offered speeds");
     }
 
     #[test]

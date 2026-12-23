@@ -31,7 +31,7 @@ In a running experiment:
 | Input | Action |
 |---|---|
 | Space | pause / resume |
-| 1 2 3 4 5 | speed 1× 3× 5× 10× 20× |
+| 1 2 3 4 5 8 9 | speed 1× 3× 5× 10× 20× 50× 100× |
 | 6 | fast-forward without drawing: counters only, stops when every Evoly survives |
 | 7 | fast-forward a number of generations: type it, Enter starts |
 | click an Evoly | its state, current action, whole genome and family line; the cross closes it |

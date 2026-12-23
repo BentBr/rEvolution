@@ -4,14 +4,15 @@
 use domain_experiment::{ExperimentConfig, HabitatChoice, seed_text};
 use domain_i18n::{Locale, Msg};
 
+use super::entry::{hundredths, written};
 use super::field::{Field, preset_name};
 use super::form::{ancestry_text, burst_text};
 use super::rows::GROUPS;
 use super::{Copied, Row, Shell, UiAction};
 
-/// A share from 0 to 1 in whole percent.
+/// A share (`1.0` is 100 %) in percent, with the decimals it has - two at most.
 fn percent(share: f32) -> String {
-    format!("{:.0}", share * 100.0)
+    written(hundredths(share))
 }
 
 /// What `config` holds for `field`, written as the setup form writes it.
@@ -36,6 +37,9 @@ pub(crate) fn value(config: &ExperimentConfig, field: Field, locale: Locale) -> 
         Field::MutationRate => percent(reproduction.mutation.rate),
         Field::MutationStep => percent(reproduction.mutation.step),
         Field::Ancestry => ancestry_text(config.ancestry, locale),
+        Field::DeletionChance => percent(reproduction.deletion),
+        Field::TopSpeed => percent(config.motion.speed),
+        Field::RefugeSlow => percent(1.0 - config.motion.refuge_pace),
     }
 }
 
@@ -67,6 +71,7 @@ impl Shell {
 
 #[cfg(test)]
 mod tests {
+    use domain_experiment::Motion;
     use domain_genetics::{Burst, Growth, LocusCount, MutationConfig};
     use domain_habitat::HabitatId;
     use domain_selection::Reproduction;
@@ -84,9 +89,11 @@ mod tests {
             reproduction: Reproduction {
                 carrying_capacity: 300,
                 max_brood: 3,
-                mutation: MutationConfig { rate: 0.12, step: 0.07 },
+                mutation: MutationConfig { rate: 0.12, step: 0.0725 },
                 growth: Growth { chance: 0.03, limit: LocusCount::new(40), burst: Burst::UpTo(3) },
+                deletion: 0.005,
             },
+            motion: Motion { speed: 2.5, refuge_pace: 0.4 },
             ..ExperimentConfig::default()
         };
         let read = |field| value(&config, field, Locale::En);
@@ -97,11 +104,14 @@ mod tests {
         assert_eq!(read(Field::Brood), "3", "brood");
         assert_eq!(read(Field::Loci), "6", "genes at the start");
         assert_eq!(read(Field::LociLimit), "40", "genes at most");
-        assert_eq!(read(Field::GrowthChance), "3", "in whole percent");
+        assert_eq!(read(Field::GrowthChance), "3", "in percent");
         assert_eq!(read(Field::GrowthBurst), "random, 1 to 3", "how many at once");
         assert_eq!(read(Field::Lifespan), "25", "seconds");
-        assert_eq!(read(Field::MutationRate), "12", "in whole percent");
-        assert_eq!(read(Field::MutationStep), "7", "in whole percent");
+        assert_eq!(read(Field::MutationRate), "12", "in percent");
+        assert_eq!(read(Field::MutationStep), "7.25", "with its decimals");
+        assert_eq!(read(Field::DeletionChance), "0.5", "half a percent");
+        assert_eq!(read(Field::TopSpeed), "250", "of the standard pace");
+        assert_eq!(read(Field::RefugeSlow), "60", "what is given up, not what is left");
         for field in Field::ALL {
             assert!(!read(field).is_empty(), "{field:?} has a value");
         }

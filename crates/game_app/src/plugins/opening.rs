@@ -191,8 +191,9 @@ pub(crate) fn setup(commands: &mut Commands, kit: &Kit, panel: &Panel) {
                             plain(side, kit, heading, Tone::Raised);
                         }
                         let settings = grouped.get(index).copied().unwrap_or_default();
-                        for row in settings.iter().filter(|row| matches!(row, Row::Stepper { .. }))
-                        {
+                        let shown =
+                            |row: &&Row| matches!(row, Row::Stepper { .. } | Row::Check { .. });
+                        for row in settings.iter().filter(shown) {
                             plain(side, kit, row, Tone::Raised);
                         }
                     }

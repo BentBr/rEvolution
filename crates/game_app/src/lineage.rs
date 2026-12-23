@@ -24,6 +24,8 @@ pub(crate) fn note_lines(note: Ancestry, locale: Locale) -> Vec<String> {
     }
     let birth = if note.gained() > 0 {
         Msg::InspectGained.with(locale, &[&note.gained().to_string()])
+    } else if note.lost() > 0 {
+        Msg::InspectLost.with(locale, &[&note.lost().to_string()])
     } else if changed.is_empty() {
         Msg::InspectBirthCopy.text(locale).to_owned()
     } else {

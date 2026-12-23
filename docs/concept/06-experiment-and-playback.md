@@ -15,6 +15,9 @@ An experiment is fully defined by these values. Same values → same history.
 | **Locus count at start** (degrees of freedom) | 4 | 1–100 | [built] |
 | **Locus count at most** | same as at start (no growth) | start–100 | [built] |
 | **Chance of a new gene per birth** | 5 % | 0–100 %; only matters when genomes may grow | [built] |
+| **Genes can be lost** / chance per birth | off / 1 % | a checkbox; while ticked 0–100 % ([gene deletion](05-selection-and-reproduction.md)) | [built] |
+| **Top speed** | 100 % | 25–400 % of the standard stride of 6 units per tick | [built] |
+| **Slow down in the refuge** / by | off / 50 % | a checkbox; while ticked 0–100 % of the pace is given up inside the refuge | [built] |
 | **Genes gained at once** | 1 | 1, 2, 3, or a random number from 1 to 3 | [built] |
 | **Founders** | 100 | 10–1000 in the setup screen | [built] |
 | **Carrying capacity K** | 100 | 10–2000; never below the founders | [built] |
@@ -33,7 +36,11 @@ the habitat's name opens **all habitats as small pictures** - the built-in ones,
 saved ones, the chosen one marked; a click on a picture chooses it [built].
 A **number can be typed** [built]: a click on the value starts it, Enter takes it over, Esc
 drops it; whatever is done next takes it over first. A number outside its range is refused
-with a message that names the range - it is not silently corrected. The **seed** is written
+with a message that names the range - it is not silently corrected. Every **percentage**
+takes a whole number or up to two decimals, with a point or a comma (`5`, `0.25`, `0,25`);
+its buttons step it by one percent (the top speed by ten). A setting with a **checkbox**
+shows its value only while the box is ticked, and only then does the value count; unticking
+keeps it for later. The **seed** is written
 as ten characters (digits and A-Z, the number in base 36); it can be typed in any case or
 pasted (Cmd/Ctrl+V). Opening the setup from the main menu draws a new random seed from the
 clock - the only thing the clock decides; a seed given with `--seed` is kept. The seed has
@@ -108,8 +115,9 @@ leave the experiment in exactly the same state.
 
 Real time and faster: **1×, 3×, 5×, 10×, 20×**. The simulation always ticks 30 times per
 simulated second; the speed is how many ticks are computed per rendered step. Evolies are
-drawn every frame. Pause with Space, speeds on keys 1–5. Every key of the run has a button
-below the habitat that does the same: pause, the five speeds, "until all survive" (6) and
+drawn every frame. Pause with Space; speeds 1x, 3x, 5x, 10x, 20x on keys 1–5, 50x and 100x on 8 and 9.
+Every key of the run has a button
+below the habitat that does the same: pause, the seven speeds, "until all survive" (6) and
 "skip generations" (7).
 
 **The survival chart** [built] below the habitat shows the whole history, however long:
@@ -190,7 +198,7 @@ single-thread run on every machine. A generation with fewer than 40 000 Evoly-ti
 doing it. Measured on the development machine (10 cores), 300 generations on The Wall:
 100 Evolies 0.08 s (one core, measured with the earlier threshold of 250 000; with 40 000
 200 Evolies at 20 s run 2.7 times as fast on all cores, 100 Evolies 1.6 times), 1 000 Evolies 1.10 s -> 0.21 s, 5 000 Evolies 6.05 s -> 0.79 s.
-This applies to fast-forward and to headless runs; watching at 1x-20x steps tick by tick.
+This applies to fast-forward and to headless runs; watching at 1x-100x steps tick by tick.
 
 Predation and crowding [M3] make Evolies affect each other. The budget stays; a spatial grid
 keeps contact checks near-linear, and the tick becomes two steps so several cores can still

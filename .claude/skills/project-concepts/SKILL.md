@@ -75,7 +75,7 @@ fast-forward on a worker thread (key 6 to the next total adaptation, key 7 a num
 generations), Evoly inspector, census, the survival chart, settings, 23 achievements shown in
 the window (some belong to the player, not to one experiment), the app icon.
 Foundation (roadmap M0): movement, cull, fair-share reproduction
-with heirs, recolonisation, chronicle, window with speeds 1x-20x, headless
+with heirs, recolonisation, chronicle, window with speeds 1x-100x, headless
 CLI. **Not built:** predation/energy (so aggression and altruism have no effect yet, and
 `eaten` is always 0) and crowding - both planned in `docs/concept/13-predation-plan.md` and
 `docs/concept/14-crowding-plan.md`. **Planned as an optional extra:** a Steam release with

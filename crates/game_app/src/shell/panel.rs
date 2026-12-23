@@ -52,6 +52,13 @@ pub(crate) enum Row {
         /// Whether the value is being typed right now.
         typing: bool,
     },
+    /// Something that is on or off; a click switches it over.
+    Check {
+        label: String,
+        on: bool,
+        action: UiAction,
+        hint: String,
+    },
     /// A box to type or paste a text into. `value` is what was typed so far, or what
     /// the box is for while it is empty.
     Entry {

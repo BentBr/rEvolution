@@ -13,7 +13,7 @@ Concept: `docs/concept/05-selection-and-reproduction.md`.
 
 | File | Responsibility |
 |---|---|
-| `crates/domain_ancestry/src/note.rs` | `Ancestry`: founder number, births in the line, mutated births, what the own birth changed (`changed_genes`: one bit per gene, a `u128` for up to 100 genes). Small and `Copy`. |
+| `crates/domain_ancestry/src/note.rs` | `Ancestry`: founder number, births in the line, mutated births, what the own birth changed (`changed_genes`: one bit per gene, a `u128` for up to 100 genes). Small and `Copy`. `lost` counts genes a birth removed (gene deletion), like `gained` for duplication: then no locus is named. |
 | `crates/domain_ancestry/src/pedigree.rs` | `Pedigree`, `Ancestor`: every ancestor of the living Evolies with its genome; dead ends dropped, runs of exact copies folded into one entry. |
 
 Who uses it: `domain_experiment` keeps the notes and the tree in step with the population
