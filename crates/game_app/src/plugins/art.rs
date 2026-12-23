@@ -111,7 +111,7 @@ pub(crate) fn load(
 /// The direction `thrust` points in, in radians counter-clockwise from east.
 /// `None` while resting: there is no direction to face.
 pub(crate) fn facing(thrust: Point) -> Option<f32> {
-    let strength = thrust.x.mul_add(thrust.x, thrust.y * thrust.y).sqrt();
+    let strength = thrust.x.hypot(thrust.y);
     (strength >= REST).then(|| thrust.y.atan2(thrust.x))
 }
 
