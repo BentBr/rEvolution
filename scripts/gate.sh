@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# The local quality gate: everything that must be green before a commit or push.
+# There is no CI yet, so this script IS the gate. Used by `rdt gate` and the
+# pre-push hook.
+#
+# Usage:
+#   scripts/gate.sh          # fmt + clippy + tests + machete + file size
+#   scripts/gate.sh quick    # fmt + clippy only
+
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+step() { echo; echo "==> $*"; }
+
+step "rustfmt"
+cargo fmt --all -- --check
+
+# Lint levels live in [workspace.lints] in Cargo.toml (pedantic + nursery at
+# deny). Do NOT add -D clippy::pedantic / -D clippy::nursery here: command-line
+# flags override the table and would re-enable the one lint it switches off.
+step "clippy"
+cargo clippy --workspace --all-targets --all-features -- -D warnings
+
+if [ "${1:-}" = "quick" ]; then
+    exit 0
+fi
+
+step "tests"
+cargo test --workspace --all-targets
+
+step "unused dependencies"
+cargo machete
+
+step "file size"
+./scripts/check-file-size.sh

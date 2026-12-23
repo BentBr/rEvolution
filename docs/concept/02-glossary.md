@@ -1,0 +1,85 @@
+# 02 — Glossary
+
+One name per thing, taken from evolutionary biology where a fitting term exists. These names
+are used identically in code, UI and docs. The middle column maps the original working words.
+
+## The big picture
+
+| Term | Was called | Meaning |
+|---|---|---|
+| **Evoly** (pl. Evolies) | entity | One individual creature. |
+| **Population** | all evolies | All Evolies alive in one generation. |
+| **Generation** | run | One lifespan of one population: birth → life → cull. Numbered from 1. |
+| **Lifespan** | timespan (seconds) | How long a generation lives before the cull. Configured in seconds. |
+| **Experiment** | simulation / set of runs | One population evolving through consecutive generations, fully defined by its settings and seed. |
+| **Seed** | — | The number all randomness derives from. Same seed + settings = same history. |
+| **Chronicle** | measurement | The record of every generation of an experiment. |
+
+## The world
+
+| Term | Was called | Meaning |
+|---|---|---|
+| **Habitat** | map / level | The world of an experiment. |
+| **Nursery** | starting zone | Where Evolies are born. |
+| **Refuge** | finishing zone | The only place that survives the cull. (Biology: *refugium* — an area where a population survives a period of hostile conditions.) |
+| **Barrier** | obstacle | Solid ground Evolies cannot cross. |
+| **Cull** | time runs out | The moment the lifespan ends: everyone outside the refuge dies. This is the *selection event*. |
+
+## Heredity
+
+| Term | Was called | Meaning |
+|---|---|---|
+| **Genome** | setup of skills | Everything an Evoly inherits. |
+| **Gene** | skill | One heritable unit of the genome. |
+| **Locus** (pl. loci) | skill slot | A position in the genome where a gene sits. |
+| **Allele** | skill value | The value at a locus. Here always a number in `0..1`. |
+| **Locus count** | degrees of freedom / possible count of skills | How many motor genes a genome has. More loci = more distinct moves per life = more complex paths possible. |
+| **Motor gene** | run left / right / top / bottom + speed | One step of the movement programme: four *drives* and a *span*. |
+| **Drive** (west, east, north, south) | run left / right / bottom / top | How hard the gene pushes in one direction. Opposed drives cancel, so direction *and* pace come from the same four alleles. |
+| **Span** | x seconds | The share of the lifespan a motor gene is active for. |
+| **Motor programme** | — | All motor genes in order: the Evoly's complete behaviour. |
+| **Temperament** | strength, aggressiveness, cooperativeness | The three scalar traits below. |
+| **Vigor** | strength | Body strength. Wins fights; a heavier body moves slower. |
+| **Aggression** | aggressiveness | Readiness to attack an Evoly it touches. |
+| **Altruism** | cooperativeness | Readiness to defend neighbours at its own cost. |
+| **Genotype / phenotype** | — | Genotype = the genome. Phenotype = what actually happens when that genome lives a life in a habitat, from a particular birth place. |
+
+## Change and selection
+
+| Term | Was called | Meaning |
+|---|---|---|
+| **Mutation** | random element | A small random shift of one allele when a genome is copied. |
+| **Mutation rate** | — | Probability that any single allele mutates in a copy. |
+| **Mutation step** | not too much too fast | Typical size of one shift (standard deviation, in allele units). |
+| **Environmental variance** | spawn location | Why identical genomes fare differently: each Evoly is born at a random spot in the nursery. |
+| **Selection** | survives / dies | Differential survival. Here: the cull, plus predation. |
+| **Survivor** | — | An Evoly inside the refuge at the cull. |
+| **Perished** | the rest dies | Outside the refuge at the cull. |
+| **Eaten** | eaten evolies die | Killed by another Evoly during the lifespan. |
+| **Fitness** | superior skill set | Reproductive success. Among survivors: earlier arrival in the refuge ranks fitter. |
+| **Founders** | always 100 at start | The random population of generation 1. |
+| **Carrying capacity (K)** | max 1000, configurable | The largest population the habitat supports. |
+| **Fecundity / brood** | duplicate | Brood = one survivor's children. Fecundity cap = the most children one survivor can have. |
+| **Heir** | duplicate their own setup | A survivor's first child: an exact, unmutated copy. |
+| **Lineage** | — | All descendants of one founder. |
+
+## Events over the long run
+
+| Term | Meaning |
+|---|---|
+| **Extinction** | A generation with no survivor. |
+| **Recolonisation** | After an extinction, fresh random founders populate the habitat. |
+| **Bottleneck** | A generation where almost nobody survives (under 5 %) — the next population descends from very few. |
+| **Flawless generation** | Nobody died, whatever the population size. |
+| **Total adaptation** | A flawless generation at full carrying capacity: the goal state. |
+| **Stasis** | A run of consecutive total-adaptation generations. |
+| **Fixation** | An allele (or trait value) shared by the whole population. |
+| **Genetic drift** | Change in allele frequencies by chance rather than selection; strongest in small populations. |
+
+## Naming rules for new things
+
+- Prefer the established biological term; if it would mislead, pick a plain word instead
+  ("barrier", not a strained metaphor).
+- **Fitness is not strength.** Never use "fitness" for vigor or speed.
+- Compass words (west/east/north/south), never left/right/up/down: the habitat has a map, not a screen.
+- One term, one meaning. "Run" is retired; it is a *generation*.

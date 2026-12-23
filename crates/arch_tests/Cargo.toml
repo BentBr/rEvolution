@@ -1,0 +1,13 @@
+[package]
+name = "arch_tests"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Repository rules (crate boundaries, doc path references) enforced as tests"
+
+[lints]
+workspace = true
+
+[dependencies]
+cargo_metadata.workspace = true

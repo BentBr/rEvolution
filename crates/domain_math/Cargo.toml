@@ -1,0 +1,13 @@
+[package]
+name = "domain_math"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Deterministic 2D math kernel: Vec2, Rect, numeric conversions (pure)"
+
+[lints]
+workspace = true
+
+[dependencies]
+

@@ -1,0 +1,58 @@
+local_key = "revolution"
+# Only used for aliases: the game is a native GUI app, there is no compose stack to start.
+no_docker_compose = true
+
+# Project-level RDT config. See: https://github.com/BentBr/rusty_dev_tool
+[commands]
+    [commands.run]
+        "description" = "Run the game (opens a window)"
+        "alias" = "run"
+        "execution" = "cargo run -p game_app"
+
+    [commands.run-release]
+        "description" = "Run the game optimized (use this to judge performance)"
+        "alias" = "run-release"
+        "execution" = "cargo run -p game_app --release"
+
+    [commands.headless]
+        "description" = "Fast-forward 1000 generations without a window and print the chronicle"
+        "alias" = "headless"
+        "execution" = "cargo run -p game_app --release -- --headless 1000"
+
+    [commands.gate]
+        "description" = "The full local gate: fmt, clippy, tests, machete, file size"
+        "alias" = "gate"
+        "execution" = "./scripts/gate.sh"
+
+    [commands.lint]
+        "description" = "fmt check + strict clippy only"
+        "alias" = "lint"
+        "execution" = "./scripts/gate.sh quick"
+
+    [commands.fmt]
+        "description" = "Format all Rust code"
+        "alias" = "fmt"
+        "execution" = "cargo fmt --all"
+
+    [commands.test]
+        "description" = "Run all unit and integration tests"
+        "alias" = "test"
+        "execution" = "cargo test --workspace --all-targets"
+
+    [commands.test-arch]
+        "description" = "Run only the repository rule tests (crate boundaries, doc path references)"
+        "alias" = "test-arch"
+        "execution" = "cargo test -p arch_tests"
+
+    [commands.coverage]
+        "description" = "Coverage report with threshold check (cargo-llvm-cov)"
+        "alias" = "coverage"
+        "execution" = "./scripts/coverage.sh all"
+
+    [commands.docker-gate]
+        "description" = "Run the gate inside Docker (for machines without a local Rust toolchain)"
+        "alias" = "docker-gate"
+        "execution" = "docker compose run --rm rust ./scripts/gate.sh"
+
+# Mandatory node
+[environments]

@@ -1,0 +1,22 @@
+# Test code may unwrap / expect / index / panic; production code may not
+# (workspace lints deny them). Covers #[test] fns and #[cfg(test)] modules.
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true
+allow-indexing-slicing-in-tests = true
+allow-panic-in-tests = true
+allow-print-in-tests = true
+allow-dbg-in-tests = false
+
+avoid-breaking-exported-api = false
+cognitive-complexity-threshold = 15
+too-many-arguments-threshold = 7
+
+# The simulation is tick-driven and seeded: the same seed must replay the same
+# evolution on every machine. Wall clock and ambient randomness would break that.
+# Legitimate sites carry #[expect(clippy::disallowed_methods, reason = "...")].
+disallowed-methods = [
+    { path = "std::time::Instant::now", reason = "simulation time is the tick counter; wall clock breaks determinism" },
+    { path = "std::time::SystemTime::now", reason = "simulation time is the tick counter; wall clock breaks determinism" },
+    { path = "std::env::var", reason = "configuration comes from the CLI / ExperimentConfig, not ambient environment" },
+    { path = "std::env::var_os", reason = "configuration comes from the CLI / ExperimentConfig, not ambient environment" },
+]

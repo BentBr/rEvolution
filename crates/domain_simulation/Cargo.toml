@@ -1,0 +1,16 @@
+[package]
+name = "domain_simulation"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "One generation: Evolies living out their lifespan tick by tick (pure)"
+
+[lints]
+workspace = true
+
+[dependencies]
+domain_genetics.workspace = true
+domain_habitat.workspace = true
+domain_math.workspace = true
+domain_prng.workspace = true

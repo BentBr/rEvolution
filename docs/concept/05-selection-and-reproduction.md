@@ -1,0 +1,143 @@
+# 05 — Selection and reproduction
+
+How the survivors of one generation become the population of the next. Implemented in
+`crates/domain_selection/src/lib.rs` and `crates/domain_genetics/src/mutation.rs`.
+
+## The problem
+
+After the cull there are `S` survivors. The next generation should be as large as the habitat
+allows (carrying capacity `K`), must share the places **fairly** among survivors, must not
+let a lucky genome be lost, and must introduce variation — *slowly*.
+
+## The algorithm: fair-share clonal reproduction with heirs [built]
+
+**1. Size of the next generation**
+
+```
+target = min(K, S × max_brood)
+```
+
+`max_brood` is the fecundity cap (default 4). It makes growth after a crash take generations
+instead of one jump: 1 survivor → 4 → 16 → 64 → … → K. Recovery becomes something you can watch.
+
+**2. Fair shares**
+
+```
+base      = target ÷ S        (whole number)
+remainder = target mod S
+brood(rank) = base + 1   for the `remainder` fittest survivors
+              base       for everyone else
+```
+
+Every survivor passed the same binary test, so every survivor gets the same share. Only the
+indivisible remainder goes to the fittest (earliest in the refuge). Brood sizes never differ
+by more than one.
+
+**3. Children**
+
+- A survivor's **first** child is its **heir**: an exact copy, no mutation.
+- Every **further** child is a copy in which each allele mutates independently.
+
+### Why this and not something else
+
+| Alternative | Why not (as the default) |
+|---|---|
+| Fitness-proportionate (roulette) | Needs a graded fitness score. The rule says survival is binary; inventing a score ("how close did it get") would smuggle in a goal the Evolies are not supposed to know. |
+| Winner takes most (rank-weighted) | The fastest genome would take over in a few generations; diversity collapses and the population gets stuck on harder habitats. |
+| Pure random sampling of survivors | Fair on average but noisy: a good genome can get zero children by bad luck. Equal shares are the fair draw without the noise. |
+| No heirs (mutate every child) | A genome that works can be lost entirely to mutation. With heirs, anything that survived is guaranteed to get the same chance again. |
+
+Heirs give a clean guarantee: **a genome is only ever removed by the cull, never by
+reproduction.** They also explain what you see late in an experiment: the population settles
+at "everyone survives except a few fresh mutants per generation".
+
+### Worked examples (K = 1000, max_brood = 4)
+
+| Survivors | Target | Broods |
+|---|---|---|
+| 1 | 4 | 4 |
+| 30 | 120 | 4 each |
+| 300 | 1000 | 100 survivors get 4, 200 get 3 |
+| 999 | 1000 | the fittest gets 2, the rest 1 |
+| 1000 | 1000 | 1 each — everyone keeps its place, nothing mutates |
+| 0 | — | extinction, see below |
+
+Note the last full row: at total adaptation the *gene pool* is frozen (heirs only). Survival
+is not: birth places are still random, so a genome that got home from one spot may fail from
+another, and the resulting gaps are filled with mutants again. Whether a trickle of mutation
+should continue even in a flawless generation is [open].
+
+## Mutation [built]
+
+For each allele of a non-heir child:
+
+- with probability **mutation rate** (default 0.10) it shifts,
+- by a bell-shaped random amount with standard deviation **mutation step** (default 0.05),
+  bounded to about ±3.5 steps,
+- and is clamped back into `0..1`.
+
+With 23 alleles that is ~2.3 mutated alleles per child, each moving by about 5 % of its range:
+children are recognisably their parent's, yet no two are alike. "Slightly, not too much too
+fast" is these two numbers — and both are experiment settings to play with:
+
+- rate/step too **low** → adaptation crawls, the population cannot escape a dead end;
+- too **high** → children forget what their parents knew (*error catastrophe*); survival never
+  climbs.
+
+Finding that sweet spot per habitat is one of the game's goals ([08](08-goals.md)).
+
+### Structural mutation [planned M6]
+
+- **Gene duplication**: a motor gene is copied in place (splitting its span), raising the
+  locus count up to the configured maximum.
+- **Gene deletion**: a motor gene is dropped.
+
+Then "degrees of freedom" becomes the *ceiling*, and populations start simple and grow
+complexity only where the habitat rewards it.
+
+## Extinction [built]
+
+If nobody survives there is nobody to reproduce. The habitat is then **recolonised** by a
+fresh set of random founders, and the chronicle records the extinction. Reason: an unattended
+run of 10 000 generations must not silently stop at generation 37.
+
+This is honest random search — no gradient, no "the closest ones live". On The Wall it
+typically takes a handful of extinctions before a founder happens to do the detour; from then
+on evolution takes over. The count of extinctions before first success is itself a measurement.
+
+An alternative ending — the experiment simply **ends** at extinction ("hardcore") — is
+[planned M5] as a setting.
+
+## Sexual reproduction [open]
+
+Recombination (two parents, crossover of motor programmes) would let two partial solutions
+combine. Deliberately not in the first versions: clonal reproduction is easier to follow on
+screen and already adapts on all built-in habitats.
+
+## Measured behaviour of the built version
+
+Default settings (20 s lifespan, 4 loci, 100 founders, K = 1000), release build, seeds 1–3,
+1 000 generations each:
+
+| Habitat | Extinctions before take-off | Survivors in generation 50 | Total adaptation in generation | Deaths until then |
+|---|---|---|---|---|
+| Open Plain | 1 / 0 / 0 | 1000 / 988 / 996 | 7 / 70 / 73 | 199 / 8 518 / 958 |
+| The Wall | 2 / 5 / 3 | 987 / 990 / 987 | 132 / 133 / 95 | 7 488 / 2 695 / 4 048 |
+| Chicane | 12 / 272 / 57 | 848 / 0 / 0 | 232 / 392 / 68 | 14 217 / 32 852 / 5 861 |
+
+What the numbers show:
+
+- The rules work as designed: every habitat is adapted to, from random founders, by culling,
+  fair shares and small mutations alone.
+- Difficulty shows up as **extinctions before the first lucky founder**, far more than as slow
+  climbing afterwards. Once one Evoly gets through, the population follows within tens of
+  generations.
+- The spread between seeds is large (Chicane: 68 vs 392 generations). One run is an anecdote —
+  the case for replicates ([07](07-measurement.md)).
+- The last few percent take longest: 98 % survival comes quickly, 100 % of 1 000 much later.
+- Total adaptation is **not permanent**. Chicane seed 1 was back at 958 of 1 000 in generation
+  1 000: a genome that got home from one birth place can fail from another.
+
+Speed: 10 000 generations on The Wall took 30 s single-threaded on the development machine.
+
+Reproduce any cell with `game_app --headless 1000 --habitat <name> --seed <n>`.

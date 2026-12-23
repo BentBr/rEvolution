@@ -1,0 +1,23 @@
+[package]
+name = "game_app"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "rEvolution Bevy application: window, playback, HUD, headless runner"
+
+[lints]
+workspace = true
+
+[dependencies]
+bevy.workspace = true
+domain_achievements.workspace = true
+domain_experiment.workspace = true
+domain_habitat.workspace = true
+domain_math.workspace = true
+domain_genetics.workspace = true
+domain_simulation.workspace = true
+infra_persistence.workspace = true
+
+[dev-dependencies]
+domain_selection.workspace = true

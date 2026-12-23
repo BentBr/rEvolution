@@ -1,0 +1,46 @@
+---
+name: crate-domain-simulation
+description: Use when touching crates/domain_simulation - Generation, Evoly per-lifespan state, the tick (step), Lifecycle, the cull (conclude) and Verdict/Survivor. Symptoms - changing how Evolies move or interact during a lifespan, adding energy/predation/cooperation, survivors miscounted, a run that is not deterministic.
+paths:
+  - "crates/domain_simulation/**"
+---
+
+# crate-domain-simulation (`domain_simulation`)
+
+One generation, tick by tick. Depends on genetics, habitat, math, prng. All in
+`crates/domain_simulation/src/lib.rs`. Concept: `docs/concept/04-generation.md`.
+
+| Type | Role |
+|---|---|
+| `Lifecycle { lifespan_ticks, stride }` | The fixed rules of one lifespan. |
+| `Evoly` | Genome + this lifespan's state (`position`, `arrival_tick`). |
+| `Generation` | The population in progress: `spawn`, `step`, `run_to_end`, `is_finished`, `sheltered`, `conclude`. |
+| `Verdict { survivors, perished, eaten }` | Outcome; survivors ranked earliest arrival first. |
+
+## One tick per Evoly
+
+phase = tick / lifespan -> `genome.gene_at(phase)` -> pace = `stride * (1 - 0.5 * vigor)` ->
+`habitat.travel` -> inside the refuge keeps or sets `arrival_tick`, outside clears it.
+
+## Invariants
+
+- **Pure and deterministic.** Same genomes + habitat + `Prng` state -> identical `Verdict`
+  (`same_inputs_give_the_same_verdict`). No clock, no engine types, no `HashMap` iteration.
+- **The window and the headless runner call this same code.** There is no second "fast"
+  implementation, and there must never be one.
+- `step` is a no-op once `is_finished()`.
+- **Survival means being in the refuge at the cull**, not having touched it: leaving clears
+  `arrival_tick`.
+- The survivor sort is stable; ties keep birth order.
+- `eaten` is always 0 today (roadmap M3). `perished + eaten + survivors == population` must
+  keep holding when predation lands - the experiment integration test asserts it.
+
+## Adding interaction (predation, energy)
+
+- Per-Evoly state goes on `Evoly` (private fields + getters); it is never inherited.
+- Evolies currently update independently, in order. Interaction makes order matter: decide
+  the order explicitly (e.g. two-phase: everyone decides, then everyone resolves) and write
+  it down - "whatever the loop does" is not a rule.
+- Contact search must stay near-linear (spatial grid); 1 000 Evolies x 600 ticks x 10 000
+  generations is the budget in `docs/concept/06-experiment-and-playback.md`.
+- Each rule gets a minimal test with hand-built genomes (see the `walker` helper).

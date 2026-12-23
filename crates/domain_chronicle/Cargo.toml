@@ -1,0 +1,14 @@
+[package]
+name = "domain_chronicle"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Per-generation records and long-run measurements (pure)"
+
+[lints]
+workspace = true
+
+[dependencies]
+domain_math.workspace = true
+serde.workspace = true

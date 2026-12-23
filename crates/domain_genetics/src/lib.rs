@@ -1,0 +1,14 @@
+//! Heredity: alleles, genes, genomes and mutation.
+//!
+//! A [`Genome`] is everything an Evoly inherits. It has two chromosomes:
+//! the *motor programme* (a sequence of [`MotorGene`]s, played back over the
+//! lifespan) and the [`Temperament`] (scalar traits). Every heritable value is
+//! an [`Allele`] in `0..=1`, so one mutation operator covers the whole genome.
+
+mod allele;
+mod genome;
+mod mutation;
+
+pub use allele::Allele;
+pub use genome::{Genome, LocusCount, MotorGene, Temperament};
+pub use mutation::MutationConfig;

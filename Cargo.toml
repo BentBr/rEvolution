@@ -1,0 +1,128 @@
+[workspace]
+resolver = "3"
+members = [
+    "crates/domain_math",
+    "crates/domain_prng",
+    "crates/domain_genetics",
+    "crates/domain_habitat",
+    "crates/domain_simulation",
+    "crates/domain_selection",
+    "crates/domain_chronicle",
+    "crates/domain_achievements",
+    "crates/domain_experiment",
+    "crates/infra_persistence",
+    "crates/game_app",
+    "crates/arch_tests",
+]
+
+[workspace.package]
+# Single source of truth for every crate's version. release-please bumps the line
+# below via the x-release-please-version marker; save files record this version.
+version = "0.1.0" # x-release-please-version
+edition = "2024"
+license = "MIT"
+publish = false
+
+[workspace.dependencies]
+# Internal crates. Package name == directory name, so `-p <name>` works directly.
+domain_math = { path = "crates/domain_math" }
+domain_prng = { path = "crates/domain_prng" }
+domain_genetics = { path = "crates/domain_genetics" }
+domain_habitat = { path = "crates/domain_habitat" }
+domain_simulation = { path = "crates/domain_simulation" }
+domain_selection = { path = "crates/domain_selection" }
+domain_chronicle = { path = "crates/domain_chronicle" }
+domain_achievements = { path = "crates/domain_achievements" }
+domain_experiment = { path = "crates/domain_experiment" }
+infra_persistence = { path = "crates/infra_persistence" }
+
+# Engine. Only `game_app` may depend on it (enforced by crates/arch_tests).
+# 2D-only feature set: no audio, no 3D, no asset formats beyond the default font.
+bevy = { version = "0.20", default-features = false, features = [
+    "bevy_asset",
+    "bevy_core_pipeline",
+    "bevy_render",
+    "bevy_sprite",
+    "bevy_sprite_render",
+    "bevy_text",
+    "bevy_ui",
+    "bevy_ui_render",
+    "bevy_winit",
+    "default_font",
+    "png",
+    "x11",
+] }
+
+# Workspace introspection for crates/arch_tests (dependency matrix).
+cargo_metadata = "0.23"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+unused_must_use = "deny"
+missing_debug_implementations = "deny"
+unreachable_pub = "deny"
+unused_qualifications = "deny"
+let_underscore_drop = "deny"
+
+# Strict gate: `pedantic` + `nursery` at deny. Fix findings in source. Where a
+# lint genuinely does not fit, use `#[expect(lint, reason = "...")]` - never
+# `#[allow]` (denied below): an expect that stops firing is itself an error, so
+# suppressions cannot go stale. Test-only allowances (unwrap/expect/index/panic
+# in tests) live in clippy.toml.
+#
+# Deliberately NOT adopted from the sibling repos: `float_arithmetic` - the
+# simulation is float math by nature.
+[workspace.lints.clippy]
+pedantic = { level = "deny", priority = -1 }
+nursery = { level = "deny", priority = -1 }
+# The one nursery lint switched off: it demands `pub` where rustc's
+# `unreachable_pub` (denied above) demands `pub(crate)`. unreachable_pub wins.
+redundant_pub_crate = "allow"
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+todo = "deny"
+unimplemented = "deny"
+dbg_macro = "deny"
+print_stdout = "deny"
+print_stderr = "deny"
+indexing_slicing = "deny"
+shadow_unrelated = "deny"
+unwrap_in_result = "deny"
+get_unwrap = "deny"
+exit = "deny"
+mem_forget = "deny"
+rc_mutex = "deny"
+str_to_string = "deny"
+clone_on_ref_ptr = "deny"
+wildcard_dependencies = "deny"
+unused_result_ok = "deny"
+string_slice = "deny"
+arithmetic_side_effects = "deny"
+as_conversions = "deny"
+missing_assert_message = "deny"
+allow_attributes = "deny"
+allow_attributes_without_reason = "deny"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = "symbols"
+
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.test]
+debug = "line-tables-only"
+
+# Optimize DEPENDENCIES (only) in the unoptimized profiles. Our own crates stay
+# at opt-level 0 so incremental rebuilds remain fast, while Bevy's renderer runs
+# near release speed. Dependencies are compiled once and cached.
+[profile.dev.package."*"]
+opt-level = 2
+
+[profile.test.package."*"]
+opt-level = 2

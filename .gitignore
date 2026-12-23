@@ -1,0 +1,39 @@
+# Rust
+target/
+**/*.rs.bk
+Cargo.lock.bak
+
+# Coverage
+coverage/
+*.profraw
+
+# Game data written at runtime
+savegame.json
+*.savegame.json
+
+# Env / secrets (never commit)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# IDE
+.idea/
+.vscode/
+.junie/
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# AI assistants - ignore everything under .claude/ EXCEPT the shared, committed
+# parts (skills, agents, commands, project settings). We exclude .claude/* (the
+# children) rather than .claude/ (the dir), because git cannot re-include a path
+# whose parent directory is excluded.
+.claude/*
+!.claude/skills/
+!.claude/agents/
+!.claude/settings.json
+.superpowers/

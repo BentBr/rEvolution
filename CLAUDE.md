@@ -1,0 +1,135 @@
+# rEvolution
+
+An evolution simulator: a population of **Evolies** lives through generation after generation
+in a habitat; whoever is in the **refuge** when the lifespan ends survives and reproduces with
+small mutations. Rust workspace, Bevy 0.20 desktop app (macOS + Windows). Start with the
+`project-concepts` skill; the full design is in `docs/concept/README.md`.
+
+## Running things
+
+```bash
+cargo run -p game_app                                # the game (opens a window, runs until closed)
+cargo run -p game_app -- --help                      # all flags
+cargo run -p game_app --release -- --headless 1000   # no window: fast-forward, print the chronicle
+cargo run -p game_app -- --screenshot /tmp/shot.png  # render ~5 s, save a PNG, exit
+cargo test -p <crate>                                # one crate
+./scripts/gate.sh                                    # the full gate (rdt gate)
+./scripts/gate.sh quick                              # fmt + clippy only (rdt lint)
+./scripts/coverage.sh all                            # coverage with threshold (rdt coverage)
+```
+
+- `rdt` is the task runner; commands are defined in `.rusty_dev_tool/config.toml`.
+- Local `cargo` only on machines IT marked as Rust developer machines (org policy). Everywhere
+  else the checks run in Docker: `docker compose run --rm rust ./scripts/gate.sh`. The game
+  window itself needs a native build.
+- The window never exits on its own. To check rendering non-interactively use `--screenshot`
+  and read the PNG; OS screen capture is usually blocked.
+- Judge performance only with `--release`.
+
+## Gates
+
+- **No CI yet: `scripts/gate.sh` is the gate** - fmt check, clippy, all tests, `cargo machete`,
+  file size. The pre-push hook runs it. That is intended. Never `--no-verify`.
+- Clippy: `cargo clippy --workspace --all-targets --all-features -- -D warnings`. Lint levels
+  live in `[workspace.lints]` in `Cargo.toml`; do not add `-D clippy::pedantic`/`nursery` on
+  the command line (it would override that table).
+- Honest exit codes: never `cmd | tail && echo OK`. Capture `rc=$?` right after the command.
+- `cargo test -p arch_tests` enforces the repository rules below. Its failure message names
+  the file and the rule.
+
+## Workspace
+
+| Crate | Role |
+|---|---|
+| `domain_math` | Vec2, Rect, the one integer-to-float door (pure) |
+| `domain_prng` | seeded, platform-independent random stream (pure) |
+| `domain_genetics` | alleles, genes, genomes, mutation (pure) |
+| `domain_habitat` | bounds, nursery, refuge, barriers, movement, presets (pure) |
+| `domain_simulation` | one generation tick by tick, the cull (pure) |
+| `domain_selection` | survivors -> next population (pure) |
+| `domain_chronicle` | per-generation records, long-run measurements (pure) |
+| `domain_achievements` | achievement ids and unlock rules (pure) |
+| `domain_experiment` | settings and the generation loop (pure) |
+| `infra_persistence` | save / load (I/O, no engine) |
+| `game_app` | Bevy: window, playback, HUD, CLI, headless |
+| `arch_tests` | repository rules as tests |
+
+Package name == directory name. Every function of the game is its own crate: something
+genuinely new gets a new crate, a rule in `crates/arch_tests/src/rules.rs` and a `crate-*`
+skill - not a new module somewhere convenient.
+
+## Code rules
+
+- **Strict lints, workspace-wide.** Clippy `pedantic` + `nursery` at deny, plus: no
+  `unwrap`/`expect`/`panic`/`todo`/indexing/`as`/unchecked integer arithmetic/`println!`
+  outside tests; `unsafe` forbidden. Test allowances live in `clippy.toml`.
+- **Suppress only with `#[expect(lint, reason = "...")]`** - `#[allow]` is denied. Fix the code
+  first.
+- **Determinism.** Same seed + settings = identical history on every machine. In `domain_*`:
+  no platform math functions (`sin`, `cos`, `ln`, `powf`, `hypot`), no clock, no environment,
+  randomness only through a passed-in `domain_prng::Prng`. Changing the number or order of
+  random draws changes every seed's history - do it knowingly and say so.
+- **No faked evolution.** Survival is binary. Never add a hidden fitness score, goal-directed
+  mutation or a "closest ones survive" rule. A habitat nobody adapts to is a finding to report.
+- **Crate boundaries** are in `crates/arch_tests/src/rules.rs`: `domain_*` is pure, only
+  `game_app` touches Bevy. Change a rule deliberately with a reason - never add an exception
+  to get green.
+- **Bevy systems stay thin.** Logic goes into pure helpers (tested) or `crates/game_app/src/lab.rs`.
+  Simulation ticks run in `FixedUpdate`, never per frame.
+- **Save compatibility.** Field names of `GenerationRecord`/`Chronicle` and variant names of
+  `AchievementId` are the save format: add, never rename or remove.
+- **Tests with every change**: main path plus important boundary and error cases; a bug fix
+  gets a test that fails without it; every assertion carries a message. Never weaken, skip or
+  delete a test to get green.
+- **Vocabulary** is fixed in `docs/concept/02-glossary.md`: generation (not run), habitat,
+  nursery, refuge, cull, locus, allele, vigor/aggression/altruism, compass directions. Fitness
+  never means strength.
+- File size: source soft 300 / hard 500 lines (test module excluded).
+- Paths quoted in backticks in this file, the skills, agents and docs must exist (arch_tests).
+
+## Concept and code move together
+
+`docs/concept/` is the design. Every rule there is marked `[built]`, `[planned Mn]` or
+`[open]`. Changing behaviour means changing the concept file and its marker in the same
+commit. `[open]` items (`docs/concept/12-open-questions.md`) have to be decided, not assumed: ask,
+do not pick silently. Build order: `docs/concept/11-roadmap.md`.
+
+## Known traps
+
+- Bevy 0.20 splits rendering from types: `bevy_sprite_render` and `bevy_ui_render` must be in
+  the feature list next to `bevy_sprite` and `bevy_ui`, or the window stays black.
+- Bevy 0.20 events are messages (`MessageWriter`/`MessageReader`); `ScalingMode` lives in
+  `bevy::camera`. Verify APIs against the 0.20 source, not older examples.
+- `clippy::redundant_pub_crate` is switched off on purpose: it contradicts `unreachable_pub`.
+- A free-standing refuge kills "run east forever" Evolies (they overshoot). The starter
+  habitats' refuges reach the east edge deliberately.
+- rustfmt reflows long lines: after `cargo fmt`, re-read a file before a text-exact edit.
+
+## Working agreements
+
+- A manual edit to a file is deliberate. It must not be reverted - ask first.
+- Conventional Commits (`type(scope): subject`, enforced by `.githooks/commit-msg`); details
+  in the `git` skill. No `Co-Authored-By` or other AI attribution in commits or PRs.
+- Never commit or push unless asked. Leave changes in the working tree for review.
+- Be precise and brief. Lead with the result; say what you did, did not do, or are unsure of.
+- Use the latest stable dependencies; after a major bump verify APIs instead of trusting old
+  examples.
+- Before declaring a substantive job done, run the `skill-maintainer` skill.
+
+## Delegating to subagents
+
+- One editing target per agent; say explicitly "no Co-Authored-By trailers".
+- Verify every claim against the real gate, not against the agent's summary.
+- Findings go in the agent's final message - no report files.
+
+## Skills and agents
+
+- `project-concepts` - the game in one page, vocabulary, which crate owns what.
+- `rust-foundations` - lint regime, determinism contract, test rules, gate.
+- `crate-<name>` - one per crate (`crate-domain-genetics`, `crate-game-app`, ...): files,
+  invariants, how to extend it.
+- `git` - Conventional Commits, scopes, hooks, release-please versioning.
+- `skill-maintainer` - keep all of this in sync; run at the end of a job.
+- `/qa` (user-invoked) - scope the change, run targeted gates, read-only review.
+- Agents: `crate-developer` (domain/infra work), `bevy-debugger` (runtime/rendering),
+  `quality-assurance` (read-only reviewer for `/qa`).

@@ -1,0 +1,98 @@
+---
+name: rust-foundations
+description: "The rules every Rust change in rEvolution must follow - the strict lint regime (pedantic + nursery at deny, no unwrap/expect/panic/indexing/as/unchecked arithmetic, #[expect] instead of #[allow]), the determinism contract, how tests are written, and the gate commands. Load before writing or reviewing any Rust in this repository, or when a clippy error is unclear."
+---
+
+# Rust foundations
+
+## The gate
+
+```bash
+./scripts/gate.sh          # fmt + clippy + tests + machete + file size  (rdt gate)
+./scripts/gate.sh quick    # fmt + clippy                                (rdt lint)
+cargo test -p <crate>      # one crate while iterating
+./scripts/coverage.sh all  # coverage with threshold                      (rdt coverage)
+```
+
+There is no CI: `scripts/gate.sh` is the gate, and the pre-push hook runs it. A change is
+done when it is green - not before. Never use `--no-verify`.
+
+Clippy is invoked as `cargo clippy --workspace --all-targets --all-features -- -D warnings`.
+**Do not add `-D clippy::pedantic` / `-D clippy::nursery` on the command line**: the levels
+live in `[workspace.lints]` in the root `Cargo.toml`, and command-line flags would override
+the one lint that table switches off.
+
+Take exit codes from the command itself, never from `cmd | tail && echo OK`.
+
+Local `cargo` is allowed only on machines IT marked as Rust developer machines. Elsewhere use
+`docker compose run --rm rust ./scripts/gate.sh` (see `compose.yaml`).
+
+## Lint regime
+
+Denied outside tests: `unwrap`, `expect`, `panic!`, `todo!`, `unimplemented!`, `dbg!`,
+`println!`/`eprintln!`, indexing and slicing (`a[i]`), `as` conversions, unchecked integer
+arithmetic, unrelated shadowing, `unsafe`. Plus all of clippy `pedantic` and `nursery`.
+
+What to write instead:
+
+| Instead of | Write |
+|---|---|
+| `x.unwrap()` | `?`, `let ... else`, `map_or`, `unwrap_or`, `ok_or` |
+| `a[i]` | `a.get(i)`, iterators, `first()`/`last()` |
+| `a + b` on integers | `saturating_add`, `checked_div(..).unwrap_or(0)` |
+| `n as f32` | `domain_math::ratio(n, d)` - the one sanctioned cast |
+| `x as u32` | `u32::try_from(x).unwrap_or(..)`, `u64::from(x)` |
+| `a * b + c` on floats | `a.mul_add(b, c)` |
+| `println!` | `writeln!(out, ..)?` to a passed-in `impl Write` |
+| `match x { .., _ => }` on our enums | list every variant |
+
+Suppressing a lint: **`#[allow]` is itself denied.** Use
+`#[expect(clippy::the_lint, reason = "why it cannot be fixed")]`. An `expect` that stops
+firing is an error, so suppressions cannot go stale. Fix the code first; there are four
+expects in the whole workspace and each new one needs a real reason.
+
+Also: `#[must_use]` on pure getters and constructors; `const fn` wherever the compiler allows
+(clippy insists); `pub(crate)` rather than `pub` for anything not exported; every public type
+derives `Debug`.
+
+Float arithmetic is allowed (the simulation needs it). Float *comparison* with `==` is fine
+only for values that were never computed; otherwise compare with a tolerance.
+
+## Determinism contract (domain crates)
+
+Same inputs -> same result on every machine. So in `domain_*`:
+
+- no `sin`/`cos`/`ln`/`powf`/`hypot`/`sqrt`-via-libm; only `+ - * /`, `mul_add`, `clamp`, `min`/`max`;
+- randomness only via a `&mut domain_prng::Prng` parameter;
+- no `Instant::now`, `SystemTime::now`, `std::env::var` (banned in `clippy.toml`);
+- no result that depends on `HashMap` iteration order or on threads.
+
+## Tests
+
+- **Every code change ships with tests**: the main path plus the important boundary and error
+  cases. A bug fix includes a test that fails without the fix.
+- Unit tests: `#[cfg(test)] mod tests` at the bottom of the file. Integration tests: `tests/`
+  in the crate. Repository rules: `crates/arch_tests`.
+- **Every assertion needs a message** (`missing_assert_message` is denied): say what should be
+  true, so a failure reads as a sentence.
+- Tests may `unwrap`/`expect`/index/panic (allowances in `clippy.toml`); the arithmetic and
+  cast lints still apply in tests.
+- Test names are sentences: `a_missing_file_is_no_save_not_an_error`.
+- Assert **properties** of evolution, not exact numbers, unless the point of the test is to
+  pin a value (PRNG golden values).
+- Never weaken, skip or delete a test to get green. Removing a test is only legitimate
+  together with the behaviour it covers, or when a broader check replaces it.
+
+## Files and dependencies
+
+- Source files: soft limit 300 lines, hard 500, test module excluded (`scripts/check-file-size.sh`).
+  A file near the limit wants to be two modules.
+- Dependencies are declared once in `[workspace.dependencies]`; crates use `name.workspace = true`.
+  `cargo machete` fails the gate on an unused one. A changed dependency means a `Cargo.lock`
+  change in the same commit.
+- Which crate may depend on which: `crates/arch_tests/src/rules.rs`.
+
+## Commits
+
+Conventional Commits (`feat(genetics): ...`), enforced by `.githooks/commit-msg`. No
+`Co-Authored-By` or any other AI attribution. Never commit or push unless asked.

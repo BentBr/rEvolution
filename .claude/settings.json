@@ -1,0 +1,24 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(cargo build:*)",
+      "Bash(cargo check:*)",
+      "Bash(cargo test:*)",
+      "Bash(cargo clippy:*)",
+      "Bash(cargo fmt:*)",
+      "Bash(cargo machete:*)",
+      "Bash(cargo llvm-cov:*)",
+      "Bash(cargo run -p game_app:*)",
+      "Bash(./scripts/gate.sh:*)",
+      "Bash(./scripts/coverage.sh:*)",
+      "Bash(./scripts/check-file-size.sh:*)",
+      "Bash(docker compose config:*)",
+      "Bash(docker compose run --rm rust:*)"
+    ],
+    "deny": [
+      "Bash(git commit --no-verify:*)",
+      "Bash(git push --no-verify:*)",
+      "Bash(git push --force:*)"
+    ]
+  }
+}

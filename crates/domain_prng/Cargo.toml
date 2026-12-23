@@ -1,0 +1,13 @@
+[package]
+name = "domain_prng"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Seeded, platform-independent pseudo random number generator (pure)"
+
+[lints]
+workspace = true
+
+[dependencies]
+domain_math.workspace = true

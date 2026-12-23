@@ -1,0 +1,22 @@
+# Docker is the fallback way to run the checks: use it on any machine that is not
+# an IT-marked Rust developer machine. The game window needs a native build.
+#
+#   docker compose run --rm rust ./scripts/gate.sh
+#   docker compose run --rm rust cargo test -p domain_genetics
+services:
+  rust:
+    build:
+      context: .
+      dockerfile: .docker/Dockerfile
+    working_dir: /workspace
+    volumes:
+      - .:/workspace
+      # Separate target dir: Linux artefacts must not mix with the host's.
+      - target-linux:/workspace/target
+      - cargo-registry:/usr/local/cargo/registry
+    environment:
+      CARGO_TERM_COLOR: always
+
+volumes:
+  target-linux:
+  cargo-registry:

@@ -1,0 +1,46 @@
+---
+name: crate-arch-tests
+description: Use when touching crates/arch_tests or when its tests fail - the crate dependency matrix (RULES), the every-crate-has-a-skill rule, or dangling path references in CLAUDE.md, skills, agents and docs. Symptoms - "must not depend on", "no dependency rule", "crates without a skill file", "dangling path references", adding or removing a crate, renaming a file that docs mention.
+paths:
+  - "crates/arch_tests/**"
+---
+
+# crate-arch-tests (`arch_tests`)
+
+Repository rules as tests. Run with `cargo test -p arch_tests`. A failure names the file and
+the broken rule - read it before changing anything.
+
+| File | Responsibility |
+|---|---|
+| `crates/arch_tests/src/rules.rs` | `RULES`: the dependency matrix (data only). |
+| `crates/arch_tests/src/deps.rs` | Reads `cargo metadata`, checks crates against `RULES`. |
+| `crates/arch_tests/src/refs.rs` | Finds backticked repo paths in markdown, reports missing ones. |
+| `crates/arch_tests/tests/repo_rules.rs` | The three tests against the real repository. |
+
+## The rules
+
+1. **Dependency matrix.** Each crate may depend only on the workspace crates in its
+   `allowed_internal` list; only crates with `may_use_engine` may depend on `bevy*`. Normal
+   dependencies only - dev-dependencies are free. A crate without a rule fails; so does a rule
+   for a crate that no longer exists.
+2. **Every crate has a skill** at `.claude/skills/crate-<name-with-dashes>/SKILL.md`.
+3. **Docs quote only existing paths.** Any backticked token in `CLAUDE.md`, `README.md`,
+   `.claude/skills`, `.claude/agents` or `docs` that starts with `crates/`, `docs/`, `scripts/`,
+   `.claude/`, `.githooks/`, `.docker/` or `.rusty_dev_tool/` must exist. Tokens with `*`, `<`,
+   `{` or spaces are treated as patterns and skipped; a `:line` suffix is stripped.
+
+## When a test fails
+
+- *"must not depend on X"* - the dependency is the problem, almost never the rule. Move the
+  code to the layer that may have that dependency. Widening `allowed_internal` is a design
+  decision: do it deliberately, say why in the commit, and update
+  `docs/concept/10-architecture.md`. **Never add an exception just to get green.**
+- *"no dependency rule"* - you added a crate: add its `Rule`, its skill, and a row in the
+  crate table of `CLAUDE.md`.
+- *"dangling path references"* - you renamed or removed a file: fix the document that quotes it.
+
+## Adding a rule
+
+Put the pure check in `src/` with unit tests on synthetic input (see `deps.rs`), then one test
+in `tests/repo_rules.rs` that runs it on the real repository with a failure message that says
+what to do.

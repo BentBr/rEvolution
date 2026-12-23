@@ -1,0 +1,7 @@
+# The repo is built on macOS and Windows. Keep LF everywhere so rustfmt
+# (newline_style = "Unix") and the shell hooks behave the same on both.
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.ttf binary
+*.ogg binary
