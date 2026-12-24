@@ -11,6 +11,7 @@ use bevy::prelude::*;
 use bevy::ui::{ComputedNode, UiGlobalTransform};
 use bevy::window::PrimaryWindow;
 
+use super::music::Cues;
 use super::pointer::Pointer;
 use super::screens;
 use super::theme::Fonts;
@@ -76,7 +77,7 @@ pub(crate) fn clicks(
     roots: Query<(&ComputedNode, &UiGlobalTransform), With<MenuRoot>>,
     mut shell: ResMut<Shell>,
     mut pending: ResMut<Pending>,
-    mut pointer: ResMut<Pointer>,
+    (mut pointer, mut cues): (ResMut<Pointer>, ResMut<Cues>),
 ) {
     let cursor = windows.single().ok().and_then(Window::physical_cursor_position);
     let under = |node: &ComputedNode, transform: &UiGlobalTransform| {
@@ -97,6 +98,7 @@ pub(crate) fn clicks(
     if let Some(action) = hit
         && mouse.just_pressed(MouseButton::Left)
     {
+        cues.answer(action);
         let effects = shell.apply(action);
         pending.0.extend(effects);
     }
@@ -139,7 +141,7 @@ pub(crate) fn keys(
     held: Res<ButtonInput<KeyCode>>,
     mut shell: ResMut<Shell>,
     mut pending: ResMut<Pending>,
-    playback: Res<Playback>,
+    (playback, mut cues): (Res<Playback>, ResMut<Cues>),
 ) {
     let asks = shell.screen == Screen::Lab && playback.entry.is_some();
     let command = held.any_pressed([
@@ -161,6 +163,7 @@ pub(crate) fn keys(
             key_actions(&event.logical_key, shell.is_typing(), asks)
         };
         for action in actions {
+            cues.answer(action);
             let effects = shell.apply(action);
             pending.0.extend(effects);
         }

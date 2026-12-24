@@ -73,7 +73,7 @@ messages! {
         DisplayBorderless, DisplayFullScreen, SettingsResolution, ResolutionValue, SettingsScale,
         PercentValue, SettingsScaleHint, SettingsSound, SoundOverall, SoundMusic, SoundEffects,
         SoundSilent, Credits, CreditsMadeBy, CreditsBuiltWith, CreditsGraphics,
-        CreditsFonts, CreditsLicence, CreditsLicenceText, CreditsFile, SettingsLanguage,
+        CreditsFonts, CreditsMusic, CreditsLicence, CreditsLicenceText, CreditsFile, SettingsLanguage,
     ];
     "setup" => [
         SetupTitle, StartExperiment, FieldHabitat, FieldSeed, FieldFounders, FieldCapacity,

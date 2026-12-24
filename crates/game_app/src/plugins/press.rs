@@ -13,11 +13,13 @@ use bevy::window::PrimaryWindow;
 use super::ask::AskPanel;
 use super::bars::RunPanel;
 use super::menu::Pending;
+use super::music::Cues;
 use super::playback::{after_keys, speed_for};
 use super::pointer::Pointer;
 use super::theme::EVOLY;
 use crate::lab::{Lab, Playback};
 use crate::shell::{Screen, Shell, UiAction};
+use crate::soundtrack::Cue;
 
 /// What a button of the run does.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -99,7 +101,7 @@ pub(crate) fn press(
     panels: Panels,
     (mut playback, mut lab): (ResMut<Playback>, Option<ResMut<Lab>>),
     mut pointer: ResMut<Pointer>,
-    (mut shell, mut pending): (ResMut<Shell>, ResMut<Pending>),
+    (mut shell, mut pending, mut cues): (ResMut<Shell>, ResMut<Pending>, ResMut<Cues>),
 ) {
     let cursor = windows.single().ok().and_then(Window::physical_cursor_position);
     let under =
@@ -128,6 +130,7 @@ pub(crate) fn press(
     if let Some(control) = hit
         && mouse.just_pressed(MouseButton::Left)
     {
+        cues.push(Cue::Click);
         if control == Control::Settings {
             let effects = shell.apply(UiAction::Open(Screen::ExperimentSettings));
             pending.0.extend(effects);

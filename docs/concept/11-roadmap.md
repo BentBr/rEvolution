@@ -113,7 +113,8 @@ This is the riskiest milestone: the rules are a design hypothesis. Budget time t
   has a remote. Today the Windows build is only checked by hand. The release-please
   workflow belongs to the same step (its config is already in the repository).
 - **Localisation** of the command-line output, if wanted.
-- **Sound** — optional, late.
+- **Sound** — music and the sounds of the buttons are built (see `docs/design/music.md`);
+  sounds for the cull and for total adaptation are optional and late.
 - **Steam** [planned] — a release on Steam as an optional layer: Steam achievements and the
   Workshop for sharing custom habitats and saved experiments (*Panspermia* waits for it).
   The game stays complete without it and never needs a connection.

@@ -14,6 +14,7 @@ mod readout;
 mod session;
 mod shell;
 mod sidebar;
+mod soundtrack;
 mod texts;
 mod worker;
 
@@ -73,7 +74,7 @@ fn run_window(options: &Options) {
         resize_constraints: plugins::display::smallest_window(),
         ..default()
     };
-    // Pictures and fonts are compiled into the binary: the game is one file.
+    // Pictures, fonts and music are compiled into the binary: the game is one file.
     let assets = EmbeddedAssetPlugin { mode: PluginMode::ReplaceDefault };
     App::new()
         .add_plugins(assets)

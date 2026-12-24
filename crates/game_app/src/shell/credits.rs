@@ -7,7 +7,7 @@ use super::{Row, Shell, UiAction};
 
 /// A section of the credits and the names in it. Names are proper nouns: the same in
 /// every language.
-pub(crate) const CREDITS: [(Msg, &[&str]); 4] = [
+pub(crate) const CREDITS: [(Msg, &[&str]); 5] = [
     (Msg::CreditsMadeBy, &["Bent Brüggemann", "Claude and Claude Code (Anthropic)"]),
     (Msg::CreditsGraphics, &["Bent Brüggemann", "Claude Design (Anthropic)"]),
     (
@@ -16,6 +16,18 @@ pub(crate) const CREDITS: [(Msg, &[&str]); 4] = [
             "Fredoka (SIL OFL 1.1)",
             "Atkinson Hyperlegible Next (SIL OFL 1.1)",
             "Nunito (SIL OFL 1.1)",
+        ],
+    ),
+    (
+        Msg::CreditsMusic,
+        &[
+            "Calm Ambient 1 (Synthwave 4k) and Mysterious Ambience (song21) - cynicmusic, \
+             pixelsphere.org (CC0)",
+            "Contemplation - Joth (CC0)",
+            "Ambient Relaxing Loop - isaiah658 (CC0)",
+            "Scientific - Alexandr Zhelanov (CC BY 4.0), opengameart.org/content/scientific",
+            "Cathedral in the forest - congusbongus (CC0)",
+            "Interface Sounds - Kenney, kenney.nl (CC0)",
         ],
     ),
     (
@@ -127,6 +139,29 @@ mod tests {
             assert!(file.contains(name), "{name} is credited in the game but not in CREDITS.md");
         }
         assert!(file.contains("Atkinson Hyperlegible Next"), "the text font");
+        for track in [
+            "Calm Ambient 1 (Synthwave 4k)",
+            "Mysterious Ambience (song21)",
+            "Contemplation",
+            "Ambient Relaxing Loop",
+            "Scientific",
+            "Cathedral in the forest",
+            "Interface Sounds",
+        ] {
+            assert!(file.contains(track), "{track} is played but not in CREDITS.md");
+            let named =
+                CREDITS.iter().any(|(_, names)| names.iter().any(|name| name.contains(track)));
+            assert!(named, "{track} is played but not credited in the game");
+        }
+        // CC BY asks for the author by name, the licence and the source.
+        let scientific = CREDITS
+            .iter()
+            .flat_map(|(_, names)| names.iter())
+            .find(|name| name.starts_with("Scientific"))
+            .expect("the CC BY track");
+        for part in ["Alexandr Zhelanov", "CC BY 4.0", "opengameart.org/content/scientific"] {
+            assert!(scientific.contains(part), "the credit of Scientific needs {part}");
+        }
         // Every folder of pictures and every font file has to be accounted for.
         let assets = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets");
         for entry in std::fs::read_dir(&assets).unwrap() {

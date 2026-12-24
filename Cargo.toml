@@ -48,6 +48,7 @@ infra_persistence = { path = "crates/infra_persistence" }
 bevy_embedded_assets = "0.17"
 bevy = { version = "0.20", default-features = false, features = [
     "bevy_asset",
+    "bevy_audio",
     "bevy_core_pipeline",
     "bevy_render",
     "bevy_sprite",
@@ -58,6 +59,7 @@ bevy = { version = "0.20", default-features = false, features = [
     "bevy_winit",
     "default_font",
     "png",
+    "vorbis",
     "x11",
 ] }
 

@@ -43,9 +43,23 @@ Designed by Bent Brüggemann with Claude Design. The vector sources of every pic
 
 ## Music and sound
 
-None yet: the game is silent. `docs/design/music.md` lists the tracks chosen for it; each
-gets its line here, with link and licence, in the commit that adds its file. One of them
-(CC BY 4.0) must be credited by name.
+The music is in `assets/music`. Every file was re-encoded from the author's file to Ogg
+Vorbis (44.1 kHz, quality 3) and is otherwise unchanged. The sounds of the buttons are in
+`assets/sounds`: five files of [Interface Sounds](https://opengameart.org/content/interface-sounds)
+by Kenney (kenney.nl), CC0 1.0, unchanged but for their names (`click_001`, `back_001`,
+`tick_001`, `toggle_001`, `confirmation_001`).
+
+| Track | File | Plays | Author | Licence |
+|---|---|---|---|---|
+| [Calm Ambient 1 (Synthwave 4k)](https://opengameart.org/node/97098) | `assets/music/menu.ogg` | main menu and its pages | cynicmusic, pixelsphere.org | CC0 1.0 |
+| [Contemplation](https://opengameart.org/node/85636) | `assets/music/run-1.ogg` | watching an experiment (even seed) | Joth | CC0 1.0 |
+| [Ambient Relaxing Loop](https://opengameart.org/content/ambient-relaxing-loop) | `assets/music/run-2.ogg` | watching an experiment (odd seed) | isaiah658 | CC0 1.0 |
+| [Mysterious Ambience (song21)](https://opengameart.org/comment/31114) | `assets/music/fast-forward.ogg` | fast-forward | cynicmusic, pixelsphere.org | CC0 1.0 (one of the licences the author offers) |
+| [Scientific](https://opengameart.org/content/scientific) | `assets/music/workshop.ogg` | setup and habitat creator | Alexandr Zhelanov | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) - credit needed |
+| [Cathedral in the forest](https://opengameart.org/content/cathedral-in-the-forest-ambient-loop) | `assets/music/still.ogg` | paused | congusbongus | CC0 1.0 |
+
+Credit line for the CC BY track: "Scientific" by Alexandr Zhelanov, CC BY 4.0,
+opengameart.org/content/scientific - re-encoded.
 
 ## Built with
 

@@ -84,8 +84,16 @@ mutation have no flags.
   losing the level. Everything is stored the moment it changes. The interface always fits
   the window; the scale is a share of that size. A menu fills the window at 100 %, so
   above 100 % only the panels around a running experiment grow - the habitat takes what
-  they leave. The game has no sounds yet [planned, see the roadmap]: the levels are kept
-  and the screen says so.
+  they leave. **Music** [built]: one looping track per place - the main menu and its
+  pages; setup and habitat creator; watching an experiment (one of two tracks, by whether
+  the seed is even or odd); fast-forward; standing still (paused, or a page open over the
+  experiment). A change of track fades over five seconds, and a track that is already
+  playing is never restarted. Its loudness is the overall level times the music level.
+  **Sounds** [built]: a button clicks, going back, a step of a value, a switch and a
+  start or confirmation each have a short sound of their own, as loud as the overall
+  level times the effects level; typing and dragging a slider are silent. Sounds for
+  what happens in an experiment (the cull, total adaptation) are [planned, see the
+  roadmap]. The tracks and their licences are in `CREDITS.md` and on the credits page.
 - **Credits**: who made the game, everything it is built with, and its licence. The same
   list with links is in `CREDITS.md`. A button with the address of the game's repository
   opens it in the browser: the licence and every credit are there to read.

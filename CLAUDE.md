@@ -22,8 +22,9 @@ cargo test -p <crate>                                # one crate
 - Local `cargo` only on machines IT marked as Rust developer machines (org policy). Everywhere
   else the checks run in Docker: `docker compose run --rm rust ./scripts/gate.sh`. The game
   window itself needs a native build.
-- The game is one file: `assets/` is compiled into the binary. A changed picture or font
-  shows after the next build.
+- The game is one file: `assets/` is compiled into the binary. A changed picture, font or
+  track shows after the next build. Music needs Bevy's `bevy_audio` and `vorbis` features;
+  every track is Ogg Vorbis.
 - The window never exits on its own. To check rendering non-interactively use `--screenshot`
   and read the PNG; OS screen capture is usually blocked.
 - Judge performance only with `--release`.

@@ -1,5 +1,11 @@
 # Music and sound
 
+**Status:** the six music tracks are in the game (`assets/music`, re-encoded to Ogg Vorbis;
+`crates/game_app/src/soundtrack.rs` says which plays where). Five of the interface
+sounds answer buttons (`assets/sounds`). The sounds at the cull and at total adaptation and a
+track of its own after an extinction are not built.
+The two tracks for watching a run are chosen by the seed (even or odd), not played in turn.
+
 All of it is free for a commercial game. CC0 needs no credit; the one CC BY track does. The picks follow each author's description and tags, so listen before you commit.
 
 | Where | Track | Author | Licence |
@@ -14,7 +20,7 @@ All of it is free for a commercial game. CC0 needs no credit; the one CC BY trac
 
 ## How to use it
 
-- Fade between tracks over two seconds when the screen changes. Never restart a track that is already playing.
+- Fade between tracks over five seconds when the screen changes. Never restart a track that is already playing.
 - Start at 80% overall, 60% music, 70% effects.
 - Play one soft sound at the cull and one for total adaptation. Give single deaths no sound: there can be a hundred at once.
 - Mute single effects during fast-forward.

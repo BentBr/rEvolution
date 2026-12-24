@@ -15,6 +15,7 @@ pub(crate) mod effects;
 pub(crate) mod hud;
 pub(crate) mod icon;
 pub(crate) mod menu;
+pub(crate) mod music;
 pub(crate) mod opening;
 pub(crate) mod playback;
 pub(crate) mod pointer;
@@ -92,5 +93,8 @@ pub(crate) fn plugin(app: &mut App) {
                 ),
             )
                 .chain(),
-        );
+        )
+        .init_resource::<music::Cues>()
+        .add_systems(Startup, music::load)
+        .add_systems(Update, (music::play, music::sound));
 }
