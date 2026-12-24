@@ -58,7 +58,7 @@ Each habitat is a harder question. Finishing one (total adaptation) unlocks the 
 | 3 | Chicane | a sequence of turns [built] |
 | 4 | The Island | a free-standing refuge: stop in time [planned M5] |
 | 5 | The Maze | several turns and a dead end that looks promising [planned M5] |
-| 6 | The Gauntlet | long and energy-poor: eat or cooperate to make it [planned M5, needs M3] |
+| 6 | The Gauntlet | long and energy-poor: kill or hold together to make it [planned M5] |
 | 7 | Shifting Ground | the habitat changes every N generations: can a population re-adapt? [planned M6] |
 
 ## Research goals: questions the lab can answer
@@ -71,8 +71,12 @@ these as "investigations", each with a concrete finish line:
 - **The price of complexity** — does a locus count of 8 adapt faster or slower than 4 on the
   Chicane?
 - **Small is fragile** — how low can the carrying capacity go before populations keep dying out?
-- **Does strength pay?** — with predation on, under which conditions does vigor *rise*? [needs M3]
-- **Do herds form?** — find settings where altruism reaches fixation. [needs M3]
+- **Does strength pay?** — under which conditions does vitality *not* rise? With the default
+  settings it climbs to about 0.96-1.0 in every built-in habitat: its energy cost rarely
+  binds at a lifespan of 20 s. [planned as an investigation; the rules are built]
+- **Do herds form?** — find settings where community reaches fixation. Measured so far:
+  community tends to rise (0.7-0.95 in The Mire, The Wall, Chicane), but no herd that
+  defends as a visible flock was observed. [planned as an investigation; the rules are built]
 - **Recovery** — after total adaptation on one habitat, switch the habitat: how many
   generations to re-adapt, compared with starting from random founders? [needs M6]
 

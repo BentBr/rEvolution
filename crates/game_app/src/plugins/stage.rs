@@ -11,6 +11,8 @@ use crate::shell::{Screen, Shell};
 
 /// What turns the picture of an impediment into tar.
 pub(crate) const TAR: Color = Color::srgb(0.30, 0.24, 0.30);
+/// An Evoly killed by another: what is left of it, pale and half see-through.
+pub(crate) const SLAIN: Color = Color::srgba(0.62, 0.30, 0.30, 0.45);
 
 /// What a rectangle of the stage is, which decides its colour and depth.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

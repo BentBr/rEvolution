@@ -9,20 +9,28 @@ Kept here so the reasoning is not lost; the rules themselves are in the files na
 
 | Question | Decision | Where |
 |---|---|---|
-| Names | The vocabulary of the glossary stands: generation, lifespan, habitat, nursery, refuge, cull, locus, vigor, aggression, altruism, chronicle. | [02](02-glossary.md) |
+| Names | The vocabulary of the glossary stands: generation, lifespan, habitat, nursery, refuge, cull, locus, vitality, aggression, community, erraticism, chronicle. | [02](02-glossary.md) |
 | Founders and capacity | 100 founders, and 100 is also the ceiling. Founders, capacity and growth (offspring per survivor) are chosen when an experiment is started. | [06](06-experiment-and-playback.md) |
 | Extinction | Recolonise with fresh founders; the generation count starts again at 1 and an extinction counter goes up. | [05](05-selection-and-reproduction.md) |
 | Languages | Everything in the window in ten languages, chosen from a list in the settings. | [06](06-experiment-and-playback.md) |
 | Licence | Business Source License 1.1: free for personal, non-commercial use; each release becomes Apache 2.0 four years later. Everything used is credited in `CREDITS.md` and in the game. | `LICENSE` |
 | Delivery | One file: pictures and fonts are compiled into the binary (decided 2026-12-23). | `crates/game_app/src/main.rs` |
 | Save versioning | Every file carries a format number and the game version maintained by release-please; other formats are refused. | [06](06-experiment-and-playback.md) |
+| What vitality costs | Energy: the vital are faster and stronger and burn their energy sooner; without energy an Evoly cannot move. | [04](04-generation.md) |
+| Aggression | Its own gene, with its own weight; not derived from vitality. | [03](03-evoly.md) |
+| What erraticism does | It limits how sharply the course turns between motor genes, and it scales the mutation step of the children. | [03](03-evoly.md), [05](05-selection-and-reproduction.md) |
+| Killing | On by default (every trait counts 100 %); off where aggression counts 0 %. The refuge is safe, and so is the first second of a lifespan. An attack is the outcome of contact time, not of a random draw. | [04](04-generation.md) |
+| Meal and exhaustion | A kill gives a fixed 0.4 energy, whatever the victim had. An Evoly without energy that lies in the refuge is a survivor. | [04](04-generation.md) |
 
 ## To be decided
 
-### 1. Predation rules
-The plan is in [13](13-predation-plan.md). Five decisions are listed at its end (kin, hunger,
-meal size, torpor in the refuge, what the goal is once Evolies eat each other). They have to
-be made before the first increment.
+### 1. Predation: what is left
+Attacks are built ([04](04-generation.md)). Still open, from the end of
+[13](13-predation-plan.md): kin (should Evolies spare their relatives?), hunger (should the
+urge rise as energy falls?), and what the goal is once Evolies kill each other. Also open:
+the measurements show vitality rising to the top in every habitat because its energy cost
+rarely binds - should the cost be raised, or left as a finding? **Current default:** no kin
+recognition, no hunger, total adaptation stays the goal, the constants stay.
 
 ### 2. Crowding
 The plan is in [14](14-crowding-plan.md). To decide: cell size, whether touching the refuge

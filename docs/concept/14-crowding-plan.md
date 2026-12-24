@@ -17,7 +17,7 @@ With bodies, three places become bottlenecks that are irrelevant today:
 The last one is the interesting one. Today the only thing that matters is *reaching* the
 refuge. With bodies it also matters to **go deep and make room** - or the population caps
 itself at however many fit near the entrance. That is a new thing to evolve, and it is a
-cooperative one without any altruism gene being involved.
+cooperative one without the community gene being involved.
 
 ## The rule: one Evoly per cell
 
@@ -79,11 +79,11 @@ silent caps: *"this refuge holds 2 175, the capacity is 2 500"*.
 - **Open Plain**: little changes until the refuge fills near its west edge; then programmes
   that keep running east inside the refuge win.
 - **The Wall, Chicane**: the gap becomes a funnel. Arrival times spread out; the lifespan
-  that is comfortable today may become tight. Shorter queues favour faster (lower vigor)
+  that is comfortable today may become tight. Shorter queues favour faster (more vital)
   Evolies even more than today.
 - **Impediments**: a slow zone in front of a gap is now a real traffic jam.
-- **Vigor** could get a second meaning here: a stronger Evoly pushing a weaker one aside.
-  That is deliberately **not** in this plan - it belongs to predation, and mixing the two
+- **Vitality** could get another meaning here: a stronger Evoly pushing a weaker one aside.
+  That is deliberately **not** in this plan - it belongs to attacks, and mixing the two
   would make both impossible to tune.
 
 Whether "making room" actually evolves is the experiment. If it does not, populations plateau
@@ -92,9 +92,9 @@ below capacity - which the chronicle shows as a best result that never reaches 1
 ## Together with predation
 
 The two plans meet in one place: **contact**. With crowding on, "in contact" is simply
-"in a neighbouring cell", and the occupancy grid is the spatial grid predation needs anyway.
-An eaten Evoly frees its cell. A row of altruists in a gap becomes a wall. Build crowding's
-grid first and predation gets its contact search for free.
+"in a neighbouring cell" instead of today's "within 10 units", and the occupancy grid can
+replace the west-to-east search attacks use now ([04](04-generation.md)).
+A slain Evoly frees its cell. A row of the community-minded in a gap becomes a wall.
 
 ## Setting
 

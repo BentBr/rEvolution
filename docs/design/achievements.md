@@ -4,7 +4,7 @@ Names come from evolutionary biology and deep time, like the first twelve. Badge
 `assets/badges`, drawn at 192 px. The full list of planned achievements is in
 `docs/concept/09-achievements.md`.
 
-**Status:** built, except *Red in Tooth and Claw* (waits for predation) and *Panspermia*
+**Status:** built, except *Red in Tooth and Claw* (planned M3; Evolies kill each other now, the achievement is not built) and *Panspermia*
 (waits for Steam). The questions below are decided; the rules as built are in
 `docs/concept/09-achievements.md`. *Tar Pit* is earned in tar pits, a kind of impediment of
 their own that kills after 2 seconds inside. The achievements file has its own format number.

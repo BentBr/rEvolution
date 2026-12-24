@@ -29,7 +29,7 @@ rEvolution looks like a tide pool at night, seen from above. The habitat is dark
 
 ## Words
 
-- Use the glossary: generation, habitat, nursery, refuge, cull, vigor. Compass directions, never left and right.
+- Use the glossary: generation, habitat, nursery, refuge, cull, vitality. Compass directions, never left and right.
 - Say what a number is: "37 of 100 in the refuge", "extinctions", "Range: 10 to 1,000."
 - Never call a death a failure. "Nobody reached the refuge. New random founders take over."
 - Buttons name the action: "Start experiment", "Until all survive", "Yes, reset".

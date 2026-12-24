@@ -85,9 +85,9 @@ fn a_tar_pit_across_the_habitat_kills_and_the_chronicle_says_so() {
     assert!(records.iter().all(|record| record.survivors == 0), "nobody gets through");
     for record in records {
         assert_eq!(
-            record.perished + record.mired,
+            record.perished + record.mired + record.eaten,
             record.population,
-            "generation {}: dead in the tar or culled, never both",
+            "generation {}: dead in the tar, killed or culled, never two of them",
             record.generation
         );
         assert_eq!(record.longest_genome, 0, "no survivor, no surviving genome");
@@ -122,4 +122,17 @@ fn every_built_in_habitat_can_be_adapted_to() {
             habitat.name()
         );
     }
+}
+
+#[test]
+fn evolies_kill_each_other_only_where_aggression_counts() {
+    use domain_genetics::TraitImpact;
+    let eaten = |traits: TraitImpact| {
+        let experiment = run(ExperimentConfig { traits, ..config(HabitatId::OpenPlain, 5) }, 20);
+        experiment.chronicle().records().iter().map(|record| record.eaten).sum::<u32>()
+    };
+    assert!(eaten(TraitImpact::FULL) > 0, "random founders are not all peaceful");
+    let tame = TraitImpact { aggression: 0.0, ..TraitImpact::FULL };
+    assert_eq!(eaten(tame), 0, "without weight on aggression nobody is killed");
+    assert_eq!(eaten(TraitImpact::NONE), 0, "nor when no trait counts at all");
 }

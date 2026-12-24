@@ -1,136 +1,99 @@
-# 13 — Predation and cooperation: the plan
+# 13 — Predation and cooperation: the plan and what became of it
 
-**Status: [planned M3].** Nothing here is built. Today nobody is eaten, and aggression and
-altruism are inherited and mutated but have no effect. This file is the plan to build from;
-the numbers are starting values to be tuned, and the decisions at the end have to be made
-before the first increment is merged.
+**Status: mostly [built], differently from the plan.** Evolies attack each other, the loser
+of a successful attack is dead, and the community-minded defend each other. The rules as
+built are in [04 — A generation](04-generation.md) ("Energy", "Attacks and defence"), the
+traits in [03 — The Evoly](03-evoly.md). This file keeps the plan, says where the built
+version left it, and lists what is still planned or open.
 
-## What it is for
+## Built, and how it differs from the plan
 
-The brief: *eaten Evolies die*, and Evolies have **strength, aggressiveness, cooperativeness**
-(here: vigor, aggression, altruism). Predation has to give those three traits a price and a
-payoff, so that evolution has something to choose between:
+| Topic | The plan | Built |
+|---|---|---|
+| Traits | strength, aggression, cooperativeness | **vitality, aggression, community** and a fourth, **erraticism**; each with a weight of 0-100 % per experiment |
+| What strength costs | it slows the Evoly down | Vitality makes an Evoly *faster* (0.5 to 1.5 strides) and stronger. Its price is energy: the pace factor squared. |
+| Energy | spent per distance moved, `(0.5 + 0.5 x strength) x MOVE_COST`; strength 0 lasts 1.5 lifespans, strength 1 lasts 0.75 | per tick of effort: `0.6 x factor²` per lifespan at full thrust - the least vital would last more than six lifespans, the most vital about three quarters of one. Holding back gives back up to 0.5 per lifespan. |
+| Out of energy | "torpor": cannot move or attack, can be eaten, survives in the refuge | the same, without the word; it does not recover |
+| Contact | pairs closer than 10 units, found through a spatial grid, lower index first | pairs at most 10 units apart, found by sorting from west to east; no grid; visited from west to east |
+| Whether to attack | **a random draw** per contact and tick, probability = aggression | **no draw.** An urge grows by `0.1 x aggression x (1 - community)` per tick of contact (each with its weight); at 1.0 the Evoly attacks |
+| Power | `strength x (0.5 + 0.5 x energy)` | the same |
+| Defence | victim's strength + every Evoly within 30 units x its cooperativeness x its strength x 0.5 | victim's strength + **the victim's own community** x the same sum. A victim without community is not defended. |
+| Won | victim eaten, attacker +0.4 energy | the same; the victim is "slain" and counted as `eaten`; the attacker counts a kill |
+| Repelled | attacker -0.15 energy and stunned 10 ticks; helpers -0.05 each and count a rescue | the same costs ("dazed"); helpers pay only if the victim is community-minded; **rescues are not counted** |
+| Cooldown | 15 ticks for attacker and victim | the same ("wary") |
+| Sanctuary | no attack if attacker or victim is in the refuge | the same; an Evoly in the refuge does not help either |
+| Birth grace | no attacks in the first second | the same (30 ticks) |
+| Setting | "Predation" off by default, energy follows it | no switch. **On by default**: four trait weights, all 100 %. Aggression at 0 % switches attacks off, vitality at 0 % makes moving free - and leaves nobody strong enough to win an attack. |
+| Old histories | kept, because off by default | **not kept**: every seed replays differently from this change on |
+| Old saves | load with predation off | the save format was raised to 5; older saves are removed at start |
+| Several cores | to be kept through a two-step tick | with attacks a generation is stepped tick by tick on one core; without (aggression 0 %) it runs on all cores as before |
 
-- **Vigor** already costs speed. It has to buy something: winning fights.
-- **Aggression** has to pay sometimes (food for the trip) and cost sometimes (lost fights).
-- **Altruism** has to cost the altruist and help others - otherwise it is not altruism.
+Why no random draw: an attack that depends on a roll is decided by the order of draws; one
+that depends on contact time is decided by where the Evolies are, and the outcome is the
+same whichever of them was born first (tested).
 
-The goal is not "more deaths". It is that on some habitat **at least two different strategies
-are viable**, and which one wins depends on the habitat and the settings.
+## What it was for
+
+The brief: *eaten Evolies die*, and Evolies have **strength, aggressiveness, cooperativeness**.
+Predation had to give those traits a price and a payoff, so that evolution has something to
+choose between. The goal is not "more deaths". It is that on some habitat **at least two
+different strategies are viable**, and which one wins depends on the habitat and the settings.
 
 **Not goals:** no health bars, no hunting behaviour or steering towards prey (movement stays
 the inherited motor programme), no species - predators and prey are the same Evolies.
 
-## New state per Evoly
+## What came out of it (measured)
 
-| Field | Range | Meaning |
-|---|---|---|
-| `energy` | 0.0 - 1.0 | Starts at 1.0. Spent by moving and fighting, refilled by eating. |
-| `fate` | alive / eaten | Eaten Evolies are removed at once and counted as `eaten`. |
-| `cooldown` | ticks | After any fight an Evoly neither attacks nor is asked to defend for a while. |
-| `kills`, `rescues` | counts | For statistics and achievements only. Never read by the rules. |
+Default settings, 3 000 generations, seeds 1 and 7, the four built-in habitats:
 
-At `energy = 0` an Evoly is in **torpor**: it cannot move or attack, but can be eaten, and it
-still survives the cull if it happens to lie in the refuge.
+- **Vitality** goes to about 0.96-1.0 everywhere. Its energy cost rarely binds at the default
+  lifespan, so the "runner" of low strength from the plan's table does not exist: the vital
+  are the fast ones.
+- **Kills** happen mostly in generation 1 (about 20-30 of 100) and after a recolonisation,
+  while random founders differ in strength; then close to none. 55 to 1 350 in 3 000
+  generations.
+- Once everybody is equally strong, every attack is repelled. **Aggression** is then pure
+  cost and tends to sink - the failure the plan named in advance. **Community** tends to
+  rise (0.7-0.95 in The Mire, The Wall, Chicane).
+- **Herds** that hunt or defend as a visible flock were not observed. Whether free-riders
+  exist was not examined.
+- Total adaptation still happens on The Mire (generation 36-72) and on The Wall for one of
+  the two seeds (generation 1 951); not on the Open Plain within 3 000 generations, where
+  survival hovers at 85-95 %. Numbers and the comparison with all traits off:
+  [04](04-generation.md).
 
-## One tick, in this order
+So the plan's finish line - two clearly different trait profiles on one habitat - is **not
+reached**. The levers the plan names are constants in
+`crates/domain_simulation/src/fight.rs` and `crates/domain_simulation/src/evoly.rs`: the
+meal, the cost of a repelled attack, the reach and share of help, and what moving burns.
 
-The order is part of the rules: it fixes the order of random draws, and so every seed's history.
+## Still planned [planned M3]
 
-1. **Move** every Evoly as today (motor gene, vigor drag, impediments, barriers).
-2. **Pay** for the move: `cost = distance moved x (0.5 + 0.5 x vigor) x MOVE_COST`.
-   `MOVE_COST` is set so that an Evoly of vigor 0 can run flat out for about 1.5 lifespans and
-   one of vigor 1 for about 0.75: a strong Evoly cannot afford the whole trip without eating.
-3. **Find contacts**: pairs closer than `CONTACT = 10` units, through a spatial grid with
-   cells of that size. Pairs are visited in a fixed order (lower index first).
-4. **Decide**: for each contact, each side that is off cooldown and not in torpor attacks with
-   probability = its `aggression`. One random draw per possible attacker, in pair order.
-5. **Resolve** each attack:
-   - `power = attacker.vigor x (0.5 + 0.5 x attacker.energy)`
-   - `defence = victim.vigor + sum over every Evoly within HELP = 30 units of
-     (its altruism x its vigor x 0.5)`, the attacker excluded
-   - `power > defence` -> the victim is **eaten**. The attacker gains `MEAL = 0.4` energy.
-   - otherwise the attacker is **repelled**: it loses `0.15` energy and is stunned (no
-     movement) for 10 ticks; every helper pays `0.05` energy and counts a rescue.
-   - attacker and victim (if alive) get a cooldown of 15 ticks.
-6. **Refuge check** as today.
+- **Rescues**: counting who helped to repel an attack, for statistics and achievements.
+- **The achievements** of predation and cooperation in [09](09-achievements.md).
+- **Tuning** as the plan describes it: 4 habitats x 10 seeds x 2 000 generations, judged
+  headless, never by eye. Only two seeds have been run so far.
+- **Mean energy at the cull** as a recorded number.
+- **Evolies coloured by what they just did.** (Built of step 5: energy and kills in the
+  sidebar, the killed drawn pale red.)
+- **A spatial grid** for contacts, shared with [crowding](14-crowding-plan.md).
+- Meal size, move cost and help radius as settings - only once tuning shows which matter.
 
-Two attackers on one victim are resolved one after the other in pair order; the second finds
-the victim gone and does nothing.
+## Still open
 
-## Safe places
+1. **Kin.** Offspring of one survivor are near-clones. Should Evolies spare their kin? The
+   ancestry note would allow it, and it makes community much easier to evolve.
+   *Current default: no kin recognition.*
+2. **Hunger.** Should the urge grow faster as energy falls? *Current default: no.* The plan
+   said to consider it if aggression dies out - which is what the first measurements show.
+3. **Random attack chances.** The plan's draw per contact was replaced by the urge. Is a
+   chance wanted at all? *Current default: no.*
+4. **The cost of vitality.** It rises to the top everywhere. Raise what moving burns, or
+   leave it as a finding?
+5. **Predation and the goal.** Total adaptation needs everybody to survive; with attacks
+   that means a population that has stopped killing each other - which is what was measured.
+   Is that the intended ending, or do attacks need their own goal (for example: the largest
+   stable population)?
 
-- **The refuge is a sanctuary**: no attack starts if attacker or victim is inside it.
-  Otherwise the winning strategy is to arrive first and eat everyone who follows, and "being
-  in the refuge" stops being the only thing that counts.
-- **Birth grace**: no attacks during the first second of a lifespan. A hundred Evolies born
-  on top of each other would otherwise be decided by the first random draws, not by genes.
-
-## What should come out of it (hypotheses to test, not promises)
-
-| Strategy | Why it could work | What stops it |
-|---|---|---|
-| **Runner**: low vigor, low aggression | Fast, cheap, arrives early | Easy meal for anyone it meets |
-| **Lone predator**: high vigor, high aggression | Eats its way across; affords the trip | Slow; starves where there is nobody to eat; repelled by groups |
-| **Herd**: medium vigor, high altruism | Hard to eat when together | Pays energy for every defence; the motor programmes must keep the herd together |
-| **Free-rider**: travels with a herd, zero altruism | Protected for free | Works only while altruists are common - the classic tension |
-
-The interesting failures are known in advance: aggression may simply fall to zero (fights
-only add deaths), or altruism may collapse (free-riders win). Both are findings, and both
-have a tuning lever: meal size and move cost make eating necessary; helper cost and help
-radius set the price of altruism.
-
-## Settings
-
-| Setting | Default | Note |
-|---|---|---|
-| Predation | **off** | Off keeps today's behaviour and every existing seed's history. |
-| Energy | follows predation | Without predation, energy would only punish vigor twice. |
-| Meal size, move cost, help radius | fixed constants | Exposed as settings only once the tuning shows which ones matter. |
-
-A save file records the setting; an old save loads with predation off.
-
-## How it is judged
-
-Tuning is done headless, never by eye:
-
-- 4 habitats x 10 seeds x 2 000 generations, predation on and off.
-- Recorded per generation in addition to today: eaten, mean and spread of the three traits
-  among survivors (the census already provides this), mean energy at the cull.
-- **Done when**, on at least one habitat, runs end in two clearly different trait profiles
-  depending on the seed or the settings, and on no habitat does total adaptation become
-  impossible.
-- If aggression goes to zero everywhere after three tuning rounds: stop, write the finding
-  down in [05](05-selection-and-reproduction.md), and decide whether hunger (attack
-  probability rising as energy falls) is added. That would be a rule change, not a tuning.
-
-## Build order
-
-Each step is mergeable on its own, with predation still off by default.
-
-1. `energy` and torpor in `domain_simulation`, behind the setting. Tests: an Evoly that runs
-   out stops; vigor raises the cost.
-2. Spatial grid and contact pairs, pure and tested on hand-placed Evolies. No effect yet.
-3. Attack decision and resolution without helpers. `eaten` becomes real; the chronicle and
-   HUD already show it.
-4. Helpers (altruism), sanctuary, birth grace.
-5. Inspector and HUD: energy, kills, rescues; Evolies coloured by what they just did.
-6. Tuning rounds as described; then the predation achievements in
-   [09](09-achievements.md).
-
-A new crate is not needed: everything happens during a lifespan, which is what
-`domain_simulation` owns. The spatial grid goes into its own module there.
-
-## To be decided before step 1
-
-1. **Kin.** Offspring of one survivor are near-clones. Should Evolies spare their kin? It
-   needs ancestry ids (planned for M4) and makes altruism much easier to evolve.
-   *Proposal: no kin recognition at first - see whether altruism survives without it.*
-2. **Hunger.** Should attack probability rise as energy falls?
-   *Proposal: no; add only if aggression dies out (see above).*
-3. **Does an eaten Evoly's energy matter?** A fixed meal is simpler; "you gain what the
-   victim had" rewards eating the well-fed. *Proposal: fixed meal.*
-4. **Torpor in the refuge.** Counted as survivor (proposal) or not?
-5. **Predation and the goal.** Total adaptation needs everybody to survive; with predation on
-   that means a population that has stopped eating each other. Is that the intended ending, or
-   does predation need its own goal (for example: the largest stable population)?
+Decided by building it (recorded in [12](12-open-questions.md)): a fixed meal, whatever the
+victim had; an exhausted Evoly in the refuge counts as a survivor.

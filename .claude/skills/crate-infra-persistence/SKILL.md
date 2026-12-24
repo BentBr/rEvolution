@@ -32,7 +32,7 @@ both continues **exactly** as the unsaved experiment would have
 
 ## Versioning
 
-- **Every kind of binary file has its own format number**: `SAVE_FORMAT` (4) for saves,
+- **Every kind of binary file has its own format number**: `SAVE_FORMAT` (5) for saves,
   `ACHIEVEMENTS_FORMAT` (2) for `achievements.revo`, `CAREER_FORMAT` (1) for `career.revo`.
   Raising one does not touch the other kinds: a change to what a save holds keeps the
   unlocked achievements.

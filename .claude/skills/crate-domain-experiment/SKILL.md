@@ -14,7 +14,7 @@ Concept: `docs/concept/06-experiment-and-playback.md`.
 | File | Responsibility |
 |---|---|
 | `crates/domain_experiment/src/lib.rs` | `Experiment`, constants. |
-| `crates/domain_experiment/src/config.rs` | `ExperimentConfig`, `HabitatChoice` (`Preset` / `Custom`), `AncestryRecord` (`Off` / `Note` / `Tree`), `Motion { speed, refuge_pace }` (top speed as a multiple of `STRIDE`, clamped to `SLOWEST`..`FASTEST` = 0.25..4 so a step stays shorter than the thinnest barrier; the share of the pace kept in the refuge). `lifecycle()` turns both into the `Lifecycle`. |
+| `crates/domain_experiment/src/config.rs` | `ExperimentConfig`, `HabitatChoice` (`Preset` / `Custom`), `AncestryRecord` (`Off` / `Note` / `Tree`), `Motion { speed, refuge_pace }` (top speed as a multiple of `STRIDE`, clamped to `SLOWEST`..`FASTEST` = 0.25..4 so a step stays shorter than the thinnest barrier; the share of the pace kept in the refuge). `traits: TraitImpact` (how much vitality, erraticism, community and aggression count, default all 1.0; what erraticism does to mutation is `reproduction.erraticism` - set both together, as `crates/game_app/src/cli.rs` does for `--traits`). `lifecycle()` turns motion and traits into the `Lifecycle`. |
 | `crates/domain_experiment/src/seed.rs` | The seed as text: `seed_text` (10 characters, base 36, zero padded), `seed_from_text` (1-10 letters and digits, any case), `SEED_LENGTH`, `SEED_SPAN` (36^10). The seed itself stays a `u64`. |
 | `crates/domain_experiment/tests/evolution.rs` | Integration: the proof that evolution works. |
 
@@ -46,7 +46,11 @@ advance()                   = begin + run_to_end + conclude
 - Defaults: 100 founders, carrying capacity 100. The population starts at its ceiling.
 - **`Experiment` is the save format** (`infra_persistence` serializes it whole, random stream
   included). Any change to its fields changes the binary save layout: raise `SAVE_FORMAT` (`crate-infra-persistence` skill).
-- `STRIDE` (6) must stay below the thinnest barrier (40).
+- The longest step must stay below the thinnest barrier (40): `STRIDE` (6) x `FASTEST` (4)
+  x 1.5 for the most vital Evoly = 36.
+- With the default traits a generation has attacks, so `advance()` steps it tick by tick on
+  one core; only with `traits.aggression == 0.0` does it run on all cores
+  (`crate-domain-simulation` skill).
 - `ExperimentConfig::lifecycle()` sets `tar_ticks` from `domain_habitat::TAR_PIT_SECONDS`
   (2 s = 60 ticks). `conclude` writes `mired` and `longest_genome` (the most motor genes
   among the survivors) into the record.

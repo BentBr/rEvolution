@@ -29,6 +29,9 @@ pub struct Reproduction {
     /// unless set.
     #[serde(default)]
     pub deletion: f32,
+    /// How much a parent's erraticism counts for the reach of its children's
+    /// mutations, `0.0..=1.0`: see [`MutationConfig::of_parent`].
+    pub erraticism: f32,
 }
 
 impl Default for Reproduction {
@@ -39,6 +42,7 @@ impl Default for Reproduction {
             mutation: MutationConfig::default(),
             growth: Growth::NONE,
             deletion: 0.0,
+            erraticism: 1.0,
         }
     }
 }
@@ -82,8 +86,12 @@ pub fn offspring(parents: &[Genome], reproduction: &Reproduction, prng: &mut Prn
             children.push(if child == HEIR {
                 parent.clone()
             } else {
+                let erraticism = parent.temperament().erraticism;
                 parent
-                    .mutated(reproduction.mutation, prng)
+                    .mutated(
+                        reproduction.mutation.of_parent(erraticism, reproduction.erraticism),
+                        prng,
+                    )
                     .grown(reproduction.growth, prng)
                     .pruned(reproduction.deletion, prng)
             });
@@ -105,6 +113,7 @@ mod tests {
             mutation: MutationConfig { rate: 1.0, step: 0.05 },
             growth: Growth::NONE,
             deletion: 0.0,
+            erraticism: 0.0,
         }
     }
 
@@ -278,6 +287,34 @@ mod tests {
                 &mut Prng::from_seed(5)
             ),
             "switched off it draws nothing: the same children"
+        );
+    }
+
+    #[test]
+    fn where_erraticism_counts_calm_parents_have_truer_children() {
+        use domain_genetics::{Allele, Temperament};
+        let reach = |erraticism: f32, weight: f32| {
+            let temperament =
+                Temperament { erraticism: Allele::new(erraticism), ..Temperament::CALM };
+            let parent = Genome::new(parents(1)[0].motor().to_vec(), temperament);
+            let counting = Reproduction { erraticism: weight, ..rules(64, 64) };
+            let children =
+                offspring(std::slice::from_ref(&parent), &counting, &mut Prng::from_seed(8));
+            children
+                .iter()
+                .flat_map(|child| child.motor().iter().zip(parent.motor()))
+                .map(|(after, before)| (after.east.get() - before.east.get()).abs())
+                .sum::<f32>()
+        };
+        let (calm, middle, erratic) = (reach(0.0, 1.0), reach(0.5, 1.0), reach(1.0, 1.0));
+        assert!(calm > 0.1, "also a fully calm parent's children mutate: {calm}");
+        assert!(
+            middle > calm * 1.5 && erratic > middle * 1.2,
+            "the more erratic the parent the further: {calm} {middle} {erratic}"
+        );
+        assert!(
+            (reach(0.0, 0.0) - reach(1.0, 0.0)).abs() < 1e-6,
+            "without weight the parent makes no difference"
         );
     }
 }

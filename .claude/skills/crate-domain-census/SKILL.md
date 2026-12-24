@@ -15,7 +15,7 @@ and highest value. Depends on `domain_math`, `domain_genetics`, `serde`. All in
 |---|---|
 | `Spread` | `min`, `mean`, `max` of one trait. |
 | `LocusSpread` | Per motor gene position: net `east` thrust, net `north` thrust, `share` of the lifespan. |
-| `Census` | `count`, `vigor`, `aggression`, `altruism`, `loci`. `Census::of(genomes)` -> `None` for an empty group. |
+| `Census` | `count`, `vitality`, `aggression`, `community`, `erraticism`, `loci`. `Census::of(genomes)` -> `None` for an empty group. |
 
 ## Who uses it
 
@@ -32,8 +32,9 @@ and highest value. Depends on `domain_math`, `domain_genetics`, `serde`. All in
   "No faked evolution" in `CLAUDE.md`.
 - An empty group has no census (`None`), not a census of zeros.
 - The mean uses `domain_math::ratio`; no `as` casts here.
-- Loci are taken from the first genome's length; all genomes of one experiment have the same
-  locus count. If structural mutation (roadmap M6) lands, this has to be rethought.
+- Genomes of one group can differ in length: there is one `LocusSpread` per locus up to the
+  longest genome, and its `carriers` says how many genomes have a gene there; the spreads
+  describe those only.
 - `Census` is serialized inside the experiment's save. Any change to its fields changes the binary save layout: raise `SAVE_FORMAT` (`crate-infra-persistence` skill).
 
 ## Adding a statistic

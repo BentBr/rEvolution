@@ -204,7 +204,7 @@ fn the_binary_layout_is_pinned_to_the_save_format() {
     let saved = postcard::to_allocvec(&game).expect("encode");
     assert_eq!(
         (SAVE_FORMAT, fingerprint(&saved)),
-        (4, EXPECTED_LAYOUT),
+        (5, EXPECTED_LAYOUT),
         "the stored layout changed: raise SAVE_FORMAT and update EXPECTED_LAYOUT"
     );
     // The achievements and the career have formats of their own.
@@ -221,7 +221,7 @@ fn the_binary_layout_is_pinned_to_the_save_format() {
     );
 }
 
-const EXPECTED_LAYOUT: u64 = 14_200_596_965_626_113_824;
+const EXPECTED_LAYOUT: u64 = 9_308_638_188_062_945_332;
 
 #[test]
 fn a_file_that_is_not_ours_is_damaged_not_a_crash() {

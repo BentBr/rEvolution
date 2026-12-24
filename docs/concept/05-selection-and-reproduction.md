@@ -75,6 +75,10 @@ stays near 60 of 100 and did not reach total adaptation**: on a hard habitat the
 mutation costs more than selection wins back. That is a finding, not a bug; a lower mutation
 rate is the setting to try there.
 
+These numbers were measured before the traits counted (vitality as speed and strength,
+energy, attacks, erraticism). With all trait weights at 100 %, the default now, the picture
+differs - see "What was measured" in [04](04-generation.md).
+
 ## Mutation [built]
 
 For each allele of a non-heir child:
@@ -84,7 +88,15 @@ For each allele of a non-heir child:
   bounded to about ±3.5 steps,
 - and is clamped back into `0..1`.
 
-With 23 alleles that is ~2.3 mutated alleles per child, each moving by about 5 % of its range:
+**The parent's erraticism scales the step** [built]: a child's step is
+`mutation step × (1 + weight × (erraticism − 0.5))`, with the parent's erraticism and the
+weight erraticism has in the experiment (`MutationConfig::of_parent`). At full weight the
+children of a fully calm parent mutate in steps half as large, those of a fully erratic one
+in steps one and a half times as large; a parent in the middle mutates as the experiment
+says. The rate stays as it is, and no parent stops mutating. Erraticism is itself inherited
+and mutated, so how far a line's mutations reach is something the cull selects.
+
+With 24 alleles that is ~2.4 mutated alleles per child, each moving by about 5 % of its range:
 children are recognisably their parent's, yet no two are alike. "Slightly, not too much too
 fast" is these two numbers — and both are experiment settings to play with:
 
@@ -187,6 +199,9 @@ screen and already adapts on all built-in habitats.
 
 ## Measured behaviour of the built version
 
+Measured before the traits counted - the first trait then only slowed an Evoly down - and
+no seed replays as it did then. What was measured with the traits on is in [04](04-generation.md).
+
 Default settings (20 s lifespan, 4 loci, 100 founders, K = 100), release build, seeds 1–3,
 1 000 generations each. Generation numbers count over all lineages.
 
@@ -213,4 +228,5 @@ What the numbers show:
 Speed: 10 000 generations on The Wall took 30 s single-threaded on the development machine
 (measured before generations used several cores, see [06](06-experiment-and-playback.md)).
 
-Reproduce any cell with `game_app --headless 1000 --habitat <name> --seed <n>`.
+The command was `game_app --headless 1000 --habitat <name> --seed <n>`; today it gives other
+numbers (the traits count by default, and every seed's history has changed).

@@ -18,6 +18,7 @@ use super::scroll::{GeneList, GeneScroll};
 use super::theme::{
     ABYSS, EVOLY, EVOLY_BRIGHT, Fonts, HULL, INK, Icon, KELP, LIFT, MIST, SHELL, WATER,
 };
+use super::tooltip::Hint;
 use super::view::OnScreen;
 use super::widgets::{Kit, icon, rounded, words};
 use crate::sidebar::{GeneRow, Portrait, Sidebar, TraitRow, shown, sidebar};
@@ -175,7 +176,7 @@ fn gene(
         flex_shrink: 0.0,
         ..default()
     };
-    parent.spawn((node, BackgroundColor(ground))).with_children(|inside| {
+    parent.spawn((node, BackgroundColor(ground), Hint(row.hint.clone()))).with_children(|inside| {
         let (picture, angle) = arrow_picture(row.thrust);
         inside.spawn((
             square(20.0),
@@ -207,17 +208,18 @@ fn gene(
 }
 
 fn temperament(parent: &mut ChildSpawnerCommands, kit: &Kit, rows: &[TraitRow]) {
-    let line = Node { column_gap: Val::Px(12.0), ..default() };
+    // Two beside each other, two lines: the names need the room.
+    let (wrap, apart) = (FlexWrap::Wrap, JustifyContent::SpaceBetween);
+    let line = Node { flex_wrap: wrap, justify_content: apart, row_gap: Val::Px(8.0), ..default() };
     parent.spawn(line).with_children(|line| {
         for row in rows {
             let column = Node {
-                flex_grow: 1.0,
-                flex_basis: Val::Px(0.0),
+                width: Val::Percent(48.0),
                 flex_direction: FlexDirection::Column,
                 row_gap: Val::Px(3.0),
                 ..default()
             };
-            line.spawn(column).with_children(|column| {
+            line.spawn((column, Hint(row.hint.clone()))).with_children(|column| {
                 let caption = Node { justify_content: JustifyContent::SpaceBetween, ..default() };
                 column.spawn(caption).with_children(|caption| {
                     caption.spawn(words(&row.name, kit.fonts.text(11.0), MIST));

@@ -53,16 +53,32 @@ designed: [docs/design](../design/README.md).
 - Restart with the same seed; restart with a new seed.
 - Autosave.
 
-## M3 — Predation and cooperation
+## M3 — Predation and cooperation (partly done)
 
-*Goal: aggression, vigor and altruism matter — and it is not obvious which wins.*
+*Goal: vitality, aggression, community and erraticism matter — and it is not obvious which wins.*
 
-- Predation as planned in [13](13-predation-plan.md): energy, contact, attack and defence;
-  `eaten` becomes real.
+Done [built], rules in [03](03-evoly.md) and [04](04-generation.md):
+
+- Four traits with a weight each (0-100 %, a setting and `--traits`).
+- Vitality as speed, strength and time in tar; energy that moving burns, holding back and a
+  kill give back, and whose end stops an Evoly.
+- Erraticism: the limit on turning between motor genes, and the reach of the children's
+  mutations.
+- Attacks on contact, decided by vitality and energy, defence by the community-minded nearby;
+  the refuge and the first second of a lifespan are safe. `eaten` is real.
+- Sidebar: energy, kills, "Killed by another Evoly"; the killed are drawn pale red. Headless
+  lines name the killed and the mired and the survivors' average temperament.
+
+Not done:
+
 - Crowding as planned in [14](14-crowding-plan.md): every Evoly takes up space, as a setting.
-  Its occupancy grid is built first; predation reuses it for contacts.
-- Tuning by experiment until at least two distinct strategies are viable on some habitat.
-- Predation achievements.
+  Its occupancy grid would also replace the plain west-to-east contact search of attacks.
+- Achievements for kills and rescues ([09](09-achievements.md)); rescues are not counted.
+- Random attack chances: an attack is the outcome of contact time, not of a draw
+  ([13](13-predation-plan.md)). Whether a chance is wanted at all is open.
+- Tuning until at least two distinct strategies are viable on some habitat. Measured so far:
+  vitality rises to the top everywhere, aggression tends to sink, and no herds were observed
+  ([04](04-generation.md)). The goal of the milestone is therefore **not** reached.
 
 This is the riskiest milestone: the rules are a design hypothesis. Budget time to change them.
 

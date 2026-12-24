@@ -109,32 +109,47 @@ impl MotorGene {
     }
 }
 
-/// Scalar traits that shape how an Evoly deals with others.
+/// Scalar traits that shape how an Evoly moves and deals with others.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct Temperament {
-    /// Body strength. Wins fights, but a heavier body moves slower.
-    pub vigor: Allele,
+    /// Speed and strength: faster, longer-lived in tar, wins fights - and burns
+    /// its energy sooner.
+    pub vitality: Allele,
     /// Readiness to attack an Evoly it touches.
     pub aggression: Allele,
-    /// Readiness to defend neighbours at its own cost.
-    pub altruism: Allele,
+    /// How much it holds with others of its kind: it spares them, and is defended
+    /// by the community-minded around it.
+    pub community: Allele,
+    /// How sharply its course may change from one motor gene to the next, and how
+    /// far its children's mutations reach.
+    pub erraticism: Allele,
 }
 
 impl Temperament {
+    /// Every trait at its lowest.
+    pub const CALM: Self = Self {
+        vitality: Allele::MIN,
+        aggression: Allele::MIN,
+        community: Allele::MIN,
+        erraticism: Allele::MIN,
+    };
+
     #[must_use]
     pub fn random(prng: &mut Prng) -> Self {
         Self {
-            vigor: Allele::random(prng),
+            vitality: Allele::random(prng),
             aggression: Allele::random(prng),
-            altruism: Allele::random(prng),
+            community: Allele::random(prng),
+            erraticism: Allele::random(prng),
         }
     }
 
     fn copied(self, config: MutationConfig, prng: &mut Prng) -> Self {
         Self {
-            vigor: copy_allele(self.vigor, config, prng),
+            vitality: copy_allele(self.vitality, config, prng),
             aggression: copy_allele(self.aggression, config, prng),
-            altruism: copy_allele(self.altruism, config, prng),
+            community: copy_allele(self.community, config, prng),
+            erraticism: copy_allele(self.erraticism, config, prng),
         }
     }
 }
@@ -199,6 +214,28 @@ impl Genome {
         self.motor.len().saturating_sub(1)
     }
 
+    /// The thrust the gene at `index` gives when the course may change by at most
+    /// `turn` on each axis from one gene to the next: the first gene steers as it
+    /// says, every later one as far towards what it says as `turn` lets it. With a
+    /// `turn` of 2 or more - the whole range of a thrust - every gene steers as it
+    /// says.
+    #[must_use]
+    pub fn course_at(&self, index: usize, turn: f32) -> Vec2 {
+        let wanted = |gene: &MotorGene| gene.thrust();
+        if turn >= 2.0 {
+            return self.motor.get(index).map_or(Vec2::ZERO, wanted);
+        }
+        let turn = turn.max(0.0);
+        let mut genes = self.motor.iter().take(index.saturating_add(1)).map(wanted);
+        let first = genes.next().unwrap_or(Vec2::ZERO);
+        genes.fold(first, |course, next| {
+            Vec2::new(
+                course.x + (next.x - course.x).clamp(-turn, turn),
+                course.y + (next.y - course.y).clamp(-turn, turn),
+            )
+        })
+    }
+
     /// The motor gene expressed at `phase` of the lifespan.
     #[must_use]
     pub fn gene_at(&self, phase: f32) -> Option<&MotorGene> {
@@ -237,7 +274,7 @@ mod tests {
     }
 
     fn calm() -> Temperament {
-        Temperament { vigor: Allele::MIN, aggression: Allele::MIN, altruism: Allele::MIN }
+        Temperament::CALM
     }
 
     #[test]
@@ -336,5 +373,29 @@ mod tests {
             .map(|(parent, kid)| (parent.east.get() - kid.east.get()).abs())
             .fold(0.0_f32, f32::max);
         assert!(max_shift < 0.2, "mutation must be gradual, max shift {max_shift}");
+    }
+
+    #[test]
+    fn a_limited_turn_lets_the_course_follow_the_genes_only_so_fast() {
+        let east = gene(1.0, 0.5);
+        let west = MotorGene { west: Allele::MAX, east: Allele::MIN, ..east };
+        let genome = Genome::new(vec![east, west, west, west], calm());
+        for index in 0..4 {
+            assert_eq!(
+                genome.course_at(index, 2.0),
+                genome.motor()[index].thrust(),
+                "gene {index}: with the whole range to turn, every gene steers as it says"
+            );
+        }
+        let xs: Vec<f32> = (0..4).map(|index| genome.course_at(index, 0.5).x).collect();
+        assert_eq!(xs, vec![1.0, 0.5, 0.0, -0.5], "half a thrust per gene: east fades into west");
+        assert!(
+            (genome.course_at(3, 0.0).x - 1.0).abs() < f32::EPSILON,
+            "no turn: the first gene for life"
+        );
+        assert!(
+            (genome.course_at(9, 0.5).x + 0.5).abs() < f32::EPSILON,
+            "past the end: where it got to"
+        );
     }
 }

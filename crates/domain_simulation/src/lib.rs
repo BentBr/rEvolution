@@ -5,10 +5,14 @@
 //! stream always produce the same [`Verdict`]. Rendering and the headless
 //! fast-forward both drive this same code.
 
-use domain_genetics::Genome;
+mod evoly;
+mod fight;
+
+use domain_genetics::{Genome, TraitImpact};
 use domain_habitat::Habitat;
-use domain_math::{Vec2, count, ratio};
+use domain_math::count;
 use domain_prng::Prng;
+pub use evoly::{Action, Evoly};
 use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
 
@@ -19,9 +23,6 @@ const PARALLEL_GRAIN: usize = 16;
 /// off. Measured on ten cores: 200 Evolies with a 20 s lifespan (120 000) run 2.7 times
 /// as fast on all cores, 100 Evolies 1.6 times; a tenth of that gains nothing.
 const PARALLEL_FROM: u64 = 40_000;
-
-/// How much of its pace a maximally vigorous Evoly gives up: strength is heavy.
-const VIGOR_DRAG: f32 = 0.5;
 
 /// The fixed rules of one lifespan.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
@@ -35,102 +36,8 @@ pub struct Lifecycle {
     /// The share of its pace an Evoly keeps inside the refuge: `1.0` moves on as
     /// before, `0.0` stops where it arrives.
     pub refuge_pace: f32,
-}
-
-/// One living individual: its inherited genome plus this lifespan's state.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct Evoly {
-    genome: Genome,
-    position: Vec2,
-    arrival_tick: Option<u32>,
-    /// Ticks spent in tar pits so far. They add up over the whole life.
-    tarred: u32,
-    /// The tick at which the tar killed it, if it did.
-    mired_tick: Option<u32>,
-}
-
-impl Evoly {
-    #[must_use]
-    pub const fn genome(&self) -> &Genome {
-        &self.genome
-    }
-
-    #[must_use]
-    pub const fn position(&self) -> Vec2 {
-        self.position
-    }
-
-    /// The tick at which it entered the refuge and has stayed since, if sheltered now.
-    #[must_use]
-    pub const fn arrival_tick(&self) -> Option<u32> {
-        self.arrival_tick
-    }
-
-    #[must_use]
-    pub const fn is_sheltered(&self) -> bool {
-        self.arrival_tick.is_some()
-    }
-
-    /// The tick at which it died in a tar pit, if it did. A dead Evoly stays where it
-    /// died and cannot be sheltered.
-    #[must_use]
-    pub const fn mired_tick(&self) -> Option<u32> {
-        self.mired_tick
-    }
-
-    #[must_use]
-    pub const fn is_mired(&self) -> bool {
-        self.mired_tick.is_some()
-    }
-
-    /// What this Evoly does at `tick`: which gene it expresses and how that moves it.
-    #[must_use]
-    pub fn action(&self, tick: u32, lifecycle: Lifecycle, habitat: &Habitat) -> Action {
-        let phase = ratio(tick, lifecycle.lifespan_ticks);
-        let gene_index = self.genome.gene_index_at(phase);
-        let thrust = self.genome.motor().get(gene_index).map_or(Vec2::ZERO, |gene| gene.thrust());
-        let impeded = habitat.impedes(self.position);
-        let drag = self.genome.temperament().vigor.get().mul_add(-VIGOR_DRAG, 1.0);
-        let calm = if habitat.shelters(self.position) { lifecycle.refuge_pace } else { 1.0 };
-        Action {
-            gene_index,
-            thrust,
-            pace: lifecycle.stride * drag * habitat.pace_factor(self.position) * calm,
-            impeded,
-        }
-    }
-
-    fn live_one_tick(&mut self, tick: u32, lifecycle: Lifecycle, habitat: &Habitat) {
-        if self.is_mired() {
-            return;
-        }
-        let action = self.action(tick, lifecycle, habitat);
-        self.position = habitat.travel(self.position, action.thrust.scaled(action.pace));
-        if habitat.harms(self.position) {
-            self.tarred = self.tarred.saturating_add(1);
-            if self.tarred >= lifecycle.tar_ticks {
-                // Dead on the spot, wherever that is - also inside the refuge.
-                self.mired_tick = Some(tick);
-                self.arrival_tick = None;
-                return;
-            }
-        }
-        self.arrival_tick =
-            if habitat.shelters(self.position) { self.arrival_tick.or(Some(tick)) } else { None };
-    }
-}
-
-/// What an Evoly is doing at one tick.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Action {
-    /// Index of the motor gene being expressed.
-    pub gene_index: usize,
-    /// Net thrust of that gene, each axis in `-1.0..=1.0`.
-    pub thrust: Vec2,
-    /// Distance per tick at full thrust, after vigor drag and impediments.
-    pub pace: f32,
-    /// Whether it is standing in an impediment.
-    pub impeded: bool,
+    /// How much each trait of the temperament counts.
+    pub traits: TraitImpact,
 }
 
 /// A genome that made it through the cull.
@@ -150,7 +57,7 @@ pub struct Verdict {
     pub survivors: Vec<Survivor>,
     /// Evolies outside the refuge at the cull, and alive until then.
     pub perished: u32,
-    /// Evolies eaten during the lifespan. Always 0 until predation lands (see roadmap M3).
+    /// Evolies killed by another Evoly during the lifespan.
     pub eaten: u32,
     /// Evolies that died in a tar pit during the lifespan.
     pub mired: u32,
@@ -175,13 +82,7 @@ impl Generation {
     ) -> Self {
         let evolies = genomes
             .into_iter()
-            .map(|genome| Evoly {
-                genome,
-                position: habitat.spawn_point(prng),
-                arrival_tick: None,
-                tarred: 0,
-                mired_tick: None,
-            })
+            .map(|genome| Evoly::born(genome, habitat.spawn_point(prng)))
             .collect();
         Self { evolies, lifecycle, tick: 0 }
     }
@@ -221,18 +122,26 @@ impl Generation {
         for evoly in &mut self.evolies {
             evoly.live_one_tick(tick, lifecycle, habitat);
         }
+        fight::settle(&mut self.evolies, tick, lifecycle);
         self.tick = self.tick.saturating_add(1);
     }
 
     /// Fast-forwards to the end of the lifespan - on every core the machine has
     /// when there is enough left to do.
     ///
-    /// Evolies do not affect each other within a lifespan, so each one lives out
-    /// its remaining ticks on whichever thread picks it up. The result is the same
-    /// as stepping tick by tick, whatever the number of threads. (Once Evolies take
-    /// up space this no longer holds: see the crowding plan for the two-step tick.)
+    /// While nobody attacks anybody (aggression counts for nothing), Evolies do not
+    /// affect each other within a lifespan, so each one lives out its remaining
+    /// ticks on whichever thread picks it up. The result is the same as stepping
+    /// tick by tick, whatever the number of threads. With attacks the generation
+    /// is stepped tick by tick: who meets whom depends on everybody.
     pub fn run_to_end(&mut self, habitat: &Habitat) {
         let (from, lifecycle) = (self.tick, self.lifecycle);
+        if fight::is_on(lifecycle) {
+            while !self.is_finished() {
+                self.step(habitat);
+            }
+            return;
+        }
         let live = |evoly: &mut Evoly| {
             for tick in from..lifecycle.lifespan_ticks {
                 evoly.live_one_tick(tick, lifecycle, habitat);
@@ -254,22 +163,21 @@ impl Generation {
     pub fn conclude(self) -> Verdict {
         let population = count(self.evolies.len());
         let mired = count(self.evolies.iter().filter(|evoly| evoly.is_mired()).count());
+        let eaten = count(self.evolies.iter().filter(|evoly| evoly.is_slain()).count());
         let mut survivors: Vec<Survivor> = self
             .evolies
             .into_iter()
             .enumerate()
             .filter_map(|(index, evoly)| {
-                evoly.arrival_tick.map(|arrival_tick| Survivor {
-                    index,
-                    genome: evoly.genome,
-                    arrival_tick,
-                })
+                let arrival_tick = evoly.arrival_tick()?;
+                Some(Survivor { index, genome: evoly.into_genome(), arrival_tick })
             })
             .collect();
         // Stable sort: equal arrivals keep birth order, so the ranking is deterministic.
         survivors.sort_by_key(|survivor| survivor.arrival_tick);
-        let perished = population.saturating_sub(count(survivors.len())).saturating_sub(mired);
-        Verdict { survivors, perished, eaten: 0, mired }
+        let dead = mired.saturating_add(eaten);
+        let perished = population.saturating_sub(count(survivors.len())).saturating_sub(dead);
+        Verdict { survivors, perished, eaten, mired }
     }
 }
 
@@ -277,14 +185,19 @@ impl Generation {
 mod tests {
     use domain_genetics::{Allele, MotorGene, Temperament};
     use domain_habitat::HabitatId;
-    use domain_math::Rect;
+    use domain_math::{Rect, Vec2};
 
     use super::*;
 
-    const LIFECYCLE: Lifecycle =
-        Lifecycle { lifespan_ticks: 300, stride: 6.0, tar_ticks: 60, refuge_pace: 1.0 };
+    const LIFECYCLE: Lifecycle = Lifecycle {
+        lifespan_ticks: 300,
+        stride: 6.0,
+        tar_ticks: 60,
+        refuge_pace: 1.0,
+        traits: TraitImpact::NONE,
+    };
 
-    fn walker(west: f32, east: f32, vigor: f32) -> Genome {
+    fn walker(west: f32, east: f32, vitality: f32) -> Genome {
         let gene = MotorGene {
             west: Allele::new(west),
             east: Allele::new(east),
@@ -293,9 +206,10 @@ mod tests {
             span: Allele::MAX,
         };
         let temperament = Temperament {
-            vigor: Allele::new(vigor),
+            vitality: Allele::new(vitality),
             aggression: Allele::MIN,
-            altruism: Allele::MIN,
+            community: Allele::MIN,
+            erraticism: Allele::MAX,
         };
         Genome::new(vec![gene], temperament)
     }
@@ -410,37 +324,6 @@ mod tests {
     }
 
     #[test]
-    fn vigor_slows_an_evoly_down() {
-        let habitat = HabitatId::OpenPlain.build();
-        let mut generation = Generation::spawn(
-            vec![walker(0.0, 1.0, 0.0), walker(0.0, 1.0, 1.0)],
-            &habitat,
-            LIFECYCLE,
-            &mut Prng::from_seed(1),
-        );
-        let start: Vec<f32> = generation.evolies().iter().map(|e| e.position().x).collect();
-        for _ in 0..10 {
-            generation.step(&habitat);
-        }
-        let covered: Vec<f32> = generation
-            .evolies()
-            .iter()
-            .zip(&start)
-            .map(|(evoly, from)| evoly.position().x - from)
-            .collect();
-        assert!(
-            (covered[0] - 60.0).abs() < 1e-3,
-            "light body covers 10 full strides, got {}",
-            covered[0]
-        );
-        assert!(
-            (covered[1] - 30.0).abs() < 1e-3,
-            "heavy body covers half of that, got {}",
-            covered[1]
-        );
-    }
-
-    #[test]
     fn an_impediment_slows_an_evoly_down() {
         let mire = HabitatId::TheMire.build();
         let inside = mire.impediments()[0].center();
@@ -472,7 +355,7 @@ mod tests {
         let action = generation.evolies()[0].action(0, LIFECYCLE, &habitat);
         assert_eq!(action.gene_index, 0, "the only gene");
         assert!((action.thrust.x - 0.75).abs() < 1e-6, "east minus west");
-        assert!((action.pace - 3.0).abs() < 1e-6, "full vigor halves the stride");
+        assert!((action.pace - 6.0).abs() < 1e-6, "while vitality counts for nothing: the stride");
         assert!(!action.impeded, "open ground");
     }
 
@@ -537,13 +420,13 @@ mod tests {
             walker(1.0, 0.0, 0.0),
             walker(0.0, 1.0, 0.0),
             walker(1.0, 0.0, 0.0),
-            walker(0.0, 1.0, 0.5),
+            walker(0.0, 0.8, 0.0),
         ];
         let verdict = run(genomes.clone(), &habitat);
         assert_eq!(
             verdict.survivors.iter().map(|survivor| survivor.index).collect::<Vec<_>>(),
             [1, 3],
-            "the two that walked east, the lighter one first"
+            "the two that walked east, the quicker one first"
         );
         for survivor in &verdict.survivors {
             assert_eq!(

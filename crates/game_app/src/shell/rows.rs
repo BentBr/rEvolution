@@ -13,10 +13,11 @@ use super::{Field, Screen, Shell, Step, Tool, UiAction, flaw_text};
 const MAX_LISTED_SAVES: usize = 12;
 
 /// The settings of an experiment under their headings, in the order the setup shows them.
-pub(crate) const GROUPS: [(Msg, &[Field]); 5] = [
+pub(crate) const GROUPS: [(Msg, &[Field]); 6] = [
     (Msg::GroupPopulation, &[Field::Seed, Field::Founders, Field::Capacity, Field::Brood]),
     (Msg::GroupLife, &[Field::Lifespan, Field::Ancestry]),
     (Msg::GroupMutation, &[Field::MutationRate, Field::MutationStep]),
+    (Msg::GroupMotion, &[Field::TopSpeed, Field::RefugeSlow]),
     (
         Msg::GroupGenome,
         &[
@@ -27,7 +28,7 @@ pub(crate) const GROUPS: [(Msg, &[Field]); 5] = [
             Field::DeletionChance,
         ],
     ),
-    (Msg::GroupMotion, &[Field::TopSpeed, Field::RefugeSlow]),
+    (Msg::GroupTraits, &Field::IMPACTS),
 ];
 
 /// What a built-in habitat asks of its Evolies, in one line.
@@ -437,7 +438,7 @@ mod tests {
             .collect();
         assert_eq!(
             headings,
-            ["Population", "Life and record", "Mutation", "Genome", "Movement"],
+            ["Population", "Life and record", "Mutation", "Movement", "Genome", "Traits"],
             "the settings stand under their headings"
         );
         let grouped: usize = GROUPS.iter().map(|(_, fields)| fields.len()).sum();

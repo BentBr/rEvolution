@@ -21,7 +21,11 @@ brood(rank) = base + 1 for the `remainder` fittest, else base
 ```
 
 A mutating child is `parent.mutated(mutation).grown(growth).pruned(deletion)` - in that
-order, which is the order of the random draws. `Reproduction::deletion` is the chance to
+order, which is the order of the random draws. The `mutation` is the experiment's with its
+step scaled by the parent's erraticism: `mutation.of_parent(parent erraticism,
+Reproduction::erraticism)` - 0.5x for a calm parent to 1.5x for an erratic one where
+`Reproduction::erraticism` (the weight, default 1.0) is 1; unchanged where it is 0. It draws
+nothing extra. `Reproduction::deletion` is the chance to
 lose a gene (0 = off, draws nothing).
 
 `offspring(parents, rules, prng)`: per parent, the first child is `parent.mutated(..)`, the

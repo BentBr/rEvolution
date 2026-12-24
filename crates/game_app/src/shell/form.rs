@@ -1,7 +1,7 @@
 //! The new-experiment form: numbers the player steps up and down or types.
 
 use domain_experiment::{AncestryRecord, ExperimentConfig, HabitatChoice, Motion, seed_text};
-use domain_genetics::{Burst, Growth, LocusCount, MutationConfig};
+use domain_genetics::{Burst, Growth, LocusCount, MutationConfig, TraitImpact};
 use domain_habitat::HabitatId;
 use domain_i18n::{Locale, Msg};
 use domain_math::ratio;
@@ -43,6 +43,9 @@ pub(crate) struct SetupForm {
     /// counts while `slow_on` is set.
     pub(super) slow: u32,
     pub(super) slow_on: bool,
+    /// How much vitality, erraticism, community and aggression count, each in
+    /// hundredths of a percent.
+    pub(super) traits: [u32; 4],
 }
 
 /// The choices for how many genes are gained at once.
@@ -120,6 +123,13 @@ impl SetupForm {
             speed: hundredths(config.motion.speed),
             slow,
             slow_on: slow > 0,
+            traits: [
+                config.traits.vitality,
+                config.traits.erraticism,
+                config.traits.community,
+                config.traits.aggression,
+            ]
+            .map(hundredths),
         }
     }
 
@@ -161,12 +171,18 @@ impl SetupForm {
             | Field::MutationStep
             | Field::DeletionChance
             | Field::TopSpeed
-            | Field::RefugeSlow => {
+            | Field::RefugeSlow
+            | Field::ImpactVitality
+            | Field::ImpactErraticism
+            | Field::ImpactCommunity
+            | Field::ImpactAggression => {
                 let by = match field {
                     Field::Founders | Field::Capacity => 10,
                     Field::Lifespan => 5,
                     // Ten percent of the standard pace; one percent of everything else.
                     Field::TopSpeed => 1_000,
+                    // The weight of a trait in steps of five percent.
+                    _ if Field::IMPACTS.contains(&field) => 500,
                     _ if is_share(field) => 100,
                     _ => 1,
                 };
@@ -243,20 +259,18 @@ impl SetupForm {
             Field::Brood => self.brood.to_string(),
             Field::Loci => self.loci.to_string(),
             Field::LociLimit => self.loci_limit.to_string(),
-            Field::GrowthChance => written(self.growth),
             Field::GrowthBurst => burst_text(self.burst(), locale),
             Field::Lifespan => self.lifespan.to_string(),
-            Field::MutationRate => written(self.rate),
-            Field::MutationStep => written(self.step),
             Field::Ancestry => ancestry_text(self.ancestry, locale),
-            Field::DeletionChance => written(self.loss),
-            Field::TopSpeed => written(self.speed),
-            Field::RefugeSlow => written(self.slow),
+            // Every percentage, with its decimals.
+            _ => self.number(field).map_or_else(String::new, written),
         }
     }
 
     /// The experiment these settings describe.
     pub(crate) fn config(&self, customs: &[SavedHabitat]) -> ExperimentConfig {
+        let [vitality, erraticism, community, aggression] =
+            self.traits.map(|weight| ratio(weight, 10_000));
         ExperimentConfig {
             seed: self.seed,
             habitat: self.choice(customs),
@@ -272,12 +286,14 @@ impl SetupForm {
                 },
                 growth: self.growth(),
                 deletion: if self.loss_on { ratio(self.loss, 10_000) } else { 0.0 },
+                erraticism,
             },
             ancestry: self.ancestry,
             motion: Motion {
                 speed: ratio(self.speed, 10_000),
                 refuge_pace: if self.slow_on { 1.0 - ratio(self.slow, 10_000) } else { 1.0 },
             },
+            traits: TraitImpact { vitality, erraticism, community, aggression },
         }
     }
 }

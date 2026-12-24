@@ -2,11 +2,20 @@
 # The keys are the `Msg` variants of this area in snake_case (`messages.rs`).
 # {0}, {1}, ... are filled in by the game; every language uses the same ones.
 
-trait_vigor = "wigor"
 trait_aggression = "agresja"
-trait_altruism = "altruizm"
 locus_carriers = " (ma go {0} z {1})"
 side_population = "Populacja teraz"
 side_legend = "Słupki: średnia żyjących. Zielona linia: ocalali z ostatniego pokolenia."
 gene_name = "Gen {0}"
 gene_share = "{0}% życia"
+trait_vitality = "witalność"
+trait_community = "wspólnotowość"
+trait_erraticism = "zmienność"
+hint_vitality = "Witalność: szybkość i siła. Witalny Evoly jest szybszy, dłużej wytrzymuje w smole i wygrywa walki - i wcześniej spala swoją energię."
+hint_aggression = "Agresja: jak chętnie atakuje Evoly, którego dotyka. Wygrywa silniejszy z dwóch; kto przegrywa z udanym atakiem, ginie."
+hint_community = "Wspólnotowość: jak bardzo trzyma z innymi. Atakuje rzadziej, a ci w pobliżu, którzy też ją mają, go bronią."
+hint_erraticism = "Zmienność: jak gwałtownie jego kurs może się zmienić między kolejnymi genami ruchu i jak daleko sięgają mutacje jego dzieci."
+hint_trait_one = "Pasek pokazuje własną, odziedziczoną wartość tego Evoly, od 0 do 1."
+hint_trait_all = "Pasek pokazuje średnią wszystkich żyjących Evoli, od 0 do 1. Zielona linia pod nim to średnia ocalałych z ostatniego pokolenia: tam, gdzie różni się od paska, zadziałał dobór."
+hint_gene = "Gen ruchu steruje Evoly przez podaną część jego życia. Cztery paski to jego napędy na zachód, wschód, północ i południe; przeciwne znoszą się."
+hint_gene_all = "Paski pokazują średnią wszystkich żyjących Evoli, zielone linie pod nimi - średnią ocalałych z ostatniego pokolenia."

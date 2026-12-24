@@ -7,6 +7,7 @@ use bevy::prelude::*;
 use super::cards::habitat_picture;
 use super::menu::MenuRoot;
 use super::screens::{full_screen, plain};
+use super::scroll::PageBody;
 use super::theme::{ABYSS, EVOLY, HULL, Icon, MIST, RADIUS_PANEL, SHELL};
 use super::widgets::{Kit, Shape, Tone, button, column, icon_button, line, look, rounded, words};
 use crate::shell::{Card, Panel, Picture, Row};
@@ -99,6 +100,24 @@ fn chosen_habitat(parent: &mut ChildSpawnerCommands, kit: &Kit, shown: &Card) {
     });
 }
 
+/// After how many of the groups the second column starts, so that both columns are
+/// as equally long as groups of these many `lines` allow. A heading counts as a line.
+fn balanced(lines: &[usize]) -> usize {
+    let all: usize = lines.iter().map(|rows| rows.saturating_add(1)).sum();
+    let mut first = 0_usize;
+    let mut best = (usize::MAX, 0);
+    for (index, rows) in lines.iter().enumerate() {
+        first = first.saturating_add(rows.saturating_add(1));
+        let apart = first.abs_diff(all.saturating_sub(first));
+        // Of two equally good splits the later: a switch that adds a line then moves
+        // nothing to the other column.
+        if apart <= best.0 {
+            best = (apart, index.saturating_add(1));
+        }
+    }
+    best.1
+}
+
 /// The setup: the habitat and the two big buttons on the west side, every setting under
 /// its heading in two columns on the east side.
 pub(crate) fn setup(commands: &mut Commands, kit: &Kit, panel: &Panel) {
@@ -178,10 +197,14 @@ pub(crate) fn setup(commands: &mut Commands, kit: &Kit, panel: &Panel) {
             padding: UiRect::axes(Val::Px(24.0), Val::Px(16.0)),
             column_gap: Val::Px(34.0),
             border_radius: rounded(RADIUS_PANEL),
+            // Every switch that is on adds a line: what no longer fits is scrolled to.
+            align_items: AlignItems::FlexStart,
+            overflow: Overflow::scroll_y(),
             ..default()
         };
-        screen.spawn((east, BackgroundColor(HULL))).with_children(|east| {
-            let half = headings.len().div_ceil(2);
+        screen.spawn((PageBody, east, BackgroundColor(HULL))).with_children(|east| {
+            let lines: Vec<usize> = grouped.iter().map(|rows| rows.len()).collect();
+            let half = balanced(&lines);
             let columns = [(0, half), (half, headings.len())];
             for (from, to) in columns {
                 let side = Node { flex_grow: 1.0, flex_basis: Val::Px(0.0), ..column(0.0) };
@@ -201,4 +224,18 @@ pub(crate) fn setup(commands: &mut Commands, kit: &Kit, panel: &Panel) {
             }
         });
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_groups_of_the_setup_are_split_into_two_columns_of_about_equal_length() {
+        assert_eq!(balanced(&[4, 2, 2, 2, 5, 4]), 4, "four short groups beside two long ones");
+        assert_eq!(balanced(&[4, 2, 2, 3, 6, 4]), 4, "also with every switch on");
+        assert_eq!(balanced(&[3, 3]), 1, "two alike: one each");
+        assert_eq!(balanced(&[9]), 1, "one group: all of it in the first column");
+        assert_eq!(balanced(&[]), 0, "nothing to split");
+    }
 }

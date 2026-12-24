@@ -178,7 +178,7 @@ mod tests {
         let moody = Genome::new(
             parent.motor().to_vec(),
             Temperament {
-                vigor: Allele::new(parent.temperament().vigor.get() / 2.0 + 0.3),
+                vitality: Allele::new(parent.temperament().vitality.get() / 2.0 + 0.3),
                 ..parent.temperament()
             },
         );

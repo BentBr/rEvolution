@@ -2,11 +2,20 @@
 # The keys are the `Msg` variants of this area in snake_case (`messages.rs`).
 # {0}, {1}, ... are filled in by the game; every language uses the same ones.
 
-trait_vigor = "vitalitet"
 trait_aggression = "aggression"
-trait_altruism = "altruism"
 locus_carriers = " ({0} av {1} har den)"
 side_population = "Populationen nu"
 side_legend = "Staplar: de levande, i genomsnitt. Grön linje: överlevare från förra generationen."
 gene_name = "Gen {0}"
 gene_share = "{0} % av livet"
+trait_vitality = "vitalitet"
+trait_community = "gemenskap"
+trait_erraticism = "nyckfullhet"
+hint_vitality = "Vitalitet: fart och styrka. En vital Evoly är snabbare, klarar sig längre i tjära och vinner strider - och förbränner sin energi tidigare."
+hint_aggression = "Aggression: hur gärna den anfaller en Evoly den rör vid. Den starkare av de två vinner; den som förlorar mot ett lyckat anfall är död."
+hint_community = "Gemenskap: hur mycket den håller ihop med andra. Den anfaller mer sällan, och de med gemenskap i närheten försvarar den."
+hint_erraticism = "Nyckfullhet: hur tvärt dess kurs får ändras från en motorgen till nästa, och hur långt dess barns mutationer når."
+hint_trait_one = "Stapeln visar denna Evolys eget, ärvda värde, från 0 till 1."
+hint_trait_all = "Stapeln visar genomsnittet för alla levande Evolies, från 0 till 1. Den gröna linjen under är genomsnittet för den senaste generationens överlevande: där den avviker från stapeln har urvalet valt."
+hint_gene = "En motorgen styr Evolyn under den angivna delen av dess liv. De fyra staplarna är dess drivkrafter mot väst, öst, norr och söder; motsatta tar ut varandra."
+hint_gene_all = "Staplarna visar genomsnittet för alla levande Evolies, de gröna linjerna under dem det för den senaste generationens överlevande."

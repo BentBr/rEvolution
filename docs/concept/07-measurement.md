@@ -9,7 +9,7 @@ The question the game exists to answer: **how long did it take, and what did it 
 
 - **Generations to total adaptation** — the first generation in which a full-capacity
   population got every single Evoly into the refuge.
-- **Deaths to get there** — everyone who perished, was eaten or was mired in the generations before.
+- **Deaths to get there** — everyone who perished, was killed by another Evoly or was mired in the generations before.
 
 Both come from `Chronicle::total_adaptation()`.
 
@@ -24,7 +24,7 @@ One record per generation, kept for the whole experiment (10 000 records ≈ 250
 | `capacity` | carrying capacity in force |
 | `survivors` | in the refuge at the cull |
 | `perished` | outside the refuge at the cull |
-| `eaten` | killed by another Evoly (0 until M3) |
+| `eaten` | killed by another Evoly during the lifespan (slain); 0 where aggression counts 0 % |
 | `mired` | died in a tar pit before the cull |
 | `longest_genome` | the most motor genes among the survivors (0 without survivors) |
 
@@ -36,8 +36,8 @@ last extinction) next to the count overall.
 
 ## The census [built]
 
-A picture of a group of Evolies as a whole (`crates/domain_census/src/lib.rs`): for vigor,
-aggression, altruism and for every motor gene (net east thrust, net north thrust, share of
+A picture of a group of Evolies as a whole (`crates/domain_census/src/lib.rs`): for vitality,
+aggression, community, erraticism and for every motor gene (net east thrust, net north thrust, share of
 the lifespan) the **average, the lowest and the highest value**.
 
 - of the **living population** - the overall state, shown while watching;
@@ -63,7 +63,7 @@ is part of the gene-pool statistics [planned M4].
 The chronicle today says *how many* survived, not *why*. Add per generation:
 
 - **mean and spread of every allele** across the population — to chart, e.g., the east drive
-  of motor gene 1 climbing while vigor sinks;
+  of motor gene 1 climbing while erraticism sinks;
 - **diversity**: mean allele variance (0 = everyone identical). Shows convergence, and the
   collapse after a bottleneck;
 - **lineages alive**: how many founders still have descendants. Typically falls to 1 — the
@@ -73,7 +73,8 @@ The chronicle today says *how many* survived, not *why*. Add per generation:
 
 ### Deaths by cause and place [planned M4]
 
-- perished vs eaten over time;
+- perished vs killed vs mired over time (the counts per generation exist; the headless
+  run prints them, the window has no chart of them yet);
 - a **death map**: where in the habitat Evolies were at the cull, aggregated over many
   generations. Shows exactly which wall is the killer.
 

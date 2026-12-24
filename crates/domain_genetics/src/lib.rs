@@ -9,9 +9,11 @@ mod allele;
 mod deletion;
 mod genome;
 mod growth;
+mod impact;
 mod mutation;
 
 pub use allele::Allele;
 pub use genome::{Genome, LocusCount, MotorGene, Temperament};
 pub use growth::{Burst, Growth};
+pub use impact::TraitImpact;
 pub use mutation::MutationConfig;

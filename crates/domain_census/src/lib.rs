@@ -37,9 +37,10 @@ pub struct LocusSpread {
 pub struct Census {
     /// How many genomes were counted.
     pub count: u32,
-    pub vigor: Spread,
+    pub vitality: Spread,
     pub aggression: Spread,
-    pub altruism: Spread,
+    pub community: Spread,
+    pub erraticism: Spread,
     /// One entry per locus, in expression order.
     pub loci: Vec<LocusSpread>,
 }
@@ -93,9 +94,10 @@ impl Census {
             .collect();
         Some(Self {
             count: counted,
-            vigor: trait_spread(|g| g.temperament().vigor.get()),
+            vitality: trait_spread(|g| g.temperament().vitality.get()),
             aggression: trait_spread(|g| g.temperament().aggression.get()),
-            altruism: trait_spread(|g| g.temperament().altruism.get()),
+            community: trait_spread(|g| g.temperament().community.get()),
+            erraticism: trait_spread(|g| g.temperament().erraticism.get()),
             loci,
         })
     }
@@ -108,7 +110,7 @@ mod tests {
 
     use super::*;
 
-    fn genome(east: f32, vigor: f32) -> Genome {
+    fn genome(east: f32, vitality: f32) -> Genome {
         let gene = MotorGene {
             west: Allele::new(0.0),
             east: Allele::new(east),
@@ -117,9 +119,10 @@ mod tests {
             span: Allele::new(0.5),
         };
         let temperament = Temperament {
-            vigor: Allele::new(vigor),
+            vitality: Allele::new(vitality),
             aggression: Allele::new(0.2),
-            altruism: Allele::new(0.8),
+            community: Allele::new(0.8),
+            erraticism: Allele::new(0.6),
         };
         Genome::new(vec![gene, gene], temperament)
     }
@@ -139,11 +142,11 @@ mod tests {
         let census = Census::of([&only]).unwrap();
         assert_eq!(census.count, 1, "one genome");
         assert!(
-            close(census.vigor.min, 0.4) && close(census.vigor.max, 0.4),
+            close(census.vitality.min, 0.4) && close(census.vitality.max, 0.4),
             "min = max: {:?}",
-            census.vigor
+            census.vitality
         );
-        assert!(close(census.vigor.mean, 0.4), "mean of one value");
+        assert!(close(census.vitality.mean, 0.4), "mean of one value");
         assert_eq!(census.loci.len(), 2, "two loci");
     }
 
@@ -153,13 +156,13 @@ mod tests {
         let census = Census::of(&group).unwrap();
         assert_eq!(census.count, 3, "three genomes");
         assert!(
-            close(census.vigor.min, 0.1) && close(census.vigor.max, 0.8),
-            "vigor range: {:?}",
-            census.vigor
+            close(census.vitality.min, 0.1) && close(census.vitality.max, 0.8),
+            "vitality range: {:?}",
+            census.vitality
         );
-        assert!(close(census.vigor.mean, 0.4), "vigor mean: {}", census.vigor.mean);
+        assert!(close(census.vitality.mean, 0.4), "vitality mean: {}", census.vitality.mean);
         assert!(
-            close(census.aggression.mean, 0.2) && close(census.altruism.mean, 0.8),
+            close(census.aggression.mean, 0.2) && close(census.community.mean, 0.8),
             "shared traits"
         );
         let first = census.loci[0];
@@ -180,7 +183,7 @@ mod tests {
             (0..50).map(|_| Genome::random(LocusCount::new(4), &mut prng)).collect();
         let census = Census::of(&group).unwrap();
         assert_eq!(census.loci.len(), 4, "one entry per locus");
-        for spread in [census.vigor, census.aggression, census.altruism] {
+        for spread in [census.vitality, census.aggression, census.community, census.erraticism] {
             assert!(spread.min >= 0.0 && spread.max <= 1.0, "traits are alleles: {spread:?}");
             assert!(
                 spread.min <= spread.mean && spread.mean <= spread.max,

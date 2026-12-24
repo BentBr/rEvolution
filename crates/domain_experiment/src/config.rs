@@ -1,6 +1,6 @@
 //! The settings that define an experiment.
 
-use domain_genetics::LocusCount;
+use domain_genetics::{LocusCount, TraitImpact};
 use domain_habitat::{Habitat, HabitatId, TAR_PIT_SECONDS};
 use domain_selection::Reproduction;
 use domain_simulation::Lifecycle;
@@ -60,6 +60,7 @@ pub enum AncestryRecord {
 pub struct Motion {
     /// Top speed as a multiple of the standard stride. Must stay below
     /// [`Motion::FASTEST`], or a step gets longer than the thinnest barrier.
+    /// The most vital Evolies are half as fast again.
     pub speed: f32,
     /// The share of its pace an Evoly keeps inside the refuge (`1.0`: all of it).
     pub refuge_pace: f32,
@@ -67,7 +68,8 @@ pub struct Motion {
 
 impl Motion {
     /// The slowest and the fastest top speed an experiment can ask for. At the
-    /// fastest a step is 24 units long on one axis: barriers are at least 40 thick.
+    /// fastest a step of the most vital Evoly is 36 units long on one axis:
+    /// barriers are at least 40 thick.
     pub const SLOWEST: f32 = 0.25;
     pub const FASTEST: f32 = 4.0;
 }
@@ -96,6 +98,10 @@ pub struct ExperimentConfig {
     /// Top speed, and how much of it is left inside the refuge.
     #[serde(default)]
     pub motion: Motion,
+    /// How much each trait of the temperament counts during a lifespan. What
+    /// erraticism does to mutation is `reproduction.erraticism`.
+    #[serde(default)]
+    pub traits: TraitImpact,
 }
 
 impl Default for ExperimentConfig {
@@ -109,6 +115,7 @@ impl Default for ExperimentConfig {
             reproduction: Reproduction::default(),
             ancestry: AncestryRecord::default(),
             motion: Motion::default(),
+            traits: TraitImpact::default(),
         }
     }
 }
@@ -121,6 +128,7 @@ impl ExperimentConfig {
             lifespan_ticks: self.lifespan_seconds.saturating_mul(TICKS_PER_SECOND),
             stride: STRIDE * speed,
             refuge_pace: self.motion.refuge_pace.clamp(0.0, 1.0),
+            traits: self.traits.clamped(),
             tar_ticks: TAR_PIT_SECONDS.saturating_mul(TICKS_PER_SECOND),
         }
     }
@@ -170,8 +178,8 @@ mod tests {
         assert!((with(2.5, 0.4).refuge_pace - 0.4).abs() < 1e-6, "40 % of it in the refuge");
         let (fast, slow) = (with(99.0, 7.0), with(0.0, -1.0));
         assert!(
-            fast.stride < domain_habitat::MIN_BARRIER_THICKNESS,
-            "the fastest step is shorter than the thinnest barrier: {}",
+            fast.stride * 1.5 < domain_habitat::MIN_BARRIER_THICKNESS,
+            "the fastest step of the most vital is shorter than the thinnest barrier: {}",
             fast.stride
         );
         assert!((fast.refuge_pace - 1.0).abs() < f32::EPSILON, "never faster in the refuge");

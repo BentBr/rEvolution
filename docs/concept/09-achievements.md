@@ -112,7 +112,6 @@ fast-forward is announced when it ends.
 | **Fixation** | A trait has the same value (within 1 %) across the whole population. | gene statistics (M4) |
 | **Mitochondrial Eve** | All living Evolies descend from one single founder. | lineages (M4) |
 | **Monoculture** | Diversity drops below 0.001 — everyone is effectively a clone. | gene statistics (M4) |
-| **Vestigial** | Vigor falls below 0.05 on average: a trait with no use withers. | gene statistics (M4) |
 | **Convergent Evolution** | Two experiments with different seeds reach total adaptation with nearly the same mean genome. | replicates (M5) |
 
 ### The player
@@ -125,12 +124,12 @@ fast-forward is announced when it ends.
 
 | Achievement | Earned when | Needs |
 |---|---|---|
-| **Apex Predator** | One Evoly eats 10 others in a single lifespan — and survives the cull. | predation (M3) |
-| **Red in Tooth and Claw** | More Evolies eaten than perished in one generation. | predation (M3) |
-| **Peaceable Kingdom** | Total adaptation with predation enabled and nobody eaten for 50 generations. | predation (M3) |
-| **Kin Selection** | Mean altruism above 0.8 across the population. | predation + gene statistics |
-| **Arms Race** | Mean vigor rises for 100 generations in a row. | predation + gene statistics |
-| **Safety in Numbers** | A generation in which every attack was repelled by defenders. | predation (M3) |
+| **Apex Predator** | One Evoly kills 10 others in a single lifespan — and survives the cull. | kills in the chronicle (M3) |
+| **Red in Tooth and Claw** | More Evolies killed by others than perished in one generation. | planned M3; the counts exist |
+| **Peaceable Kingdom** | Total adaptation where aggression counts, and nobody killed for 50 generations. | planned M3; the counts exist |
+| **Kin Selection** | Mean community above 0.8 across the population. | gene statistics (M4) |
+| **Arms Race** | Mean vitality rises for 100 generations in a row. | gene statistics (M4) |
+| **Safety in Numbers** | A generation in which every attack was repelled by defenders. | attacks and helpers counted (M3) |
 
 ### Curiosities
 

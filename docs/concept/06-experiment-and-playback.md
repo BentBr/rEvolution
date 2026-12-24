@@ -16,7 +16,7 @@ An experiment is fully defined by these values. Same values → same history.
 | **Locus count at most** | same as at start (no growth) | start–100 | [built] |
 | **Chance of a new gene per birth** | 5 % | 0–100 %; only matters when genomes may grow | [built] |
 | **Genes can be lost** / chance per birth | off / 1 % | a checkbox; while ticked 0–100 % ([gene deletion](05-selection-and-reproduction.md)) | [built] |
-| **Top speed** | 100 % | 25–400 % of the standard stride of 6 units per tick | [built] |
+| **Top speed** | 100 % | 25–400 % of the standard stride of 6 units per tick; where vitality counts, the least vital reach half of it and the most vital one and a half times | [built] |
 | **Slow down in the refuge** / by | off / 50 % | a checkbox; while ticked 0–100 % of the pace is given up inside the refuge | [built] |
 | **Genes gained at once** | 1 | 1, 2, 3, or a random number from 1 to 3 | [built] |
 | **Founders** | 100 | 10–1000 in the setup screen | [built] |
@@ -26,9 +26,18 @@ An experiment is fully defined by these values. Same values → same history.
 | **Mutation step** | 5 % | 0–50 % | [built] |
 | **Ancestry** | note per Evoly | off / note per Evoly / family tree ([heredity](05-selection-and-reproduction.md)) | [built] |
 | **On extinction** | recolonise | recolonise / end | recolonise [built], end [planned M5] |
-| Predation, crowding | off | off / on | [planned M3] |
+| **Vitality counts** | 100 % | 0–100 %: speed, strength in fights, time in tar - and the energy that burns | [built] |
+| **Erraticism counts** | 100 % | 0–100 %: the limit on turning from one motor gene to the next, and the reach of the children's mutations | [built] |
+| **Community counts** | 100 % | 0–100 %: sparing others and being defended | [built] |
+| **Aggression counts** | 100 % | 0–100 %: attacks on Evolies that are touched; at 0 nobody is ever attacked | [built] |
+| Crowding | off | off / on | [planned M3] |
 
 By default the population starts at its ceiling: 100 founders, never more than 100.
+
+The four **trait weights** (group "Traits" in the form) say how much each trait of the
+temperament does ([03](03-evoly.md), [04](04-generation.md)). At 0 a trait is inherited and
+mutated but changes nothing. There is no separate switch for killing: it is on by default
+and off where aggression counts 0 %.
 
 Every setting is chosen in the **setup screen** when a new experiment is started [built].
 Each line explains itself in a **tooltip** while the pointer rests on it [built]. A click on
@@ -38,7 +47,7 @@ A **number can be typed** [built]: a click on the value starts it, Enter takes i
 drops it; whatever is done next takes it over first. A number outside its range is refused
 with a message that names the range - it is not silently corrected. Every **percentage**
 takes a whole number or up to two decimals, with a point or a comma (`5`, `0.25`, `0,25`);
-its buttons step it by one percent (the top speed by ten). A setting with a **checkbox**
+its buttons step it by one percent (the top speed by ten, a trait weight by five). A setting with a **checkbox**
 shows its value only while the box is ticked, and only then does the value count; unticking
 keeps it for later. The **seed** is written
 as ten characters (digits and A-Z, the number in base 36); it can be typed in any case or
@@ -46,14 +55,18 @@ pasted (Cmd/Ctrl+V). Opening the setup from the main menu draws a new random see
 clock - the only thing the clock decides; a seed given with `--seed` is kept. The seed has
 no "less" and "more": one button with a die beside it draws another random seed.
 
-A **settings code** [built] is every line of the form as one base64 string. A box below the
+A **settings code** [built] is every line of the form as one base64 string. Codes are of
+version 3 (17 typed lines, the four trait weights last); codes of versions 1 and 2 are still
+read, and what they do not know stays standard. A box below the
 habitat takes it: click, paste (Cmd/Ctrl+V), Enter - and all settings are taken over at
 once. Each value passes the same check as a typed one; what is no code, or holds a value no
 experiment can have, is refused with a message and changes nothing. A habitat of the
 player's own travels by its name only: the code works where a habitat of that name is
 saved, and says which one is missing where it is not.
 The command-line flags (`game_app --help`) preset that screen, and define the experiment for
-headless runs; fecundity and mutation have no flags.
+headless runs; `--traits V,E,C,A` sets the four trait weights in percent (vitality,
+erraticism, community, aggression; `--traits 0,0,0,0` switches them all off). Fecundity and
+mutation have no flags.
 
 ## Menus [built]
 
@@ -127,11 +140,14 @@ solid only up to its worst generation; one extinction among them colours it red.
 
 **What an Evoly shows** [built]: it faces the way its active motor gene pushes, and keeps its
 last heading while it rests. It hatches from an egg, is amber while roaming and green in the
-refuge. Its build - slim, medium or stout - shows its vigor.
+refuge. Its build - slim, medium or stout - shows its vitality. An Evoly killed by another stays where it
+died, pale red and half see-through.
 
 **Click an Evoly** to inspect it [built]: its number, position, whether it is roaming or in
 the refuge (and since when), what it is doing right now (which gene is expressed, its heading
-and pace, whether an impediment slows it), its three traits and its whole motor programme.
+and pace, whether an impediment slows it), its energy in percent and its kills, its four
+traits and its whole motor programme. A dead Evoly says what killed it - the tar, or
+"Killed by another Evoly" - and since when.
 With ancestry recorded it also shows where the Evoly comes from: the founder of its line, how
 many generations the line is long, how many of those births mutated, and what its own birth
 changed (which genes, the temperament, or nothing: an exact copy). With the family tree kept,
@@ -142,6 +158,10 @@ The **overall state** is shown next to the counters [built]: for the living popu
 for the survivors of the last cull, the average and the lowest and highest value of every
 trait and of every motor gene - the range of genomes that made it. Where genomes differ in
 length, a gene's line says how many have it, and its numbers describe those only.
+
+Every gene row and every trait in the sidebar **explains itself in a tooltip** [built]: what
+the gene or trait does, and what its bar shows - one Evoly's own value, or the average of
+the living population with the green line of the last survivors below it.
 
 The counters [built]: generation of the current lineage, seconds lived of the lifespan, population, how many are in
 the refuge now, the last result, the **highest survivor count so far**, extinctions,
@@ -176,7 +196,9 @@ million generations run at the speed of a headless run.
 ### 3. Headless on the command line [built]
 
 `game_app --headless 10000` runs without any window, prints about twenty progress lines
-(generation number and survivors), then the summary: total deaths, extinctions, when total
+(generation number, survivors of how many, `killed N, tar N`, and the survivors' average
+vitality, aggression, community and erraticism), then the summary: total deaths with those
+killed by others and those in tar named, extinctions, when total
 adaptation was reached, achievements earned. `--until-adapted` stops as soon as every Evoly of a full
 population survives; the number is then the most generations to try. `--save file.revo`
 writes the experiment as a save file. Useful for long runs, for comparing settings in a script, and it is how the
@@ -191,18 +213,22 @@ integration tests exercise the whole stack.
 | 10 000 generations | 6 × 10⁹ | under a minute |
 
 **Several cores** [built]: generations cannot be parallelised (each needs the previous), but
-the Evolies of one generation can - they do not affect each other within a lifespan, so each
+the Evolies of one generation can **while nobody attacks anybody** (aggression counts 0 %) -
+they then do not affect each other within a lifespan, so each
 lives out its lifespan on whichever core picks it up, and the result is identical to the
-single-thread run on every machine. A generation with fewer than 40 000 Evoly-ticks left
+single-thread run on every machine. With attacks - the default - who touches whom depends on
+everybody, and a generation is stepped tick by tick on one core. A generation with fewer than 40 000 Evoly-ticks left
 (about 65 Evolies at 20 s) stays on one core: handing the work over would cost more than
 doing it. Measured on the development machine (10 cores), 300 generations on The Wall:
 100 Evolies 0.08 s (one core, measured with the earlier threshold of 250 000; with 40 000
 200 Evolies at 20 s run 2.7 times as fast on all cores, 100 Evolies 1.6 times), 1 000 Evolies 1.10 s -> 0.21 s, 5 000 Evolies 6.05 s -> 0.79 s.
 This applies to fast-forward and to headless runs; watching at 1x-100x steps tick by tick.
+The numbers above were measured before attacks existed; they hold for experiments in which
+aggression counts 0 %. Runs with attacks have not been timed for this table.
 
-Predation and crowding [M3] make Evolies affect each other. The budget stays; a spatial grid
-keeps contact checks near-linear, and the tick becomes two steps so several cores can still
-be used - see the [crowding plan](14-crowding-plan.md). *Replicate experiments* with different
+Attacks sort the Evolies outside the refuge from west to east each tick and compare
+neighbours within reach; there is no spatial grid yet. Crowding [planned M3] adds one, and
+the tick then becomes two steps so several cores can still be used - see the [crowding plan](14-crowding-plan.md). *Replicate experiments* with different
 seeds can always run side by side — see [measurement](07-measurement.md).
 
 ## Saving [built]
@@ -217,7 +243,8 @@ seeds can always run side by side — see [measurement](07-measurement.md).
   short header (kind of file, format number), then the data, compressed. Each kind has its
   own format number.
   Compact and fast, but tied to the exact layout of what is stored: any change to it makes
-  older files unreadable.
+  older files unreadable. Saved experiments are of format 5 (`SAVE_FORMAT`): the fourth
+  trait, energy, the state of fights and the trait weights changed the layout.
 - **Versioning**: the format number of a kind is raised with every such change to it. A file
   in another format is not migrated but **removed** when the game starts. Losing them on an
   update is accepted for now. Because the kinds count separately, a change to what a save

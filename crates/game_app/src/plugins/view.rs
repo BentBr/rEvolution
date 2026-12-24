@@ -18,7 +18,7 @@ use super::art::{Art, EVOLY_SIZE, Pose, depth, facing, turned};
 use super::hud;
 use super::menu::MenuRoot;
 use super::playback::Forward;
-use super::stage::{Insets, Layer, TAR, bar_height, framing, stage, to_world};
+use super::stage::{Insets, Layer, SLAIN, TAR, bar_height, framing, stage, to_world};
 use crate::lab::{Lab, Playback};
 use crate::shell::{Screen, Shell};
 
@@ -211,7 +211,7 @@ pub(crate) fn sync(
     let millis = time.elapsed().as_millis();
     for (_, marker, mut heading, mut transform, mut sprite) in &mut sprites {
         let Some(evoly) = generation.evolies().get(marker.0) else { continue };
-        let mired = evoly.is_mired();
+        let mired = evoly.is_dead();
         if !mired {
             let action = evoly.action(generation.tick(), generation.lifecycle(), habitat);
             if let Some(wanted) = facing(action.thrust) {
@@ -226,15 +226,17 @@ pub(crate) fn sync(
         transform.rotation = Quat::from_rotation_z(heading.0);
         transform.scale = Vec3::splat(if chosen { SELECTED_SCALE } else { 1.0 });
         if mired {
-            // Dead in the tar: the colour of the tar, in the pose it died in.
-            if sprite.color != TAR {
-                sprite.color = TAR;
+            // Dead: the colour of the tar or the pale red of the killed, in the pose it
+            // died in.
+            let shade = if evoly.is_slain() { SLAIN } else { TAR };
+            if sprite.color != shade {
+                sprite.color = shade;
             }
             continue;
         }
         let pose = Pose::at(generation.tick(), evoly.is_sheltered());
-        let vigor = evoly.genome().temperament().vigor.get();
-        let (image, atlas) = art.evoly(pose, vigor, millis, marker.0);
+        let vitality = evoly.genome().temperament().vitality.get();
+        let (image, atlas) = art.evoly(pose, vitality, millis, marker.0);
         sprite.image = image;
         sprite.texture_atlas = Some(atlas);
     }
@@ -247,9 +249,9 @@ fn hatch(commands: &mut Commands, art: &Art, lab: &Lab) {
         let action =
             evoly.action(generation.tick(), generation.lifecycle(), lab.experiment().habitat());
         let heading = facing(action.thrust).unwrap_or(0.0);
-        let vigor = evoly.genome().temperament().vigor.get();
+        let vitality = evoly.genome().temperament().vitality.get();
         let pose = Pose::at(generation.tick(), evoly.is_sheltered());
-        let (image, atlas) = art.evoly(pose, vigor, 0, index);
+        let (image, atlas) = art.evoly(pose, vitality, 0, index);
         let (x, y) = to_world(evoly.position());
         commands.spawn((
             EvolySprite(index),
@@ -258,7 +260,13 @@ fn hatch(commands: &mut Commands, art: &Art, lab: &Lab) {
                 image,
                 texture_atlas: Some(atlas),
                 custom_size: Some(Vec2::splat(EVOLY_SIZE)),
-                color: if evoly.is_mired() { TAR } else { Color::WHITE },
+                color: if evoly.is_slain() {
+                    SLAIN
+                } else if evoly.is_mired() {
+                    TAR
+                } else {
+                    Color::WHITE
+                },
                 ..default()
             },
             Transform::from_xyz(x, y, depth(Z_EVOLY, index))

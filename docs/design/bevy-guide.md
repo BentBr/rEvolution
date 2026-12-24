@@ -35,7 +35,7 @@ Below a thrust of 0.1 an Evoly rests: keep its last heading. `atan2` is fine in 
 
 | File | Cells of 128 px | Shows |
 |---|---|---|
-| `evoly/swim.png` | 8 × 3 | swimming; rows are slim, medium, stout by vigor |
+| `evoly/swim.png` | 8 × 3 | swimming; rows are slim, medium, stout by vitality |
 | `evoly/sheltered.png` | 8 × 3 | in the refuge |
 | `evoly/rest.png` | 8 × 3 | thrust below 0.1 |
 | `evoly/hatch.png` | 6 × 1 | the first 18 ticks of a life |

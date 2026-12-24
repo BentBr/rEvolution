@@ -40,6 +40,10 @@ pub(crate) fn value(config: &ExperimentConfig, field: Field, locale: Locale) -> 
         Field::DeletionChance => percent(reproduction.deletion),
         Field::TopSpeed => percent(config.motion.speed),
         Field::RefugeSlow => percent(1.0 - config.motion.refuge_pace),
+        Field::ImpactVitality => percent(config.traits.vitality),
+        Field::ImpactErraticism => percent(config.traits.erraticism),
+        Field::ImpactCommunity => percent(config.traits.community),
+        Field::ImpactAggression => percent(config.traits.aggression),
     }
 }
 
@@ -72,7 +76,7 @@ impl Shell {
 #[cfg(test)]
 mod tests {
     use domain_experiment::Motion;
-    use domain_genetics::{Burst, Growth, LocusCount, MutationConfig};
+    use domain_genetics::{Burst, Growth, LocusCount, MutationConfig, TraitImpact};
     use domain_habitat::HabitatId;
     use domain_selection::Reproduction;
 
@@ -92,6 +96,13 @@ mod tests {
                 mutation: MutationConfig { rate: 0.12, step: 0.0725 },
                 growth: Growth { chance: 0.03, limit: LocusCount::new(40), burst: Burst::UpTo(3) },
                 deletion: 0.005,
+                erraticism: 0.3,
+            },
+            traits: TraitImpact {
+                vitality: 0.8,
+                erraticism: 0.3,
+                community: 0.055,
+                aggression: 0.0,
             },
             motion: Motion { speed: 2.5, refuge_pace: 0.4 },
             ..ExperimentConfig::default()
@@ -112,6 +123,10 @@ mod tests {
         assert_eq!(read(Field::DeletionChance), "0.5", "half a percent");
         assert_eq!(read(Field::TopSpeed), "250", "of the standard pace");
         assert_eq!(read(Field::RefugeSlow), "60", "what is given up, not what is left");
+        assert_eq!(read(Field::ImpactVitality), "80", "how much vitality counts");
+        assert_eq!(read(Field::ImpactErraticism), "30", "erraticism");
+        assert_eq!(read(Field::ImpactCommunity), "5.5", "community");
+        assert_eq!(read(Field::ImpactAggression), "0", "aggression: off");
         for field in Field::ALL {
             assert!(!read(field).is_empty(), "{field:?} has a value");
         }

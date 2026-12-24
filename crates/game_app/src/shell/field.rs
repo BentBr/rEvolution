@@ -22,6 +22,10 @@ pub(crate) enum Field {
     DeletionChance,
     TopSpeed,
     RefugeSlow,
+    ImpactVitality,
+    ImpactErraticism,
+    ImpactCommunity,
+    ImpactAggression,
 }
 
 /// Something of the form that is on or off. While it is off, the line it belongs
@@ -44,9 +48,17 @@ impl Switch {
 }
 
 impl Field {
+    /// How much each trait counts, in the order the setup shows them.
+    pub(crate) const IMPACTS: [Self; 4] = [
+        Self::ImpactVitality,
+        Self::ImpactErraticism,
+        Self::ImpactCommunity,
+        Self::ImpactAggression,
+    ];
+
     /// Every line, in the order of the enum. Only the tests need the whole list.
     #[cfg(test)]
-    pub(crate) const ALL: [Self; 16] = [
+    pub(crate) const ALL: [Self; 20] = [
         Self::Habitat,
         Self::Seed,
         Self::Founders,
@@ -63,6 +75,10 @@ impl Field {
         Self::DeletionChance,
         Self::TopSpeed,
         Self::RefugeSlow,
+        Self::ImpactVitality,
+        Self::ImpactErraticism,
+        Self::ImpactCommunity,
+        Self::ImpactAggression,
     ];
 
     /// What switches this line on and off, if anything does.
@@ -92,6 +108,10 @@ impl Field {
             Self::DeletionChance => Msg::FieldDeletionChance,
             Self::TopSpeed => Msg::FieldTopSpeed,
             Self::RefugeSlow => Msg::FieldRefugeSlow,
+            Self::ImpactVitality => Msg::FieldImpactVitality,
+            Self::ImpactErraticism => Msg::FieldImpactErraticism,
+            Self::ImpactCommunity => Msg::FieldImpactCommunity,
+            Self::ImpactAggression => Msg::FieldImpactAggression,
         }
     }
 }
@@ -116,6 +136,10 @@ impl Field {
             Self::DeletionChance => Msg::HintDeletionChance,
             Self::TopSpeed => Msg::HintTopSpeed,
             Self::RefugeSlow => Msg::HintRefugeSlow,
+            Self::ImpactVitality => Msg::HintImpactVitality,
+            Self::ImpactErraticism => Msg::HintImpactErraticism,
+            Self::ImpactCommunity => Msg::HintImpactCommunity,
+            Self::ImpactAggression => Msg::HintImpactAggression,
         }
     }
 }

@@ -17,6 +17,10 @@ pub(crate) const fn is_share(field: Field) -> bool {
             | Field::DeletionChance
             | Field::TopSpeed
             | Field::RefugeSlow
+            | Field::ImpactVitality
+            | Field::ImpactErraticism
+            | Field::ImpactCommunity
+            | Field::ImpactAggression
     )
 }
 
@@ -75,7 +79,11 @@ impl SetupForm {
             Field::GrowthChance
             | Field::MutationRate
             | Field::DeletionChance
-            | Field::RefugeSlow => Some((0, 10_000)),
+            | Field::RefugeSlow
+            | Field::ImpactVitality
+            | Field::ImpactErraticism
+            | Field::ImpactCommunity
+            | Field::ImpactAggression => Some((0, 10_000)),
             Field::Lifespan => Some((5, 120)),
             Field::MutationStep => Some((0, 5_000)),
             // A quarter of the standard pace to four times it.
@@ -103,6 +111,10 @@ impl SetupForm {
             Field::DeletionChance => Some(self.loss),
             Field::TopSpeed => Some(self.speed),
             Field::RefugeSlow => Some(self.slow),
+            Field::ImpactVitality => Some(self.traits[0]),
+            Field::ImpactErraticism => Some(self.traits[1]),
+            Field::ImpactCommunity => Some(self.traits[2]),
+            Field::ImpactAggression => Some(self.traits[3]),
             Field::Habitat | Field::Seed | Field::GrowthBurst | Field::Ancestry => None,
         }
     }
@@ -135,6 +147,10 @@ impl SetupForm {
             Field::DeletionChance => self.loss = value,
             Field::TopSpeed => self.speed = value,
             Field::RefugeSlow => self.slow = value,
+            Field::ImpactVitality => self.traits[0] = value,
+            Field::ImpactErraticism => self.traits[1] = value,
+            Field::ImpactCommunity => self.traits[2] = value,
+            Field::ImpactAggression => self.traits[3] = value,
             Field::Habitat | Field::Seed | Field::GrowthBurst | Field::Ancestry => {}
         }
     }

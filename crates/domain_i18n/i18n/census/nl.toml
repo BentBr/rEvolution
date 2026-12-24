@@ -2,11 +2,20 @@
 # The keys are the `Msg` variants of this area in snake_case (`messages.rs`).
 # {0}, {1}, ... are filled in by the game; every language uses the same ones.
 
-trait_vigor = "vitaliteit"
 trait_aggression = "agressie"
-trait_altruism = "altruïsme"
 locus_carriers = " ({0} van {1} hebben het)"
 side_population = "Populatie nu"
 side_legend = "Balken: de levenden, gemiddeld. Groene lijn: overlevenden van de vorige generatie."
 gene_name = "Gen {0}"
 gene_share = "{0}% van het leven"
+trait_vitality = "vitaliteit"
+trait_community = "gemeenschapszin"
+trait_erraticism = "grilligheid"
+hint_vitality = "Vitaliteit: snelheid en kracht. Een vitale Evoly is sneller, houdt het langer vol in teer en wint gevechten - en verbrandt zijn energie eerder."
+hint_aggression = "Agressie: hoe snel hij een Evoly aanvalt die hij aanraakt. De sterkste van de twee wint; wie een geslaagde aanval verliest, is dood."
+hint_community = "Gemeenschapszin: hoezeer hij het met anderen houdt. Hij valt minder aan, en wie dichtbij gemeenschapszin heeft, verdedigt hem."
+hint_erraticism = "Grilligheid: hoe abrupt zijn koers mag veranderen van het ene motorgen naar het volgende, en hoe ver de mutaties van zijn kinderen reiken."
+hint_trait_one = "De balk toont de eigen, geërfde waarde van deze Evoly, van 0 tot 1."
+hint_trait_all = "De balk toont het gemiddelde van alle levende Evolies, van 0 tot 1. De groene lijn eronder is het gemiddelde van de overlevenden van de vorige generatie: waar die van de balk afwijkt, heeft de selectie gekozen."
+hint_gene = "Een motorgen stuurt de Evoly gedurende het aangegeven deel van zijn leven. De vier balken zijn zijn aandrijvingen naar west, oost, noord en zuid; tegengestelde heffen elkaar op."
+hint_gene_all = "De balken tonen het gemiddelde van alle levende Evolies, de groene lijnen eronder dat van de overlevenden van de vorige generatie."

@@ -26,7 +26,7 @@ are used identically in code, UI and docs. The middle column maps the original w
 | **Refuge** | finishing zone | The only place that survives the cull. (Biology: *refugium* — an area where a population survives a period of hostile conditions.) |
 | **Barrier** | obstacle | Solid ground Evolies cannot cross. |
 | **Impediment** | slow zone | Ground Evolies can cross, but only slowly. |
-| **Tar pit** | — | An impediment that also kills: an Evoly that has spent 2 seconds of its life in tar pits dies there. It is **mired**. |
+| **Tar pit** | — | An impediment that also kills: an Evoly that has spent 2 seconds of its life in tar pits dies there (1 second the least vital, 3 the most, where vitality counts). It is **mired**. |
 | **Habitat creator** | — | The editor in which habitats are drawn with the mouse. |
 | **Cull** | time runs out | The moment the lifespan ends: everyone outside the refuge dies. This is the *selection event*. |
 
@@ -43,10 +43,13 @@ are used identically in code, UI and docs. The middle column maps the original w
 | **Drive** (west, east, north, south) | run left / right / bottom / top | How hard the gene pushes in one direction. Opposed drives cancel, so direction *and* pace come from the same four alleles. |
 | **Span** | x seconds | The share of the lifespan a motor gene is active for. |
 | **Motor programme** | — | All motor genes in order: the Evoly's complete behaviour. |
-| **Temperament** | strength, aggressiveness, cooperativeness | The three scalar traits below. |
-| **Vigor** | strength | Body strength. Wins fights; a heavier body moves slower. |
+| **Temperament** | strength, aggressiveness, cooperativeness | The four scalar traits below. |
+| **Vitality** | strength | Speed and strength: a vital Evoly is faster, lasts longer in tar and wins fights - and burns its energy sooner. |
 | **Aggression** | aggressiveness | Readiness to attack an Evoly it touches. |
-| **Altruism** | cooperativeness | Readiness to defend neighbours at its own cost. |
+| **Community** | cooperativeness | How much it holds with others: it attacks less, and the community-minded nearby defend it. |
+| **Erraticism** | — | How sharply its course may change from one motor gene to the next, and how far its children's mutations reach. |
+| **Trait weight** | — | How much a trait counts in an experiment, 0-100 %. At 0 the trait is inherited but does nothing. |
+| **Energy** | — | An Evoly's reserve in one lifespan, from 1 at birth to 0: spent by moving, regained by holding back and by a kill. With none left it cannot move. Not inherited. |
 | **Genotype / phenotype** | — | Genotype = the genome. Phenotype = what actually happens when that genome lives a life in a habitat, from a particular birth place. |
 
 ## Change and selection
@@ -57,10 +60,10 @@ are used identically in code, UI and docs. The middle column maps the original w
 | **Mutation rate** | — | Probability that any single allele mutates in a copy. |
 | **Mutation step** | not too much too fast | Typical size of one shift (standard deviation, in allele units). |
 | **Environmental variance** | spawn location | Why identical genomes fare differently: each Evoly is born at a random spot in the nursery. |
-| **Selection** | survives / dies | Differential survival. Here: the cull, plus predation. |
+| **Selection** | survives / dies | Differential survival. Here: the cull, plus the deaths before it - in tar pits and by other Evolies. |
 | **Survivor** | — | An Evoly inside the refuge at the cull. |
 | **Perished** | the rest dies | Outside the refuge at the cull. |
-| **Eaten** | eaten evolies die | Killed by another Evoly during the lifespan. |
+| **Slain** (counted as `eaten`) | eaten evolies die | Killed by another Evoly during the lifespan. The window says "killed by another Evoly"; the generation record counts it in its field `eaten`. |
 | **Fitness** | superior skill set | Reproductive success. Among survivors: earlier arrival in the refuge ranks fitter. |
 | **Founders** | always 100 at start | The random population of generation 1. |
 | **Carrying capacity (K)** | max, configurable (default 100) | The largest population the habitat supports. |
@@ -85,7 +88,7 @@ are used identically in code, UI and docs. The middle column maps the original w
 
 - Prefer the established biological term; if it would mislead, pick a plain word instead
   ("barrier", not a strained metaphor).
-- **Fitness is not strength.** Never use "fitness" for vigor or speed.
+- **Fitness is not strength.** Never use "fitness" for vitality or speed.
 - Compass words (west/east/north/south), never left/right/up/down: the habitat has a map, not a screen.
 - One term, one meaning. "Run" is retired; it is a *generation*.
 
@@ -104,7 +107,7 @@ The fixed German terms:
 | tar pit | Teergrube |
 | founders | Gründer |
 | carrying capacity | Kapazität |
-| vigor / aggression / altruism | Vitalität / Aggression / Altruismus |
+| vitality / aggression / community / erraticism | Vitalität / Aggression / Gemeinsinn / Sprunghaftigkeit |
 | extinction | Aussterben |
 | total adaptation | vollständige Anpassung |
 

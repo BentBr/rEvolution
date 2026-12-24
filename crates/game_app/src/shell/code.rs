@@ -14,12 +14,14 @@ use super::form::{BURSTS, SetupForm};
 use super::overview;
 
 /// The first part of every code: how the rest is to be read.
-const VERSION: &str = "2";
-/// How many of the [`TYPED`] lines a code of the first kind holds. It is still read.
-const TYPED_BEFORE: usize = 10;
+const VERSION: &str = "3";
+/// How many of the [`TYPED`] lines the codes of the first and the second kind hold.
+/// They are still read; what they do not know stays standard.
+const TYPED_FIRST: usize = 10;
+const TYPED_SECOND: usize = 13;
 /// The lines of the form that are written as they are typed, in the code's order.
 /// A percentage is written with a comma: the point parts the lines.
-const TYPED: [Field; 13] = [
+const TYPED: [Field; 17] = [
     Field::Seed,
     Field::Founders,
     Field::Capacity,
@@ -33,6 +35,10 @@ const TYPED: [Field; 13] = [
     Field::DeletionChance,
     Field::TopSpeed,
     Field::RefugeSlow,
+    Field::ImpactVitality,
+    Field::ImpactErraticism,
+    Field::ImpactCommunity,
+    Field::ImpactAggression,
 ];
 const ANCESTRIES: [AncestryRecord; 3] =
     [AncestryRecord::Off, AncestryRecord::Note, AncestryRecord::Tree];
@@ -119,7 +125,8 @@ pub(crate) fn form(code: &str, customs: &[SavedHabitat]) -> Result<SetupForm, Ba
     let mut parts = plain.splitn(TYPED.len().saturating_add(4), '.');
     let lines = match parts.next() {
         Some(VERSION) => TYPED.len(),
-        Some("1") => TYPED_BEFORE,
+        Some("2") => TYPED_SECOND,
+        Some("1") => TYPED_FIRST,
         _ => return Err(BadCode::Unreadable),
     };
     let mut form = SetupForm::from_config(&ExperimentConfig::default());
@@ -149,7 +156,7 @@ pub(crate) fn form(code: &str, customs: &[SavedHabitat]) -> Result<SetupForm, Ba
 #[cfg(test)]
 mod tests {
     use domain_experiment::Motion;
-    use domain_genetics::{Burst, Growth, LocusCount, MutationConfig};
+    use domain_genetics::{Burst, Growth, LocusCount, MutationConfig, TraitImpact};
     use domain_habitat::HabitatDraft;
     use domain_selection::Reproduction;
 
@@ -168,6 +175,13 @@ mod tests {
                 mutation: MutationConfig { rate: 0.12, step: 0.07 },
                 growth: Growth { chance: 0.03, limit: LocusCount::new(40), burst: Burst::UpTo(3) },
                 deletion: 0.0025,
+                erraticism: 0.5,
+            },
+            traits: TraitImpact {
+                vitality: 0.9,
+                erraticism: 0.5,
+                community: 0.125,
+                aggression: 0.0,
             },
             ancestry: AncestryRecord::Tree,
             motion: Motion { speed: 1.5, refuge_pace: 0.25 },
@@ -255,9 +269,21 @@ mod tests {
         assert!((config.reproduction.mutation.step - 0.07).abs() < 1e-6, "whole percent then");
         assert_eq!(config.motion, Motion::default(), "what it did not know stays standard");
         assert!(config.reproduction.deletion.abs() < f32::EPSILON, "and off");
+        assert_eq!(config.traits, TraitImpact::FULL, "the traits count fully, as in a new form");
+        // The second kind knew gene loss, top speed and the slow refuge, not the traits.
+        let second = base64(b"2.00000000A1.40.300.3.6.40.3.25.12.7.0,5.150.25.3.2.p3");
+        let later = form(&second, &[]).expect("a code of the second kind").config(&[]);
+        assert!((later.reproduction.deletion - 0.005).abs() < 1e-6, "its gene loss");
+        assert!((later.motion.speed - 1.5).abs() < 1e-6, "its top speed");
+        assert!((later.motion.refuge_pace - 0.75).abs() < 1e-6, "its slow refuge");
+        assert_eq!(later.traits, TraitImpact::FULL, "and the traits as in a new form");
+        assert!((later.reproduction.erraticism - 1.0).abs() < 1e-6, "for mutation too");
         let new = code(&tuned());
         let plain = String::from_utf8(bytes(&new).unwrap()).unwrap();
-        assert!(plain.starts_with("2."), "a new code says so: {plain}");
-        assert!(plain.contains(".0,25.150.75."), "decimals with a comma, the point parts: {plain}");
+        assert!(plain.starts_with("3."), "a new code says so: {plain}");
+        assert!(
+            plain.contains(".0,25.150.75.90.50.12,5.0."),
+            "decimals with a comma, the point parts: {plain}"
+        );
     }
 }

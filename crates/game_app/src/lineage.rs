@@ -121,7 +121,7 @@ mod tests {
         let mut motor = parent.motor().to_vec();
         motor[1].east = Allele::new(motor[1].east.get() / 2.0 + 0.3);
         let mut temperament = parent.temperament();
-        temperament.vigor = Allele::new(temperament.vigor.get() / 2.0 + 0.3);
+        temperament.vitality = Allele::new(temperament.vitality.get() / 2.0 + 0.3);
         let child = Genome::new(motor, temperament);
         let note = Ancestry::founder(17).child(&parent, &child);
         assert_eq!(

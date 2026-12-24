@@ -140,10 +140,10 @@ pub(crate) fn turned(current: f32, wanted: f32, most: f32) -> f32 {
 }
 
 /// The sheet row for a body build: slim, medium or stout.
-fn build_row(vigor: f32) -> usize {
-    if vigor < 0.34 {
+fn build_row(vitality: f32) -> usize {
+    if vitality < 0.34 {
         0
-    } else if vigor < 0.67 {
+    } else if vitality < 0.67 {
         1
     } else {
         2
@@ -163,11 +163,11 @@ impl Art {
     pub(crate) fn evoly(
         &self,
         pose: Pose,
-        vigor: f32,
+        vitality: f32,
         millis: u128,
         offset: usize,
     ) -> (Handle<Image>, TextureAtlas) {
-        let row = build_row(vigor).saturating_mul(FRAMES);
+        let row = build_row(vitality).saturating_mul(FRAMES);
         let adult = |index: usize| TextureAtlas {
             layout: self.adult.clone(),
             index: row.saturating_add(index),

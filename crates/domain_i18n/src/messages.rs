@@ -88,6 +88,9 @@ messages! {
         HabitatChicaneTake, HabitatOwn, SetupTypeHint, FieldOutOfRange, SeedInvalid,
         FieldDeletionChance, HintDeletionChance, CheckDeletion, FieldTopSpeed, HintTopSpeed,
         CheckRefugeSlow, FieldRefugeSlow, HintRefugeSlow, GroupMotion,
+        FieldImpactVitality, FieldImpactErraticism, FieldImpactCommunity,
+        FieldImpactAggression, HintImpactVitality, HintImpactErraticism, HintImpactCommunity,
+        HintImpactAggression, GroupTraits,
         SettingsCode, SettingsCodeHint, CodeInvalid, CodeHabitat,
     ];
     "saves" => [
@@ -117,15 +120,16 @@ messages! {
         ControlSkip, ControlStop, ControlSettings,
     ];
     "census" => [
-        TraitVigor, TraitAggression,
-        TraitAltruism, LocusCarriers, SidePopulation, SideLegend, GeneName, GeneShare,
+        TraitVitality, TraitAggression, TraitCommunity, TraitErraticism, HintVitality,
+        HintAggression, HintCommunity, HintErraticism, HintTraitOne, HintTraitAll, HintGene,
+        HintGeneAll, LocusCarriers, SidePopulation, SideLegend, GeneName, GeneShare,
     ];
     "inspector" => [
         InspectHint, InspectTitle,         InspectImpeded, InspectFounder, InspectLineage, InspectBirthCopy,
         InspectBirthChanged, InspectChangedGene, InspectChangedTemperament,
         InspectGained, InspectLost, InspectAncestorsHint, InspectAncestor, InspectAncestorCopies, GeneActive, StateRefuge, StateRoaming, StateMired, StateSince,
         StateHeading, FamilyLine, HeadingRest, HeadingN, HeadingNE, HeadingE,
-        HeadingSE, HeadingS, HeadingSW, HeadingW, HeadingNW,
+        HeadingSE, HeadingS, HeadingSW, HeadingW, HeadingNW, StateSlain, InspectEnergy,
     ];
     "fast_forward" => [
         FastTitle, FastGeneration, FastReached, FastTitleCounted, FastDone,

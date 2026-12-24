@@ -2,11 +2,20 @@
 # The keys are the `Msg` variants of this area in snake_case (`messages.rs`).
 # {0}, {1}, ... are filled in by the game; every language uses the same ones.
 
-trait_vigor = "Vitalität"
 trait_aggression = "Aggression"
-trait_altruism = "Altruismus"
 locus_carriers = " ({0} von {1} haben es)"
 side_population = "Population jetzt"
 side_legend = "Balken: die Lebenden im Mittel. Grüne Linie: Überlebende der letzten Generation."
 gene_name = "Gen {0}"
 gene_share = "{0}% des Lebens"
+trait_vitality = "Vitalität"
+trait_community = "Gemeinsinn"
+trait_erraticism = "Sprunghaftigkeit"
+hint_vitality = "Vitalität: Tempo und Stärke. Ein vitales Evoly ist schneller, hält im Teer länger durch und gewinnt Kämpfe - und verbrennt seine Energie früher."
+hint_aggression = "Aggression: wie bereitwillig es ein Evoly angreift, das es berührt. Das stärkere der beiden gewinnt; wer einem gelungenen Angriff unterliegt, ist tot."
+hint_community = "Gemeinsinn: wie sehr es zu anderen hält. Es greift seltener an, und wer in der Nähe Gemeinsinn hat, verteidigt es."
+hint_erraticism = "Sprunghaftigkeit: wie abrupt sein Kurs von einem Motor-Gen zum nächsten wechseln darf und wie weit die Mutationen seiner Kinder reichen."
+hint_trait_one = "Der Balken zeigt den eigenen, geerbten Wert dieses Evolys, von 0 bis 1."
+hint_trait_all = "Der Balken zeigt den Durchschnitt aller lebenden Evolies, von 0 bis 1. Die grüne Linie darunter ist der Durchschnitt der Überlebenden der letzten Generation: Wo sie vom Balken abweicht, hat die Auslese gewählt."
+hint_gene = "Ein Motor-Gen steuert das Evoly für den angegebenen Teil seines Lebens. Die vier Balken sind seine Antriebe nach Westen, Osten, Norden und Süden; entgegengesetzte heben sich auf."
+hint_gene_all = "Die Balken zeigen den Durchschnitt aller lebenden Evolies, die grünen Linien darunter den der Überlebenden der letzten Generation."

@@ -3,7 +3,7 @@
 use std::path::PathBuf;
 
 use domain_experiment::{ExperimentConfig, seed_from_text};
-use domain_genetics::LocusCount;
+use domain_genetics::{LocusCount, TraitImpact};
 use domain_habitat::HabitatId;
 use domain_i18n::Locale;
 
@@ -24,6 +24,8 @@ New experiment form there, and define the experiment for --headless.
   --lifespan <SECS>  length of one generation in seconds (default 20)
   --capacity <N>     carrying capacity: the largest population (default 100)
   --founders <N>     size of the founder population (default 100)
+  --traits <V,E,C,A> how much vitality, erraticism, community and aggression count, each
+                     0-100 percent (default 100,100,100,100); 0,0,0,0 switches them off
 
   --headless <N>     simulate N generations without a window, print the chronicle
   --until-adapted    (headless) stop as soon as every Evoly of a full population survives;
@@ -91,6 +93,22 @@ fn number<T: std::str::FromStr>(flag: &str, value: Option<String>) -> Result<T, 
     text.parse().map_err(|_| format!("{flag}: '{text}' is not a valid number"))
 }
 
+/// Four percentages from 0 to 100, separated by commas: how much vitality,
+/// erraticism, community and aggression count.
+fn trait_impact(text: &str) -> Option<TraitImpact> {
+    let shares = text
+        .split(',')
+        .map(|part| part.trim().parse::<f32>().ok().filter(|share| (0.0..=100.0).contains(share)))
+        .collect::<Option<Vec<f32>>>()?;
+    let [vitality, erraticism, community, aggression] = <[f32; 4]>::try_from(shares).ok()?;
+    Some(TraitImpact {
+        vitality: vitality / 100.0,
+        erraticism: erraticism / 100.0,
+        community: community / 100.0,
+        aggression: aggression / 100.0,
+    })
+}
+
 /// Parses the arguments after the program name.
 pub(crate) fn parse(mut args: impl Iterator<Item = String>) -> Result<Options, String> {
     let mut options = Options {
@@ -131,6 +149,16 @@ pub(crate) fn parse(mut args: impl Iterator<Item = String>) -> Result<Options, S
                 options.config.reproduction.carrying_capacity = number(&flag, args.next())?;
             }
             "--founders" => options.config.founders = number(&flag, args.next())?,
+            "--traits" => {
+                let text = args.next().ok_or("--traits needs a value")?;
+                let traits = trait_impact(&text).ok_or_else(|| {
+                    format!(
+                        "--traits: '{text}' is not four numbers from 0 to 100, like 100,50,0,25"
+                    )
+                })?;
+                options.config.traits = traits;
+                options.config.reproduction.erraticism = traits.erraticism;
+            }
             "--habitat" => {
                 let slug = args.next().ok_or("--habitat needs a value")?;
                 options.config.habitat = HabitatId::from_slug(&slug)
@@ -208,6 +236,27 @@ mod tests {
         assert_eq!(options.config.lifespan_seconds, 30, "lifespan");
         assert_eq!(options.config.reproduction.carrying_capacity, 250, "capacity");
         assert_eq!(options.config.founders, 50, "founders");
+    }
+
+    #[test]
+    fn traits_takes_four_percentages() {
+        let options = parse_str(&["--traits", "100, 50,0,12.5"]).unwrap();
+        let traits = options.config.traits;
+        assert!((traits.vitality - 1.0).abs() < f32::EPSILON, "vitality");
+        assert!((traits.erraticism - 0.5).abs() < f32::EPSILON, "erraticism");
+        assert!(traits.community.abs() < f32::EPSILON, "community");
+        assert!((traits.aggression - 0.125).abs() < f32::EPSILON, "aggression");
+        assert!(
+            (options.config.reproduction.erraticism - 0.5).abs() < f32::EPSILON,
+            "erraticism also counts for mutation"
+        );
+        for wrong in ["1,2,3", "1,2,3,4,5", "1,2,3,101", "-1,2,3,4", "a,b,c,d", ""] {
+            assert!(
+                parse_str(&["--traits", wrong]).unwrap_err().starts_with("--traits: "),
+                "'{wrong}' is refused"
+            );
+        }
+        assert_eq!(parse_str(&["--traits"]).unwrap_err(), "--traits needs a value", "no value");
     }
 
     #[test]

@@ -50,7 +50,7 @@ cargo test -p <crate>                                # one crate
 | `domain_prng` | seeded, platform-independent random stream (pure) |
 | `domain_genetics` | alleles, genes, genomes, mutation (pure) |
 | `domain_habitat` | bounds, nursery, refuge, barriers, impediments, movement, presets, creator draft (pure) |
-| `domain_simulation` | one generation tick by tick, the cull (pure) |
+| `domain_simulation` | one generation tick by tick, energy, fights, the cull (pure) |
 | `domain_selection` | survivors -> next population (pure) |
 | `domain_chronicle` | per-generation records, long-run measurements (pure) |
 | `domain_achievements` | achievement ids and unlock rules (pure) |
@@ -97,7 +97,7 @@ skill - not a new module somewhere convenient.
   gets a test that fails without it; every assertion carries a message. Never weaken, skip or
   delete a test to get green.
 - **Vocabulary** is fixed in `docs/concept/02-glossary.md`: generation (not run), habitat,
-  nursery, refuge, cull, locus, allele, vigor/aggression/altruism, compass directions. Fitness
+  nursery, refuge, cull, locus, allele, vitality/aggression/community/erraticism, compass directions. Fitness
   never means strength.
 - File size: source soft 300 / hard 500 lines (test module excluded).
 - Paths quoted in backticks in this file, the skills, agents and docs must exist (arch_tests).

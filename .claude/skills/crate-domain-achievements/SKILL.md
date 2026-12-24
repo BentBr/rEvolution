@@ -24,7 +24,7 @@ in `crates/domain_achievements/src/lib.rs`, `AchievementId` with its titles in
   experiments that reached total adaptation, seconds of simulating without a pause.
   *Tree of Life* is earned when every other variant of `ALL` is unlocked or earned now.
 
-Not built, so without a variant: *Red in Tooth and Claw* (waits for predation) and
+Not built, so without a variant: *Red in Tooth and Claw* (planned M3; the record's `eaten` it needs is now filled) and
 *Panspermia* (waits for Steam).
 
 ## Design rule

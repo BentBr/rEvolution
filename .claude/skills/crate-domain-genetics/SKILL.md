@@ -13,8 +13,9 @@ Heredity: what an Evoly inherits and how copies differ. Depends on `domain_math`
 | File | Responsibility |
 |---|---|
 | `crates/domain_genetics/src/allele.rs` | `Allele`: a value clamped to `0..=1`; `NaN` becomes `0.5`. |
-| `crates/domain_genetics/src/genome.rs` | `MotorGene` (4 drives + span), `Temperament` (vigor, aggression, altruism), `Genome`, `LocusCount` (1..=100, `LocusCount::MAX`). |
-| `crates/domain_genetics/src/mutation.rs` | `MutationConfig { rate, step }` and the per-allele copy operator. |
+| `crates/domain_genetics/src/genome.rs` | `MotorGene` (4 drives + span), `Temperament` (vitality, aggression, community, erraticism; `Temperament::CALM`), `Genome` (`course_at(index, turn)`: the thrust a gene leaves an Evoly with when its course may turn by `turn` per gene and axis), `LocusCount` (1..=100, `LocusCount::MAX`). |
+| `crates/domain_genetics/src/impact.rs` | `TraitImpact { vitality, erraticism, community, aggression }`: the weight of each trait in an experiment, `0.0..=1.0`; `NONE`, `FULL` (the default), `clamped`. At 0 a trait is inherited but does nothing. |
+| `crates/domain_genetics/src/mutation.rs` | `MutationConfig { rate, step }`, `of_parent(erraticism, impact)` (the step scaled by `1 + impact * (erraticism - 0.5)`: 0.5x for a calm parent to 1.5x for an erratic one at full impact) and the per-allele copy operator. |
 | `crates/domain_genetics/src/lib.rs` | Re-exports. |
 
 ## Deletion
@@ -56,12 +57,13 @@ one length (`domain_census` counts `carriers` per locus).
 - `mutated` preserves the locus count. Structural mutation (roadmap M6) will be a separate,
   explicit operation - do not sneak length changes into `mutated`.
 - Mutation draws from the `Prng` in a fixed order (motor genes in order: west, east, north,
-  south, span; then vigor, aggression, altruism). Reordering changes every seed's history.
+  south, span; then vitality, aggression, community, erraticism). Reordering changes every seed's history.
 
 ## Adding a trait
 
 1. Add the `Allele` field to `Temperament` (or a new chromosome struct).
 2. Extend `random` and `copied` - the struct literal makes the compiler point at both.
 3. Test: random is in range, `NONE` clones it, rate 1 changes it.
-4. Give it an *effect* in `crate-domain-simulation`; an allele without effect is noise.
+4. Give it an *effect* in `crate-domain-simulation`, and a weight in `TraitImpact` so an
+   experiment can switch it off; an allele without effect is noise.
 5. Update `docs/concept/03-evoly.md` and the glossary.

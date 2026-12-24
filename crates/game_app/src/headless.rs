@@ -12,9 +12,16 @@ const PROGRESS_LINES: u32 = 20;
 
 fn summarize(experiment: &Experiment, out: &mut impl Write) -> io::Result<()> {
     let chronicle = experiment.chronicle();
+    let (killed, mired) =
+        chronicle.records().iter().fold((0_u64, 0_u64), |(killed, mired), record| {
+            (
+                killed.saturating_add(u64::from(record.eaten)),
+                mired.saturating_add(u64::from(record.mired)),
+            )
+        });
     writeln!(
         out,
-        "total deaths: {} | extinctions: {}",
+        "total deaths: {} (killed by others {killed}, in tar {mired}) | extinctions: {}",
         chronicle.total_deaths(),
         chronicle.extinctions()
     )?;
@@ -32,6 +39,19 @@ fn summarize(experiment: &Experiment, out: &mut impl Write) -> io::Result<()> {
         "achievements: {}",
         if titles.is_empty() { "-".to_owned() } else { titles.join(", ") }
     )
+}
+
+/// The average temperament of the survivors of the last generation, for a progress line.
+fn temperament(experiment: &Experiment) -> String {
+    experiment.survivor_census().map_or_default(|census| {
+        format!(
+            " | vitality {:.2}, aggression {:.2}, community {:.2}, erraticism {:.2}",
+            census.vitality.mean,
+            census.aggression.mean,
+            census.community.mean,
+            census.erraticism.mean
+        )
+    })
 }
 
 /// How long a headless run goes on.
@@ -73,8 +93,13 @@ pub(crate) fn run(
         {
             writeln!(
                 out,
-                "generation {:>6}: {:>5} of {:>5} survived",
-                record.generation, record.survivors, record.population
+                "generation {:>6}: {:>5} of {:>5} survived | killed {:>4}, tar {:>4}{}",
+                record.generation,
+                record.survivors,
+                record.population,
+                record.eaten,
+                record.mired,
+                temperament(&experiment)
             )?;
         }
         if adapted {
@@ -129,7 +154,18 @@ mod tests {
         assert_eq!(lines.len(), 7, "header + 3 generations + 3 summary lines:\n{text}");
         assert_eq!(lines[0], "habitat Open Plain | seed 0000000001 | for 3 generations", "header");
         assert!(lines[1].starts_with("generation      1:"), "first generation line: {}", lines[1]);
+        assert!(lines[1].contains(" survived | killed "), "with the causes: {}", lines[1]);
+        assert!(lines[1].contains(", tar "), "tar among them: {}", lines[1]);
+        assert!(
+            lines
+                .iter()
+                .take(4)
+                .skip(1)
+                .any(|line| line.contains(" | vitality 0.") && line.contains(", erraticism ")),
+            "where somebody survived, their average temperament:\n{text}"
+        );
         assert!(lines[4].starts_with("total deaths: "), "death summary: {}", lines[4]);
+        assert!(lines[4].contains("(killed by others "), "by cause: {}", lines[4]);
         assert!(lines[5].starts_with("total adaptation"), "adaptation summary: {}", lines[5]);
         assert!(lines[6].starts_with("achievements: Abiogenesis"), "achievements: {}", lines[6]);
     }
@@ -185,8 +221,12 @@ mod tests {
 
     #[test]
     fn a_run_until_adapted_stops_at_the_first_generation_all_survive() {
+        // Without the temperament at work the open plain is adapted to within a few
+        // dozen generations; with it, it takes thousands or does not happen.
         let config = ExperimentConfig {
             habitat: HabitatId::OpenPlain.into(),
+            traits: domain_genetics::TraitImpact::NONE,
+            reproduction: Reproduction { erraticism: 0.0, ..Reproduction::default() },
             ..ExperimentConfig::default()
         };
         let mut buffer = Vec::new();

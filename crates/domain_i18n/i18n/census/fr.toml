@@ -2,11 +2,20 @@
 # The keys are the `Msg` variants of this area in snake_case (`messages.rs`).
 # {0}, {1}, ... are filled in by the game; every language uses the same ones.
 
-trait_vigor = "vigueur"
 trait_aggression = "agressivité"
-trait_altruism = "altruisme"
 locus_carriers = " ({0} sur {1} l'ont)"
 side_population = "Population actuelle"
 side_legend = "Barres : moyenne des vivants. Ligne verte : survivants de la dernière génération."
 gene_name = "Gène {0}"
 gene_share = "{0} % de la vie"
+trait_vitality = "vitalité"
+trait_community = "esprit de groupe"
+trait_erraticism = "instabilité"
+hint_vitality = "Vitalité : vitesse et force. Un Evoly vital est plus rapide, tient plus longtemps dans le goudron et gagne les combats - et brûle son énergie plus tôt."
+hint_aggression = "Agressivité : sa disposition à attaquer un Evoly qu'il touche. Le plus fort des deux gagne ; le perdant d'une attaque réussie est mort."
+hint_community = "Esprit de groupe : à quel point il tient aux autres. Il attaque moins, et ceux qui ont cet esprit à proximité le défendent."
+hint_erraticism = "Instabilité : à quel point son cap peut changer d'un gène moteur au suivant, et jusqu'où vont les mutations de ses enfants."
+hint_trait_one = "La barre montre la valeur héritée de cet Evoly, de 0 à 1."
+hint_trait_all = "La barre montre la moyenne de tous les Evolies vivants, de 0 à 1. La ligne verte en dessous est la moyenne des survivants de la dernière génération : là où elle s'écarte de la barre, la sélection a choisi."
+hint_gene = "Un gène moteur dirige l'Evoly pendant la part de sa vie indiquée. Les quatre barres sont ses poussées vers l'ouest, l'est, le nord et le sud ; les poussées opposées s'annulent."
+hint_gene_all = "Les barres montrent la moyenne de tous les Evolies vivants, les lignes vertes en dessous celle des survivants de la dernière génération."

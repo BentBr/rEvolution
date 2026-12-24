@@ -5,13 +5,17 @@ each acts out its inherited genome for a fixed lifespan, and when time is up eve
 the **refuge** dies. Survivors reproduce with small mutations. Watch a few generations, or
 fast-forward ten thousand, and see a random crowd turn into one that all finds its way home.
 
+![The main menu of rEvolution](docs/images/main-menu.png)
+
 Built with Rust and Bevy for macOS and Windows.
 
 - **The design:** [docs/concept](docs/concept/README.md) — vision, glossary, rules, goals,
   achievements, architecture, roadmap.
 - **Status:** evolution works end to end, with menus, a setup screen, named saves, a habitat
-  creator and texts in ten languages. Predation and crowding are planned
-  ([predation](docs/concept/13-predation-plan.md), [crowding](docs/concept/14-crowding-plan.md));
+  creator and texts in ten languages. Evolies inherit four traits - vitality, aggression,
+  community, erraticism - spend energy and can kill each other
+  ([how](docs/concept/13-predation-plan.md)); crowding is planned
+  ([crowding](docs/concept/14-crowding-plan.md));
   the order of work is in the [roadmap](docs/concept/11-roadmap.md).
 
 ## Run it
@@ -55,6 +59,7 @@ define headless runs:
 | `--lifespan <secs>` | length of one generation | `20` |
 | `--capacity <n>` | carrying capacity: the largest population | `100` |
 | `--founders <n>` | size of the first population | `100` |
+| `--traits <v,e,c,a>` | how much vitality, erraticism, community and aggression count, each 0–100 % | `100,100,100,100` |
 | `--headless <n>` | simulate *n* generations without a window and print the chronicle | — |
 | `--until-adapted` | with `--headless`: stop as soon as every Evoly survives; *n* is the limit | off |
 | `--save <file>` | with `--headless`: write the experiment as a save the game can load | — |

@@ -27,6 +27,8 @@ pub(crate) struct GeneRow {
     /// The same for the survivors of the last generation, in the population view.
     pub(crate) survivors: Option<Pushes>,
     pub(crate) active: bool,
+    /// What the tooltip says about the row.
+    pub(crate) hint: String,
 }
 
 /// One trait of the temperament, from 0 to 1.
@@ -35,6 +37,31 @@ pub(crate) struct TraitRow {
     pub(crate) name: String,
     pub(crate) value: f32,
     pub(crate) survivors: Option<f32>,
+    /// What the tooltip says: what the trait does, and what the bar shows.
+    pub(crate) hint: String,
+}
+
+/// The four traits in the order they are shown, each with what it does.
+const TRAITS: [(Msg, Msg); 4] = [
+    (Msg::TraitVitality, Msg::HintVitality),
+    (Msg::TraitAggression, Msg::HintAggression),
+    (Msg::TraitCommunity, Msg::HintCommunity),
+    (Msg::TraitErraticism, Msg::HintErraticism),
+];
+
+/// The rows of the four traits from their values and, in the population view, those
+/// of the last survivors. `bars` says what the bars of this view show.
+fn trait_rows(values: [(f32, Option<f32>); 4], bars: Msg, locale: Locale) -> Vec<TraitRow> {
+    TRAITS
+        .into_iter()
+        .zip(values)
+        .map(|((name, does), (value, survivors))| TraitRow {
+            name: name.text(locale).to_owned(),
+            value,
+            survivors,
+            hint: format!("{} {}", does.text(locale), bars.text(locale)),
+        })
+        .collect()
 }
 
 /// The selected Evoly at a glance.
@@ -100,21 +127,19 @@ fn of_genome(
                 pushes: [gene.west.get(), gene.east.get(), gene.north.get(), gene.south.get()],
                 survivors: None,
                 active: steering,
+                hint: Msg::HintGene.text(locale).to_owned(),
             }
         })
         .collect();
     let temperament = genome.temperament();
-    let traits = [
-        (Msg::TraitVigor, temperament.vigor),
-        (Msg::TraitAggression, temperament.aggression),
-        (Msg::TraitAltruism, temperament.altruism),
+    let own = [
+        temperament.vitality,
+        temperament.aggression,
+        temperament.community,
+        temperament.erraticism,
     ]
-    .map(|(name, allele)| TraitRow {
-        name: name.text(locale).to_owned(),
-        value: allele.get(),
-        survivors: None,
-    })
-    .into();
+    .map(|allele| (allele.get(), None));
+    let traits = trait_rows(own, Msg::HintTraitOne, locale);
     (genes, traits)
 }
 
@@ -143,20 +168,17 @@ fn of_census(
                 pushes: pushes(locus),
                 survivors: survivors.and_then(|census| census.loci.get(index)).map(pushes),
                 active: false,
+                hint: format!("{} {}", Msg::HintGene.text(locale), Msg::HintGeneAll.text(locale)),
             }
         })
         .collect();
-    let traits = [
-        (Msg::TraitVigor, living.vigor.mean, survivors.map(|census| census.vigor.mean)),
-        (Msg::TraitAggression, living.aggression.mean, survivors.map(|c| c.aggression.mean)),
-        (Msg::TraitAltruism, living.altruism.mean, survivors.map(|c| c.altruism.mean)),
-    ]
-    .map(|(name, value, survivors)| TraitRow {
-        name: name.text(locale).to_owned(),
-        value,
-        survivors,
-    })
-    .into();
+    let means = [
+        (living.vitality.mean, survivors.map(|census| census.vitality.mean)),
+        (living.aggression.mean, survivors.map(|census| census.aggression.mean)),
+        (living.community.mean, survivors.map(|census| census.community.mean)),
+        (living.erraticism.mean, survivors.map(|census| census.erraticism.mean)),
+    ];
+    let traits = trait_rows(means, Msg::HintTraitAll, locale);
     (genes, traits)
 }
 
@@ -218,9 +240,14 @@ pub(crate) fn sidebar(lab: &Lab, locale: Locale) -> Sidebar {
         }
         (if sheltered { Msg::StateRefuge } else { Msg::StateRoaming }, lines)
     };
-    // Dead in the tar: it goes nowhere any more.
-    let (state, lines) =
-        evoly.mired_tick().map_or_else(alive, |tick| (Msg::StateMired, vec![since(tick)]));
+    // Dead in the tar or killed: it goes nowhere any more.
+    let (state, mut lines) = match (evoly.mired_tick(), evoly.slain_tick()) {
+        (Some(tick), _) => (Msg::StateMired, vec![since(tick)]),
+        (None, Some(tick)) => (Msg::StateSlain, vec![since(tick)]),
+        (None, None) => alive(),
+    };
+    let energy = format!("{:.0}", evoly.energy() * 100.0);
+    lines.push(Msg::InspectEnergy.with(locale, &[&energy, &evoly.kills().to_string()]));
     let (genes, traits) = of_genome(evoly.genome(), Some(action.gene_index), locale);
     let mut family =
         lab.experiment().ancestry(index).map_or_default(|note| lineage::note_lines(note, locale));
@@ -248,6 +275,7 @@ pub(crate) fn shown(value: f32) -> String {
 #[cfg(test)]
 mod tests {
     use domain_experiment::{ExperimentConfig, HabitatChoice};
+    use domain_genetics::TraitImpact;
     use domain_habitat::HabitatId;
     use domain_math::{Rect, Vec2};
 
@@ -284,6 +312,8 @@ mod tests {
         let config = ExperimentConfig {
             habitat: HabitatChoice::Custom { name: "Tar".to_owned(), habitat },
             founders: 5,
+            // Without weight on vitality everybody lasts the same two seconds.
+            traits: TraitImpact::NONE,
             ..ExperimentConfig::default()
         };
         let mut lab = Lab::new(1, config);
@@ -296,7 +326,11 @@ mod tests {
         }
         let dead = sidebar(&lab, Locale::En).portrait.expect("still selected");
         assert_eq!(dead.state, "Dead in a tar pit", "two seconds of tar");
-        assert_eq!(dead.lines, ["since second 2.0"], "and nothing about where it is heading");
+        assert_eq!(
+            dead.lines,
+            ["since second 2.0", "Energy 100%, kills: 0"],
+            "and nothing about where it is heading"
+        );
     }
 
     #[test]
@@ -310,7 +344,7 @@ mod tests {
         assert_eq!(shown.genes[0].name, "Gene 1", "numbered from one");
         assert!(shown.genes[0].note.ends_with("% of life"), "its share: {}", shown.genes[0].note);
         let names: Vec<&str> = shown.traits.iter().map(|row| row.name.as_str()).collect();
-        assert_eq!(names, ["vigor", "aggression", "altruism"], "the temperament");
+        assert_eq!(names, ["vitality", "aggression", "community", "erraticism"], "the temperament");
         assert!(shown.genes.iter().all(|gene| !gene.active && gene.survivors.is_none()));
         assert!(shown.legend.is_none(), "nobody was culled yet: no second group to explain");
         assert_eq!(shown.family, ["Click an Evoly to inspect it"], "how to get further");
@@ -372,7 +406,12 @@ mod tests {
             [gene.west.get(), gene.east.get(), gene.north.get(), gene.south.get()],
             "west, east, north, south as inherited"
         );
-        assert_eq!(shown.traits.len(), 3, "the temperament");
+        assert_eq!(shown.traits.len(), 4, "the temperament");
+        assert!(
+            shown.traits.iter().all(|row| row.hint.ends_with("from 0 to 1.")),
+            "every trait explains itself and its bar"
+        );
+        assert!(active[0].hint.starts_with("A motor gene steers"), "and so does a gene");
         assert!(shown.legend.is_none() && shown.lines.is_empty(), "nothing about the group");
         lab.deselect();
         assert!(!sidebar(&lab, Locale::En).selected, "closing it shows the population again");

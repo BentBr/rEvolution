@@ -19,7 +19,7 @@ pub(crate) fn check(
     on: bool,
     action: UiAction,
 ) {
-    let row = Node { min_height: Val::Px(44.0), ..line(12.0) };
+    let row = Node { min_height: Val::Px(40.0), ..line(12.0) };
     parent.spawn((row, Hint(hint.to_owned()))).with_children(|row| {
         let (rest, hover) = if on { (EVOLY, EVOLY) } else { (ABYSS, LIFT) };
         let frame = Node {
@@ -50,7 +50,7 @@ pub(crate) fn stepper(
     (down, up): (Option<UiAction>, UiAction),
     (edit, typing): (Option<UiAction>, bool),
 ) {
-    let row = Node { min_height: Val::Px(52.0), ..line(8.0) };
+    let row = Node { min_height: Val::Px(46.0), ..line(8.0) };
     parent.spawn((row, Hint(hint.to_owned()))).with_children(|row| {
         let name = Node { flex_grow: 1.0, flex_basis: Val::Px(0.0), ..default() };
         row.spawn(name).with_children(|name| {

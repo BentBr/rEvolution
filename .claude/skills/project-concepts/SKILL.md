@@ -19,14 +19,15 @@ become one that all gets home. The full design is in `docs/concept/README.md`.
 | experiment | simulation, game | consecutive generations from one seed + settings |
 | habitat / nursery / refuge / barrier | map / start zone / finish zone / obstacle | the world |
 | impediment | slow zone, swamp | ground that can be crossed, but slowly |
-| tar pit | damage zone, trap | an impediment that also kills: 2 seconds of a life in tar and the Evoly is **mired** |
+| tar pit | damage zone, trap | an impediment that also kills: 2 seconds of a life in tar (1 to 3 by vitality) and the Evoly is **mired** |
 | lineage | — | the generations since the last extinction; its count restarts at 1 |
 | census | stats, overall state | average and range of every trait in a group |
 | cull | timeout | end of lifespan: outside the refuge = dead |
 | genome / gene / locus / allele | skill set / skill / slot / value | heredity; alleles are `0..=1` |
 | locus count | degrees of freedom | motor genes per genome |
-| vigor / aggression / altruism | strength / aggressiveness / cooperativeness | temperament traits |
-| perished / eaten / mired | died | cause of death: outside the refuge at the cull / by another Evoly / in a tar pit |
+| vitality / aggression / community / erraticism | strength / aggressiveness / cooperativeness / — | the four temperament traits; each has a weight of 0-100 % per experiment |
+| energy | health, stamina | an Evoly's reserve in one lifespan: moving burns it, holding back and a kill give it back; at 0 it cannot move |
+| perished / slain (counted as `eaten`) / mired | died | cause of death: outside the refuge at the cull / killed by another Evoly / in a tar pit |
 | fitness | (never for strength) | reproductive success; among survivors, earlier arrival |
 | total adaptation | win | a full-capacity generation with zero deaths |
 | west/east/north/south | left/right/up/down | directions |
@@ -52,7 +53,7 @@ Full glossary with reasons: `docs/concept/02-glossary.md`.
 | `domain_prng` | the seeded random stream | `crate-domain-prng` |
 | `domain_genetics` | alleles, genes, genome, mutation | `crate-domain-genetics` |
 | `domain_habitat` | world geometry, movement, presets | `crate-domain-habitat` |
-| `domain_simulation` | one generation, the tick, the cull | `crate-domain-simulation` |
+| `domain_simulation` | one generation, the tick, energy, fights, the cull | `crate-domain-simulation` |
 | `domain_selection` | survivors -> next population | `crate-domain-selection` |
 | `domain_chronicle` | records and measurements | `crate-domain-chronicle` |
 | `domain_achievements` | milestones | `crate-domain-achievements` |
@@ -76,9 +77,10 @@ generations), Evoly inspector, census, the survival chart, settings, 23 achievem
 the window (some belong to the player, not to one experiment), the app icon.
 Foundation (roadmap M0): movement, cull, fair-share reproduction
 with heirs, recolonisation, chronicle, window with speeds 1x-100x, headless
-CLI. **Not built:** predation/energy (so aggression and altruism have no effect yet, and
-`eaten` is always 0) and crowding - both planned in `docs/concept/13-predation-plan.md` and
-`docs/concept/14-crowding-plan.md`. **Planned as an optional extra:** a Steam release with
+CLI. Of roadmap M3: the four traits with their weights, energy, and attacks between Evolies
+that touch (deterministic, no random draw; the refuge and the first second are safe) - plan
+and differences in `docs/concept/13-predation-plan.md`. **Not built:** crowding
+(`docs/concept/14-crowding-plan.md`), rescues, the predation achievements. **Planned as an optional extra:** a Steam release with
 achievements and the Workshop for sharing habitats and saved experiments; the game never
 needs a connection (`docs/concept/01-vision.md`).
 Status of every rule: `[built]` / `[planned Mn]` / `[open]` markers in the concept files;
