@@ -68,8 +68,8 @@ pub(crate) enum UiAction {
     Dial(Dial, u8),
     Mute(Dial),
     Quit,
-    /// Show the game's repository in the browser.
-    OpenRepository,
+    /// Show one of the addresses of the credits page in the browser.
+    OpenLink(Link),
     /// Escape, or a "Back" button.
     Cancel,
     /// Enter, or a "Save" button in a name dialog.
@@ -80,6 +80,30 @@ pub(crate) enum UiAction {
     ClearDraft,
     /// Remove every unlocked achievement (asked for on the confirmation screen).
     ResetAchievements,
+}
+
+/// An address the credits page leads to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Link {
+    /// Where the game's source is.
+    Repository,
+    /// The full text of the licence.
+    Licence,
+    /// Every credit with its link and licence.
+    Credits,
+    /// Who made the game.
+    Maker,
+}
+
+impl Link {
+    pub(crate) const fn address(self) -> &'static str {
+        match self {
+            Self::Repository => "https://github.com/BentBr/rEvolution",
+            Self::Licence => "https://github.com/BentBr/rEvolution/blob/main/LICENSE",
+            Self::Credits => "https://github.com/BentBr/rEvolution/blob/main/CREDITS.md",
+            Self::Maker => "https://slothlike.eu",
+        }
+    }
 }
 
 /// What of a running experiment can be copied.

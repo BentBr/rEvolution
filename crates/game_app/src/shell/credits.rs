@@ -3,13 +3,13 @@
 
 use domain_i18n::Msg;
 
-use super::{Row, Shell, UiAction};
+use super::{Link, Row, Shell, UiAction};
 
 /// A section of the credits and the names in it. Names are proper nouns: the same in
 /// every language.
 pub(crate) const CREDITS: [(Msg, &[&str]); 5] = [
-    (Msg::CreditsMadeBy, &["Bent Brüggemann", "Claude and Claude Code (Anthropic)"]),
-    (Msg::CreditsGraphics, &["Bent Brüggemann", "Claude Design (Anthropic)"]),
+    (Msg::CreditsMadeBy, &[MAKER]),
+    (Msg::CreditsGraphics, &[MAKER]),
     (
         Msg::CreditsFonts,
         &[
@@ -33,6 +33,8 @@ pub(crate) const CREDITS: [(Msg, &[&str]); 5] = [
     (
         Msg::CreditsBuiltWith,
         &[
+            "Claude and Claude Code (Anthropic)",
+            "Claude Design (Anthropic)",
             "Rust (MIT or Apache-2.0)",
             "Bevy (MIT or Apache-2.0)",
             "rayon, serde, serde_json, postcard, flate2, chrono, dirs, thiserror, toml, arboard, \
@@ -42,23 +44,36 @@ pub(crate) const CREDITS: [(Msg, &[&str]); 5] = [
     ),
 ];
 
-/// Where the game's source is, and with it the licence and every credit.
-pub(crate) const REPOSITORY: &str = "https://github.com/BentBr/rEvolution";
+/// Who made the game, as the credits name them. The line leads to their website.
+pub(crate) const MAKER: &str = "Slothlike - Bent Brüggemann - hello@slothlike.eu";
 
 impl Shell {
     pub(super) fn credit_rows(&self) -> Vec<Row> {
         let mut rows = vec![
             Row::Title(self.label(Msg::Credits)),
             // Where the licence and every credit are to read.
-            Row::Button(REPOSITORY.to_owned(), UiAction::OpenRepository),
+            Row::Button(
+                Link::Repository.address().to_owned(),
+                UiAction::OpenLink(Link::Repository),
+            ),
         ];
         for (section, names) in CREDITS {
             rows.push(Row::Group(self.label(section)));
-            rows.extend(names.iter().map(|name| Row::Text((*name).to_owned())));
+            rows.extend(names.iter().map(|name| {
+                let text = (*name).to_owned();
+                // The maker's line leads to their website.
+                if *name == MAKER {
+                    Row::Button(text, UiAction::OpenLink(Link::Maker))
+                } else {
+                    Row::Text(text)
+                }
+            }));
         }
         rows.push(Row::Group(self.label(Msg::CreditsLicence)));
         rows.push(Row::Text(self.label(Msg::CreditsLicenceText)));
+        rows.push(Row::Button("LICENSE".to_owned(), UiAction::OpenLink(Link::Licence)));
         rows.push(Row::Text(self.label(Msg::CreditsFile)));
+        rows.push(Row::Button("CREDITS.md".to_owned(), UiAction::OpenLink(Link::Credits)));
         rows.push(self.back());
         rows
     }
@@ -100,7 +115,10 @@ mod tests {
         for (section, names) in CREDITS {
             assert!(rows.contains(&Row::Group(section.text(Locale::En).to_owned())), "{section:?}");
             for name in names {
-                assert!(rows.contains(&Row::Text((*name).to_owned())), "{name} is shown");
+                let shown = rows.iter().any(
+                    |row| matches!(row, Row::Text(text) | Row::Button(text, _) if text == name),
+                );
+                assert!(shown, "{name} is shown");
             }
         }
         assert!(
@@ -134,8 +152,15 @@ mod tests {
     #[test]
     fn everything_credited_in_the_game_is_in_the_credits_file_and_the_assets_are_too() {
         let file = root("CREDITS.md");
-        for name in ["Bent Brüggemann", "Claude Code", "Claude Design", "Fredoka", "Rust", "Bevy"]
-        {
+        for name in [
+            "Slothlike",
+            "Bent Brüggemann",
+            "Claude Code",
+            "Claude Design",
+            "Fredoka",
+            "Rust",
+            "Bevy",
+        ] {
             assert!(file.contains(name), "{name} is credited in the game but not in CREDITS.md");
         }
         assert!(file.contains("Atkinson Hyperlegible Next"), "the text font");
@@ -174,23 +199,50 @@ mod tests {
     }
 
     #[test]
-    fn the_credits_link_to_the_repository_and_name_the_designer() {
+    fn the_credits_link_to_the_repository_both_files_and_the_maker() {
         let mut shell = Shell::new(Locale::En, &ExperimentConfig::default());
         shell.screen = Screen::Credits;
         let rows = shell.panel().rows;
+        for (text, link, address) in [
+            (Link::Repository.address(), Link::Repository, "https://github.com/BentBr/rEvolution"),
+            ("LICENSE", Link::Licence, "https://github.com/BentBr/rEvolution/blob/main/LICENSE"),
+            (
+                "CREDITS.md",
+                Link::Credits,
+                "https://github.com/BentBr/rEvolution/blob/main/CREDITS.md",
+            ),
+            (MAKER, Link::Maker, "https://slothlike.eu"),
+        ] {
+            assert!(
+                rows.contains(&Row::Button(text.to_owned(), UiAction::OpenLink(link))),
+                "{text} is a button"
+            );
+            assert_eq!(
+                shell.apply(UiAction::OpenLink(link)),
+                vec![super::super::Effect::OpenLink(address)],
+                "which opens {address} in the browser"
+            );
+        }
+        let makers = rows
+            .iter()
+            .filter(|row| matches!(row, Row::Button(_, UiAction::OpenLink(Link::Maker))))
+            .count();
+        assert_eq!(makers, 2, "made by and designed by: the design is the maker's as well");
         assert!(
-            rows.contains(&Row::Button(REPOSITORY.to_owned(), UiAction::OpenRepository)),
-            "the address is a button"
+            MAKER.contains("Bent Brüggemann") && MAKER.contains("hello@slothlike.eu"),
+            "by name"
         );
-        assert_eq!(
-            shell.apply(UiAction::OpenRepository),
-            vec![super::super::Effect::OpenLink("https://github.com/BentBr/rEvolution")],
-            "which opens it in the browser"
-        );
-        let graphics = CREDITS.iter().find(|(section, _)| *section == Msg::CreditsGraphics);
-        assert!(
-            graphics.is_some_and(|(_, names)| names.contains(&"Bent Brüggemann")),
-            "the design is the author's as well"
-        );
+    }
+
+    #[test]
+    fn claude_is_named_among_what_the_game_is_built_with() {
+        let section = |wanted: Msg| {
+            CREDITS.iter().find(|(section, _)| *section == wanted).map(|(_, names)| *names).unwrap()
+        };
+        for name in ["Claude and Claude Code (Anthropic)", "Claude Design (Anthropic)"] {
+            assert!(section(Msg::CreditsBuiltWith).contains(&name), "{name} is a tool");
+            assert!(!section(Msg::CreditsMadeBy).contains(&name), "not a maker");
+            assert!(!section(Msg::CreditsGraphics).contains(&name), "nor the designer");
+        }
     }
 }

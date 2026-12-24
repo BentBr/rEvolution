@@ -24,7 +24,7 @@ mod typing;
 
 use std::path::PathBuf;
 
-pub(crate) use action::{Copied, Effect, Screen, UiAction};
+pub(crate) use action::{Copied, Effect, Link, Screen, UiAction};
 pub(crate) use awards::texts as achievement_texts;
 use bevy::prelude::Resource;
 pub(crate) use creator::{Creator, Tool};
@@ -159,7 +159,7 @@ impl Shell {
             | UiAction::Dial(..)
             | UiAction::Mute(_) => self.adjust_settings(action),
             UiAction::Quit => vec![Effect::Quit],
-            UiAction::OpenRepository => vec![Effect::OpenLink(credits::REPOSITORY)],
+            UiAction::OpenLink(link) => vec![Effect::OpenLink(link.address())],
             UiAction::Cancel => self.cancel(),
             UiAction::Confirm => self.confirm(),
             UiAction::Tool(tool) => {

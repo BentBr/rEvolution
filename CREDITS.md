@@ -11,8 +11,10 @@ means adding it here in the same commit - see the `credits` skill. The game link
 
 | Who | What |
 |---|---|
-| Bent Brüggemann | Idea, design, design decisions, direction, review |
-| Claude and Claude Code (Anthropic) | Code, tests and documentation, written with the author |
+| [Slothlike](https://slothlike.eu) - Bent Brüggemann - hello@slothlike.eu | Idea, design, design decisions, direction, review |
+
+Built with Claude and Claude Code (Anthropic): code, tests and documentation, written with
+the author.
 
 ## Design and graphics
 
