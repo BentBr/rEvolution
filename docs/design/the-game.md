@@ -5,8 +5,8 @@ The look of the plan in `docs/concept/15-the-game.md`. The playable screens are 
 
 **Status:** pictures are in `assets/`. Wired into the game: the forms and their spots, the
 levels, the tar pit, the badges, the callouts and what `docs/concept/15-the-game.md` marks
-[built] of the screens in section 7. Not used yet:
-the cells for exhausted, dazed and attacking, `assets/evoly/effects` and the sibling ring.
+[built] of the screens in section 7. What is not
+used yet, and what to do with it: section 11.
 
 ## 1. The ten forms of an Evoly
 
@@ -33,20 +33,16 @@ Every form folder holds the same files, with the same cells as today's sheets:
 
 | File | Cells of 128 px | Shows |
 |---|---|---|
-| `swim.png`, `sheltered.png`, `rest.png` | 8 x 3 | frames x vitality (slim, medium, stout) |
-| `swim_tint.png` | 8 x 3 | the same in greys, to be coloured in code |
+| `swim.png`, `sheltered.png` | 8 x 3 | frames x vitality (slim, medium, stout) |
 | `hatch.png`, `perish.png` | 6 x 1 | birth and dissolving |
 | `states.png` | 5 x 3 | exhausted, dazed, attacking, slain, stuck in tar x vitality |
 | `portrait.png`, `portrait_sheltered.png` | one, 512 px | the sidebar |
-| `lod.png` | one, 32 px | white silhouette for very large populations |
 
-- **Form 1 is the Evoly as it was before the forms.** The code reads the form folders;
-  the sheets directly in `assets/evoly` (`hatch.png`, `rest.png`, `portrait.png` and their
-  neighbours) are no longer loaded.
+- **Form 1 is the Evoly as it was before the forms.**
 - **Growth within a form:** `assets/evoly/marks.png`, 9 x 3 cells: 1 to 9 spots x vitality.
   Column `spots - 1`, drawn on top of the body as a second sprite with the same size and
-  rotation; none at 0 spots. Tint `#7d3f0a` on amber, `#1f6b42` in the refuge. Leave it out
-  where the far-zoom dot is used. It fits every form and the portrait.
+  rotation; none at 0 spots. Tint `#7d3f0a` on amber, `#1f6b42` in the refuge. It fits
+  every form and the portrait.
 - **States** have their own colours, so they replace the tints `TAR` and `SLAIN`. They are
   still pictures: the game moves them and lays an effect on top.
 
@@ -99,7 +95,7 @@ it; its rim has the colour of the level. Locked ones keep the padlock.
 
 | Badge | Earned when |
 |---|---|
-| `open_plain`, `the_mire`, `the_wall`, `chicane`, `the_island`, `the_maze`, `tar_fields`, `the_gauntlet`, `the_labyrinth`, `the_warren`, `the_catacombs`, `the_minotaur` | that habitat is mastered (the last three are placeholders: copies of `the_labyrinth` until they are drawn) |
+| `open_plain`, `the_mire`, `the_wall`, `chicane`, `the_island`, `the_maze`, `tar_fields`, `the_gauntlet`, `the_labyrinth`, `the_warren`, `the_catacombs`, `the_minotaur` | that habitat is mastered |
 | `cosmopolitan` | every built-in habitat is mastered |
 | `ontogeny` | every step of the opening is open |
 | `extremophile` | any Deadly habitat is mastered |
@@ -199,4 +195,40 @@ Nothing at the moment. Where the game differs from the screens, `docs/concept/15
 the question after an extinction comes from the tenth extinction of an experiment on, from
 step 7 and only if there is a save.
 
-- The badges of The Warren, The Catacombs and The Minotaur are still to be drawn (section 4).
+## 11. Pictures the game does not load
+
+Checked against the code on 27 December 2026. `assets/` is compiled into the binary, so every
+unused picture makes the game file larger.
+
+**Meant for a place that exists already:**
+
+| Picture | Where it belongs |
+|---|---|
+| `assets/icons/founders_random.png` | the card and the button "Random founders", in place of the open folder |
+| `assets/icons/founders_saved.png` | the button that takes founders from the last save, after an extinction |
+| `assets/icons/extinct.png` | the head of the question after an extinction |
+| `assets/icons/change_habitat.png` | "Change habitat" in the pause menu |
+| `assets/icons/population.png`, `assets/icons/ancestry.png` | the headings of the sidebar |
+| `assets/icons/warning.png` | a notice that something failed; colour `ember` |
+| `assets/icons/description.png` | the description of a habitat in the creator |
+| `assets/evoly/sibling_ring.png`, `assets/icons/siblings.png` | the living siblings of the selected Evoly (section 1) |
+| `assets/evoly/hover_ring.png` | the Evoly under the pointer, before a click |
+| `perish.png` of every form | the cull: who is not in the refuge dissolves |
+| the first three columns of `states.png`, `assets/evoly/effects` | exhausted, dazed, attacking, tar (section 1) |
+| `assets/editor/outline_draw.png`, `outline_move.png`, `outline_erase.png` | the outline around a piece in the creator, one per tool |
+
+**Waiting for something not built:** the badges `red_in_tooth_and_claw` and `panspermia`.
+
+**Taken out on 27 December 2026.** Their sources are still in `docs/design/svg`, so any of them
+can be exported again (128 px cells: twice the size of the drawing; icons: four times).
+
+| Picture | Why |
+|---|---|
+| the sheets directly in `assets/evoly` | replaced by the form folders |
+| `rest`, `lod`, `swim_tint` of every form | the game shows no resting pose and no dots from afar, and colours no Evoly by trait or founder |
+| `bead`, `bead_active`, `bead_mutated`, `bead_new`, `strand`, `compass` of the genes | the sidebar shows genes as rows with arrows instead |
+| the icons `habitat_mastered`, `count`, `gene`, `lock`, `music`, `screen`, `time`, and the editor's `handle` | no place in today's screens |
+
+**Used, although a search for the file name finds nothing:** the frames of the habitat pieces
+and the sheets of the form folders. `crates/game_app/src/plugins/art.rs` puts their names
+together while the game runs.

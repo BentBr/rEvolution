@@ -47,7 +47,7 @@ Not in M0: predation, energy, background fast-forward, any menu or chart.
 designed: [docs/design](../design/README.md).
 
 - A short pause at the cull showing who lived and who died, before the next birth. The picture
-  for the perished exists (`assets/evoly/perish.png`).
+  for the perished exists for every form (`assets/evoly/form_01/perish.png`).
 - The inspected Evoly's motor programme as a path preview.
 
 ## M2 — Long runs

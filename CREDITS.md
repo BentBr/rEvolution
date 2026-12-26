@@ -23,7 +23,7 @@ the author.
 | Badges of the achievements | `assets/badges` | Claude Design (Anthropic), made for rEvolution | part of rEvolution |
 | Outlines and handles of the habitat creator | `assets/editor` | Claude Design (Anthropic), made for rEvolution | part of rEvolution |
 | The Evolies in ten forms, their states and effects | `assets/evoly` | Claude Design (Anthropic), made for rEvolution | part of rEvolution |
-| Gene arrows, beads and compass | `assets/genes` | Claude Design (Anthropic), made for rEvolution | part of rEvolution |
+| Gene arrows | `assets/genes` | Claude Design (Anthropic), made for rEvolution | part of rEvolution |
 | Ground, nursery, refuge, barrier, impediment and tar pit | `assets/habitat` | Claude Design (Anthropic), made for rEvolution | part of rEvolution |
 | Icons | `assets/icons` | Claude Design (Anthropic), made for rEvolution | part of rEvolution |
 | Levels of the habitats | `assets/levels` | Claude Design (Anthropic), made for rEvolution | part of rEvolution |

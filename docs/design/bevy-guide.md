@@ -33,15 +33,15 @@ Below a thrust of 0.1 an Evoly rests: keep its last heading. `atan2` is fine in 
 
 ## 4. The sheets
 
+Every form has its own folder, `evoly/form_01` to `evoly/form_10`.
+
 | File | Cells of 128 px | Shows |
 |---|---|---|
-| `evoly/swim.png` | 8 × 3 | swimming; rows are slim, medium, stout by vitality |
-| `evoly/sheltered.png` | 8 × 3 | in the refuge |
-| `evoly/rest.png` | 8 × 3 | thrust below 0.1 |
-| `evoly/hatch.png` | 6 × 1 | the first 18 ticks of a life |
-| `evoly/perish.png` | 6 × 1 | outside the refuge at the cull |
-| `evoly/swim_tint.png` | 8 × 3 | greyscale, for colouring by lineage with `Sprite::color` |
-| `evoly/lod.png` | one 32 px picture | very large populations |
+| `swim.png` | 8 × 3 | swimming; rows are slim, medium, stout by vitality |
+| `sheltered.png` | 8 × 3 | in the refuge |
+| `hatch.png` | 6 × 1 | the first 18 ticks of a life |
+| `perish.png` | 6 × 1 | outside the refuge at the cull |
+| `states.png` | 5 × 3 | exhausted, dazed, attacking, slain, stuck in tar |
 
 A cell is drawn 66 habitat units wide. The body fills about 40% of it. The simulated Evoly stays a point at the centre of its body.
 
