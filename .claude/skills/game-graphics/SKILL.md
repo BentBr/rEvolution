@@ -46,7 +46,7 @@ Bevy facts are in the `crate-game-app` skill.
   (`theme::is_wide`, the `wide` set; `follow_language` swaps the fonts of every text), and
   the names of the languages always are (`Fonts::names`, `KeepFont`). Check a new screen
   with `--locale uk` too. No font has arrows: a direction is a
-  rotated picture from `assets/genes` (`sidepanel::arrow_picture`), never a character.
+  rotated picture from `assets/genes` (`art::arrow_picture`), never a character.
 - **Designed for 1280 x 720.** All node sizes are in those pixels; `theme::scale` sets
   `UiScale` so the interface fills any window. A pointer position from the window must be
   divided by `UiScale` before it is compared with node sizes (`tooltip::designed`); a

@@ -8,9 +8,8 @@
 
 use bevy::ecs::hierarchy::ChildSpawnerCommands;
 use bevy::prelude::*;
-use domain_math::Vec2 as Point;
 
-use super::art::facing;
+use super::art::arrow_picture;
 use super::bars::RunPanel;
 use super::callout::Explained;
 use super::form::{form, form_folder};
@@ -25,7 +24,8 @@ use super::tooltip::Hint;
 use super::view::OnScreen;
 use super::widgets::{Kit, icon, rounded, words};
 use crate::shell::Target;
-use crate::sidebar::{GeneRow, Portrait, Sidebar, TraitRow, opened, shown, sidebar};
+use crate::sidebar::{GeneRow, Portrait, Sidebar, TraitRow, opened, sidebar};
+use crate::texts::number;
 
 /// Genomes longer than this get lower rows, so that all of them fit.
 const ROOMY: usize = 8;
@@ -51,17 +51,6 @@ pub(crate) fn setup(mut commands: Commands) {
     };
     let marks = (RunPanel, SidePanel, Explained(Target::Sidebar));
     commands.spawn((marks, node, BackgroundColor(HULL), Visibility::Hidden));
-}
-
-/// Which arrow picture shows a push of this strength; `None` is the dot for none.
-pub(crate) fn arrow_picture(thrust: Point) -> (&'static str, f32) {
-    let strength = thrust.x.hypot(thrust.y);
-    match facing(thrust) {
-        None => ("genes/rest.png", 0.0),
-        Some(angle) if strength < 0.35 => ("genes/arrow_weak.png", angle),
-        Some(angle) if strength < 0.75 => ("genes/arrow_medium.png", angle),
-        Some(angle) => ("genes/arrow_strong.png", angle),
-    }
 }
 
 fn square(size: f32) -> Node {
@@ -226,7 +215,7 @@ fn temperament(parent: &mut ChildSpawnerCommands, kit: &Kit, rows: &[TraitRow]) 
                 let caption = Node { justify_content: JustifyContent::SpaceBetween, ..default() };
                 column.spawn(caption).with_children(|caption| {
                     caption.spawn(words(&row.name, kit.fonts.text(11.0), MIST));
-                    caption.spawn(words(&shown(row.value), kit.fonts.strong(11.0), SHELL));
+                    caption.spawn(words(&number(row.value), kit.fonts.strong(11.0), SHELL));
                 });
                 meter(column, Val::Percent(100.0), row.value, row.survivors, (EVOLY, WATER));
             });
@@ -304,20 +293,6 @@ pub(crate) fn draw(
 #[cfg(test)]
 mod tests {
     use std::path::Path;
-
-    use super::*;
-
-    #[test]
-    fn a_gene_arrow_grows_with_the_push_and_turns_where_it_goes() {
-        assert_eq!(arrow_picture(Point::new(0.0, 0.0)).0, "genes/rest.png", "no push: a dot");
-        assert_eq!(arrow_picture(Point::new(0.2, 0.0)).0, "genes/arrow_weak.png", "a weak one");
-        assert_eq!(arrow_picture(Point::new(0.0, -0.5)).0, "genes/arrow_medium.png", "medium");
-        assert_eq!(arrow_picture(Point::new(-0.9, 0.0)).0, "genes/arrow_strong.png", "strong");
-        let (_, east) = arrow_picture(Point::new(0.9, 0.0));
-        let (_, north) = arrow_picture(Point::new(0.0, 0.9));
-        assert!(east.abs() < 1e-6, "the pictures face east: {east}");
-        assert!((north - std::f32::consts::FRAC_PI_2).abs() < 1e-6, "north is a quarter turn");
-    }
 
     #[test]
     fn every_picture_of_the_sidebar_exists() {

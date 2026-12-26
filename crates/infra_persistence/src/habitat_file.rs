@@ -1,9 +1,15 @@
 //! The file of a custom habitat: what the game uses of it, who wrote it, and a seal.
 
+use std::path::{Path, PathBuf};
+
 use domain_habitat::Habitat;
 use serde::{Deserialize, Serialize};
 
-use crate::{GAME_VERSION, HABITAT_FORMAT, SavedHabitat, digest};
+use crate::library::{HABITATS, JSON, files, has_extension};
+use crate::{
+    GAME_VERSION, HABITAT_FORMAT, Library, PersistenceError, SavedHabitat, digest, read_json,
+    write_json,
+};
 
 /// A custom habitat as its file holds it: what [`SavedHabitat`] holds, the version of
 /// the game that wrote it and a checksum over all of it. A file without a checksum is
@@ -87,5 +93,61 @@ impl HabitatFile {
             habitat: self.habitat,
             mastered: self.mastered,
         })
+    }
+}
+
+/// The custom habitats of a library.
+impl Library {
+    /// Saves a custom habitat under `name`, with what the player wrote about it.
+    ///
+    /// # Errors
+    /// [`PersistenceError::Io`] when the folder or file cannot be written.
+    pub fn save_habitat(
+        &self,
+        name: &str,
+        description: &str,
+        habitat: &Habitat,
+    ) -> Result<PathBuf, PersistenceError> {
+        let path = self.file(HABITATS, name, JSON)?;
+        // Saved again as it was, a mastered habitat stays mastered; a changed one is
+        // another habitat and has to be mastered again.
+        let mastered =
+            Self::stored(&path).is_some_and(|was| was.mastered && was.habitat == *habitat);
+        write_json(&path, &HabitatFile::sealed(name, description, habitat, mastered))?;
+        Ok(path)
+    }
+
+    fn stored(path: &Path) -> Option<SavedHabitat> {
+        read_json::<HabitatFile>(path, HABITAT_FORMAT).ok().flatten().and_then(HabitatFile::opened)
+    }
+
+    /// Notes that the custom habitat saved as `name` was mastered - if it is still the
+    /// very `habitat` the Evolies lived in. Says whether that was news.
+    ///
+    /// # Errors
+    /// [`PersistenceError::Io`] when the file cannot be written.
+    pub fn note_mastered(&self, name: &str, habitat: &Habitat) -> Result<bool, PersistenceError> {
+        let path = self.file(HABITATS, name, JSON)?;
+        let Some(saved) = Self::stored(&path).filter(|saved| saved.habitat == *habitat) else {
+            return Ok(false);
+        };
+        if saved.mastered {
+            return Ok(false);
+        }
+        write_json(&path, &HabitatFile::sealed(&saved.name, &saved.description, habitat, true))?;
+        Ok(true)
+    }
+
+    /// Every readable custom habitat that still passes validation, sorted by file name.
+    ///
+    /// # Errors
+    /// [`PersistenceError::Io`] when the folder itself cannot be read.
+    pub fn habitats(&self) -> Result<Vec<SavedHabitat>, PersistenceError> {
+        let stored = files(&self.root().join(HABITATS), |path| has_extension(path, JSON))?;
+        Ok(stored
+            .into_iter()
+            .filter_map(|path| read_json::<HabitatFile>(&path, HABITAT_FORMAT).ok().flatten())
+            .filter_map(HabitatFile::opened)
+            .collect())
     }
 }

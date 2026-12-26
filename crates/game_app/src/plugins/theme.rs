@@ -59,7 +59,7 @@ pub(crate) const DESIGN_HEIGHT: f32 = 720.0;
 
 /// The two families of the design: Fredoka for titles, buttons and counters, Atkinson
 /// Hyperlegible Next for everything read closely. Neither has arrow characters: a
-/// direction is drawn as a picture (`sidepanel::arrow_picture`), never written.
+/// direction is drawn as a picture (`art::arrow_picture`), never written.
 #[derive(Debug, Resource)]
 pub(crate) struct Fonts {
     /// Fredoka and Hyperlegible Next: the look of the game.

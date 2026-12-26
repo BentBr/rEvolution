@@ -282,6 +282,17 @@ impl Art {
     }
 }
 
+/// Which arrow picture shows a push of this strength; `None` is the dot for none.
+pub(crate) fn arrow_picture(thrust: Point) -> (&'static str, f32) {
+    let strength = thrust.x.hypot(thrust.y);
+    match facing(thrust) {
+        None => ("genes/rest.png", 0.0),
+        Some(angle) if strength < 0.35 => ("genes/arrow_weak.png", angle),
+        Some(angle) if strength < 0.75 => ("genes/arrow_medium.png", angle),
+        Some(angle) => ("genes/arrow_strong.png", angle),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use std::f32::consts::FRAC_PI_2;
@@ -355,5 +366,17 @@ mod tests {
         for file in files {
             assert!(assets.join(&file).is_file(), "{file} is missing");
         }
+    }
+
+    #[test]
+    fn a_gene_arrow_grows_with_the_push_and_turns_where_it_goes() {
+        assert_eq!(arrow_picture(Point::new(0.0, 0.0)).0, "genes/rest.png", "no push: a dot");
+        assert_eq!(arrow_picture(Point::new(0.2, 0.0)).0, "genes/arrow_weak.png", "a weak one");
+        assert_eq!(arrow_picture(Point::new(0.0, -0.5)).0, "genes/arrow_medium.png", "medium");
+        assert_eq!(arrow_picture(Point::new(-0.9, 0.0)).0, "genes/arrow_strong.png", "strong");
+        let (_, east) = arrow_picture(Point::new(0.9, 0.0));
+        let (_, north) = arrow_picture(Point::new(0.0, 0.9));
+        assert!(east.abs() < 1e-6, "the pictures face east: {east}");
+        assert!((north - FRAC_PI_2).abs() < 1e-6, "north is a quarter turn");
     }
 }

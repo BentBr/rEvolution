@@ -12,7 +12,7 @@ use crate::keep::{Keep, keep};
 use crate::lab::Lab;
 use crate::lineage;
 use crate::readout::results;
-use crate::texts::{heading, number, percent, seconds};
+use crate::texts::{heading, percent, seconds};
 
 /// How hard a gene pushes west, east, north and south, each from 0 to 1.
 pub(crate) type Pushes = [f32; 4];
@@ -295,11 +295,6 @@ pub(crate) fn opened(sidebar: Sidebar, step: Step) -> Sidebar {
         keep: sidebar.keep.filter(|_| step.opens(Feature::ChangeHabitat)),
         ..sidebar
     }
-}
-
-/// A value from 0 to 1 with two decimals, as the trait rows show it.
-pub(crate) fn shown(value: f32) -> String {
-    number(value)
 }
 
 #[cfg(test)]
