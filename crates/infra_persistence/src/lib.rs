@@ -13,7 +13,9 @@
 //! [`PersistenceError::Incompatible`] instead of being misread.
 
 mod binary;
+mod habitat_file;
 mod library;
+mod seal;
 mod settings;
 
 use std::collections::BTreeSet;
@@ -27,6 +29,7 @@ use domain_experiment::{Experiment, ExperimentConfig};
 use domain_habitat::HabitatId;
 use domain_simulation::Generation;
 pub use library::{Library, SavedHabitat, Unlocked, file_stem};
+pub use seal::digest;
 use serde::{Deserialize, Serialize};
 pub use settings::{
     AfterExtinction, DisplayMode, Level, RESOLUTIONS, Settings, UI_SCALE_MAX, UI_SCALE_MIN,
@@ -39,7 +42,7 @@ use thiserror::Error;
 /// **Raise it with every change to a stored type** - a field added, removed,
 /// reordered or retyped anywhere inside a saved experiment. Files of another format
 /// are refused and removed. A test pins the layout and fails when this was forgotten.
-pub const SAVE_FORMAT: u32 = 8;
+pub const SAVE_FORMAT: u32 = 9;
 /// Layout version of the achievements file.
 ///
 /// It has its own number so that a new layout of the saves does not cost the player
@@ -54,6 +57,10 @@ pub const HABITAT_FORMAT: u32 = 1;
 pub const SETTINGS_FORMAT: u32 = 1;
 /// The game version written into every save file.
 pub const GAME_VERSION: &str = env!("CARGO_PKG_VERSION");
+/// The largest JSON file the game reads (a habitat, the settings), in bytes.
+const MOST_JSON: u64 = 1024 * 1024;
+/// The longest name a saved experiment carries, in characters.
+const MOST_NAME: usize = 64;
 
 /// One saved experiment.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -166,6 +173,10 @@ fn read_json<T: for<'de> Deserialize<'de>>(
     path: &Path,
     supported: u32,
 ) -> Result<Option<T>, PersistenceError> {
+    // A file of this game is small. One that is not is not read at all.
+    if fs::metadata(path).is_ok_and(|file| file.len() > MOST_JSON) {
+        return Err(PersistenceError::Damaged("larger than any file of the game".to_owned()));
+    }
     match fs::read_to_string(path) {
         Ok(json) => {
             let header: Header = serde_json::from_str(&json)?;
@@ -179,8 +190,28 @@ fn read_json<T: for<'de> Deserialize<'de>>(
     }
 }
 
-fn write_json<T: Serialize>(path: &Path, value: &T) -> Result<(), PersistenceError> {
-    fs::write(path, serde_json::to_vec(value)?)?;
+/// Writes a JSON file. It replaces the one that was there only after it was written
+/// beside it, read back and found to hold a `T` again.
+fn write_json<T: Serialize + for<'de> Deserialize<'de>>(
+    path: &Path,
+    value: &T,
+) -> Result<(), PersistenceError> {
+    seal::replace(path, &serde_json::to_vec(value)?, |read| {
+        serde_json::from_slice::<T>(read)?;
+        Ok(())
+    })
+}
+
+/// Whether everything in `game` is something an experiment of this game can hold.
+/// A save comes from a file, and a file can come from anywhere.
+fn sound(game: &SaveGame) -> Result<(), PersistenceError> {
+    game.experiment.check().map_err(|flaw| PersistenceError::Damaged(flaw.to_string()))?;
+    if game.in_progress.as_ref().is_some_and(|generation| !Experiment::admits(generation)) {
+        return Err(PersistenceError::Damaged("the generation on screen is not valid".to_owned()));
+    }
+    if game.name.chars().count() > MOST_NAME || game.name.chars().any(char::is_control) {
+        return Err(PersistenceError::Damaged("the name is not one the game gives".to_owned()));
+    }
     Ok(())
 }
 
@@ -189,7 +220,7 @@ fn write_json<T: Serialize>(path: &Path, value: &T) -> Result<(), PersistenceErr
 /// # Errors
 /// [`PersistenceError::Io`] when the file cannot be written.
 pub fn save(path: &Path, game: &SaveGame) -> Result<(), PersistenceError> {
-    binary::write(path, game, SAVE_FORMAT)
+    binary::write(path, game, SAVE_FORMAT, sound)
 }
 
 /// Reads a save file. A missing file is not an error: it yields `None`.
@@ -200,7 +231,9 @@ pub fn save(path: &Path, game: &SaveGame) -> Result<(), PersistenceError> {
 /// [`PersistenceError::Encoding`] when its content is not a valid save,
 /// [`PersistenceError::Incompatible`] when it was written in another format.
 pub fn load(path: &Path) -> Result<Option<SaveGame>, PersistenceError> {
-    Ok(binary::read(path, SAVE_FORMAT)?.map(|(game, _)| game))
+    let game: Option<SaveGame> = binary::read(path, SAVE_FORMAT)?.map(|(game, _)| game);
+    game.as_ref().map(sound).transpose()?;
+    Ok(game)
 }
 
 /// Reads only the summary of a save file.
@@ -210,4 +243,73 @@ pub fn load(path: &Path) -> Result<Option<SaveGame>, PersistenceError> {
 pub fn summary(path: &Path) -> Result<Option<SaveSummary>, PersistenceError> {
     Ok(binary::read::<SaveSummary>(path, SAVE_FORMAT)?
         .map(|(found, bytes)| SaveSummary { bytes, ..found }))
+}
+
+#[cfg(test)]
+mod tests {
+    use std::path::PathBuf;
+
+    use super::*;
+
+    fn folder(name: &str) -> PathBuf {
+        let folder = std::env::temp_dir().join(format!("revolution-sound-{name}"));
+        drop(fs::remove_dir_all(&folder));
+        fs::create_dir_all(&folder).expect("a folder");
+        folder
+    }
+
+    /// A file exactly as the game writes it - but holding `game`, whatever that is.
+    fn forged(path: &Path, game: &SaveGame) {
+        fs::write(path, binary::encode(game, SAVE_FORMAT, true).expect("encode")).expect("write");
+    }
+
+    fn game(config: ExperimentConfig) -> SaveGame {
+        SaveGame::new("Shared", Experiment::new(config), None, BTreeSet::new())
+    }
+
+    #[test]
+    fn a_save_with_settings_no_experiment_can_have_is_neither_read_nor_written() {
+        let folder = folder("settings");
+        let path = folder.join("shared.revo");
+        let endless =
+            ExperimentConfig { lifespan_seconds: 4_000_000, ..ExperimentConfig::default() };
+        forged(&path, &game(endless.clone()));
+        let read = load(&path);
+        assert!(
+            matches!(&read, Err(PersistenceError::Damaged(why)) if why.contains("lifespan")),
+            "a well-formed file with a lifespan of weeks is refused by name: {read:?}"
+        );
+        save(&path, &game(ExperimentConfig::default())).expect("a sound one is written");
+        let refused = save(&path, &game(endless));
+        assert!(matches!(refused, Err(PersistenceError::Damaged(_))), "nor is one written");
+        let kept = load(&path).expect("reads").expect("there");
+        assert_eq!(kept.experiment.config(), &ExperimentConfig::default(), "the good file stays");
+        drop(fs::remove_dir_all(&folder));
+    }
+
+    #[test]
+    fn a_save_with_a_name_no_dialog_gives_is_refused() {
+        let folder = folder("name");
+        let path = folder.join("shared.revo");
+        for name in ["x".repeat(MOST_NAME + 1), "two\nlines".to_owned()] {
+            let named = SaveGame { name, ..game(ExperimentConfig::default()) };
+            forged(&path, &named);
+            assert!(matches!(load(&path), Err(PersistenceError::Damaged(_))), "{:?}", named.name);
+        }
+        let longest = SaveGame { name: "x".repeat(MOST_NAME), ..game(ExperimentConfig::default()) };
+        forged(&path, &longest);
+        assert!(load(&path).is_ok(), "the longest name there is");
+        drop(fs::remove_dir_all(&folder));
+    }
+
+    #[test]
+    fn a_json_file_larger_than_any_of_the_game_is_not_read() {
+        let folder = folder("json");
+        let path = folder.join("huge.json");
+        let padding = " ".repeat(usize::try_from(MOST_JSON).expect("fits") + 1);
+        fs::write(&path, format!("{{\"format\":1}}{padding}")).expect("write");
+        let read = read_json::<Header>(&path, 1);
+        assert!(matches!(read, Err(PersistenceError::Damaged(_))), "refused unread");
+        drop(fs::remove_dir_all(&folder));
+    }
 }

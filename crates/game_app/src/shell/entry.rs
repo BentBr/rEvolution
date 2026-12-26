@@ -1,6 +1,6 @@
 //! What the setup form takes when a value is typed, and what it refuses.
 
-use domain_experiment::{SEED_SPAN, seed_from_text};
+use domain_experiment::{SEED_SPAN, limits, seed_from_text};
 use domain_genetics::LocusCount;
 
 use super::field::{Field, Switch};
@@ -70,9 +70,9 @@ impl SetupForm {
     pub(crate) fn range(&self, field: Field) -> Option<(u32, u32)> {
         let most_genes = u32::from(LocusCount::MAX.get());
         match field {
-            Field::Founders => Some((10, 1000)),
-            Field::Capacity => Some((10, 2000)),
-            Field::Brood => Some((1, 8)),
+            Field::Founders => Some(limits::FOUNDERS),
+            Field::Capacity => Some(limits::CAPACITY),
+            Field::Brood => Some(limits::BROOD),
             Field::Loci => Some((1, most_genes)),
             // A genome cannot be told to stay shorter than it starts.
             Field::LociLimit => Some((u32::from(self.loci), most_genes)),
@@ -84,7 +84,7 @@ impl SetupForm {
             | Field::ImpactErraticism
             | Field::ImpactCommunity
             | Field::ImpactAggression => Some((0, 10_000)),
-            Field::Lifespan => Some((5, 120)),
+            Field::Lifespan => Some(limits::LIFESPAN),
             Field::MutationStep => Some((0, 5_000)),
             // A quarter of the standard pace to four times it.
             Field::TopSpeed => Some((2_500, 40_000)),

@@ -257,8 +257,21 @@ seeds can always run side by side — see [measurement](07-measurement.md).
   short header (kind of file, format number), then the data, compressed. Each kind has its
   own format number.
   Compact and fast, but tied to the exact layout of what is stored: any change to it makes
-  older files unreadable. Saved experiments are of format 8 (`SAVE_FORMAT`): the
+  older files unreadable. Saved experiments are of format 9 (`SAVE_FORMAT`): the
   history of an experiment is stored now, with settings and founders that wait for the next birth.
+- **Sealed and checked** [built]: every file the game writes carries a checksum over its
+  content (binary files as their last 8 bytes, a habitat file as `seal` beside the game
+  version that wrote it, a settings code as its second part). A file or code that was cut
+  short or changed is refused. The checksum guards against accidents and casual edits; it
+  is not a signature - an offline game holds no secret a signature would need. What makes a
+  save, a habitat or a code from somebody else harmless is that everything read is checked
+  before it is used: every setting within the bounds of the setup, every habitat valid, no
+  population or genome larger than the game makes them, no file larger than the game
+  writes. Files and codes written before the seal existed are still read, and checked the
+  same way.
+- **Written safely** [built]: a file is first written beside the one it replaces, read
+  back and checked; only then does it take its place. A save that fails leaves the old
+  save untouched.
 - **Versioning**: the format number of a kind is raised with every such change to it. A file
   in another format is not migrated but **removed** when the game starts. Losing them on an
   update is accepted for now. Because the kinds count separately, a change to what a save

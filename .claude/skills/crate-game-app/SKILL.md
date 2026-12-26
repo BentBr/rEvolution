@@ -23,7 +23,7 @@ it. It contains **no rules of evolution**.
 | `crates/game_app/src/shell/form.rs` | `SetupForm`: the new-experiment settings in whole steps (`adjust`; the seed is not stepped), `config()`, `Refused`. Percentages (`growth`, `rate`, `step`, `loss`, `speed`, `slow`) are kept in hundredths of a percent; `loss_on`/`slow_on` are the two switches - a value counts only while its switch is on. |
 | `crates/game_app/src/shell/entry.rs` | What the form takes when typed: limits (`range`), `enter` takes a value or refuses it, `reseed`. `is_share`, `written`, `hundredths`: percentages take a whole number or two decimals (point or comma). `is_on`, `toggle`, `settle`: the switches. |
 | `crates/game_app/src/shell/typing.rs` | Typing into the setup form: `Editing` (`field: None` is the settings code), `Shell::edit`, `edit_code`, `type_value`, `erase_value`, `commit` (refused: a `Notice`, and the value stays open); `setup_action` (adjust, edit, `Reseed`, `Copy`, start, pick habitat) and the code box `code_entry` (`Row::Entry`). |
-| `crates/game_app/src/shell/code.rs` | The settings code: `code(config)` writes every setting as one base64 string (own base64, version prefix `1`), `form(code, customs)` reads it back through `SetupForm::enter` or says why not (`BadCode`). A custom habitat travels by name and must be saved locally. Version prefix is now `3`: 17 typed lines (`TYPED`), the four trait weights last; decimals with a comma because the point parts the lines. Codes with prefix `1` (10 lines) and `2` (13 lines: plus deletion, top speed, refuge slow-down) are still read; what they do not know stays standard. |
+| `crates/game_app/src/shell/code.rs` | The settings code: `code(config)` writes every setting as one base64 string (own base64, version prefix `1`), `form(code, customs)` reads it back through `SetupForm::enter` or says why not (`BadCode`). A custom habitat travels by name and must be saved locally. Version prefix is now `4`: `4.<checksum>.<game version>.<lines>` - the checksum (`infra_persistence::digest`, 16 hex digits) covers everything after it, a code that does not fit is `Unreadable`; prefix `3` is the same without checksum and version and is still read. 17 typed lines (`TYPED`), the four trait weights last; decimals with a comma because the point parts the lines. Codes with prefix `1` (10 lines) and `2` (13 lines: plus deletion, top speed, refuge slow-down) are still read; what they do not know stays standard. |
 | `crates/game_app/src/shell/overview.rs` | `value`: one setting of a running experiment as text; `experiment_settings`: the read-only `Screen::ExperimentSettings` (`Row::Facts`) with the buttons that copy the seed and the settings code (`UiAction::Copy` -> `Effect::Copy`, `Notice::Copied`). |
 | `crates/game_app/src/shell/field.rs` | `Field` (one line of the form), its label and tooltip text, `Step`, names of the built-in habitats. `Switch` (`Deletion`, `RefugeSlow`) and `Field::switch`: a line that is shown only while its switch is on (`Row::Check`, `UiAction::Toggle`). The group "Traits" has four lines (`ImpactVitality`, `ImpactErraticism`, `ImpactCommunity`, `ImpactAggression`): 0-100 % with two decimals, in steps of 5. |
 | `crates/game_app/src/shell/panel.rs` | What a screen is made of: `Panel`, `Layout`, `Row`, `Card`, `Picture`. |
@@ -239,3 +239,15 @@ Everything else is measured - which is another reason logic belongs there.
 - The texts are the area `opening` of `domain_i18n`; it already holds the words for the
   founders line, changing the habitat, preserving and the question after an extinction,
   which are not built yet.
+
+## The last generation on screen, mastered habitats of one's own
+
+- `Lab::last()` is how the generation culled last on screen went - also a preserved one,
+  which the chronicle does not record. The sidebar and the chart caption read it
+  (`crates/game_app/src/readout.rs`), not `chronicle().latest()`.
+- `session::note_own` marks the custom habitat an experiment lives in as mastered once it
+  `adapted_here()`: in its file (`Library::note_mastered`) and in `Shell::customs`. The
+  habitat cards give a custom habitat a standing without a level
+  (`Card::standing: Option<(Option<Level>, Access)>`), so a mastered one shows the medal.
+- The CLI refuses settings outside `domain_experiment::limits` (`ExperimentConfig::check`).
+

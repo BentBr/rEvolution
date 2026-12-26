@@ -85,6 +85,12 @@ impl Experiment {
 
     /// Does, right before a birth, what the player asked for since the last one.
     pub(crate) fn arrange(&mut self) {
+        // Another habitat, other settings, other Evolies: what everyone survived before
+        // says nothing about what comes now.
+        let settles = self.kept.is_none() && self.settling.is_some();
+        if self.moving.is_some() || self.retuning.is_some() || settles {
+            self.full = None;
+        }
         if let Some(next) = self.moving.take() {
             self.note(Deed::Moved { from: (&self.config.habitat).into(), to: (&next).into() });
             self.habitat = next.build();

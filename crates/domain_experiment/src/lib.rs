@@ -11,6 +11,7 @@ mod history;
 mod moves;
 mod preserve;
 mod seed;
+mod sound;
 
 pub use config::{AncestryRecord, ExperimentConfig, HabitatChoice, Motion};
 use domain_ancestry::{Ancestry, Pedigree};
@@ -26,6 +27,7 @@ pub use history::{Change, Deed, Place};
 use preserve::Start;
 pub use seed::{SEED_LENGTH, SEED_SPAN, seed_from_text, seed_text};
 use serde::{Deserialize, Serialize};
+pub use sound::{Unsound, limits};
 
 /// Simulation ticks per simulated second.
 pub const TICKS_PER_SECOND: u32 = 30;
@@ -60,6 +62,9 @@ pub struct Experiment {
     /// What the generation culled last was born from.
     #[serde(default)]
     culled: Option<Start>,
+    /// What the last generation everyone survived was born from - in this habitat,
+    /// under these settings. It is the one preserving goes back to.
+    full: Option<Start>,
     /// The generation that is preserved: born again and again while this is set.
     #[serde(default)]
     kept: Option<Start>,
@@ -120,6 +125,7 @@ impl Experiment {
             parents: Vec::new(),
             born: None,
             culled: None,
+            full: None,
             kept: None,
             replaying: false,
             moving: None,
@@ -157,6 +163,7 @@ impl Experiment {
             parents: Vec::new(),
             born: None,
             culled: None,
+            full: None,
             kept: None,
             replaying: false,
             moving: None,
@@ -280,6 +287,9 @@ impl Experiment {
         }
         self.chronicle.record(record);
         self.culled = self.born.take();
+        if record.is_total_adaptation() {
+            self.full.clone_from(&self.culled);
+        }
         let notes: Vec<Option<Ancestry>> =
             verdict.survivors.iter().map(|survivor| self.ancestry(survivor.index)).collect();
         let (born_as, parents): (Vec<usize>, Vec<Genome>) =

@@ -47,7 +47,7 @@ fixed_settings = "Vast voor dit experiment"
 
 preserve = "Bewaren"
 back_to_nature = "Terug naar de natuur"
-preserve_hint = "Bewaard: kinderen zijn exacte kopieën en elke generatie begint op dezelfde manier, dus een resultaat herhaalt zich. Terug naar de natuur: mutatie en toeval keren terug."
+preserve_hint = "Bewaard: kinderen zijn exacte kopieën en elke generatie begint op dezelfde manier, dus een resultaat herhaalt zich. Terug naar de natuur: mutatie en toeval keren terug. Bewaard wordt de laatste generatie waarin iedereen overleefde; is die er hier niet, dan de zojuist geziene."
 
 extinct_title = "Uitgestorven"
 extinct_text = "Niemand heeft het toevluchtsoord bereikt. Hoe gaat dit experiment verder?"

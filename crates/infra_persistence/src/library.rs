@@ -11,6 +11,7 @@ use domain_i18n::DateTime;
 use serde::{Deserialize, Serialize};
 
 use crate::binary::{self, BINARY};
+use crate::habitat_file::HabitatFile;
 use crate::settings::Settings;
 use crate::{
     ACHIEVEMENTS_FORMAT, CAREER_FORMAT, Career, HABITAT_FORMAT, PersistenceError, SAVE_FORMAT,
@@ -49,6 +50,10 @@ pub struct SavedHabitat {
     #[serde(default)]
     pub description: String,
     pub habitat: Habitat,
+    /// Whether a full population of the player got home completely in it. Kept for as
+    /// long as the habitat itself stays as it is.
+    #[serde(default)]
+    pub mastered: bool,
 }
 
 /// A file name for `name`: lower-case letters and digits, everything else a dash.
@@ -224,14 +229,33 @@ impl Library {
         habitat: &Habitat,
     ) -> Result<PathBuf, PersistenceError> {
         let path = self.file(HABITATS, name, JSON)?;
-        let saved = SavedHabitat {
-            format: HABITAT_FORMAT,
-            name: name.to_owned(),
-            description: description.trim().to_owned(),
-            habitat: habitat.clone(),
-        };
-        write_json(&path, &saved)?;
+        // Saved again as it was, a mastered habitat stays mastered; a changed one is
+        // another habitat and has to be mastered again.
+        let mastered =
+            Self::stored(&path).is_some_and(|was| was.mastered && was.habitat == *habitat);
+        write_json(&path, &HabitatFile::sealed(name, description, habitat, mastered))?;
         Ok(path)
+    }
+
+    fn stored(path: &Path) -> Option<SavedHabitat> {
+        read_json::<HabitatFile>(path, HABITAT_FORMAT).ok().flatten().and_then(HabitatFile::opened)
+    }
+
+    /// Notes that the custom habitat saved as `name` was mastered - if it is still the
+    /// very `habitat` the Evolies lived in. Says whether that was news.
+    ///
+    /// # Errors
+    /// [`PersistenceError::Io`] when the file cannot be written.
+    pub fn note_mastered(&self, name: &str, habitat: &Habitat) -> Result<bool, PersistenceError> {
+        let path = self.file(HABITATS, name, JSON)?;
+        let Some(saved) = Self::stored(&path).filter(|saved| saved.habitat == *habitat) else {
+            return Ok(false);
+        };
+        if saved.mastered {
+            return Ok(false);
+        }
+        write_json(&path, &HabitatFile::sealed(&saved.name, &saved.description, habitat, true))?;
+        Ok(true)
     }
 
     /// Every readable custom habitat that still passes validation, sorted by file name.
@@ -242,8 +266,8 @@ impl Library {
         let stored = files(&self.root.join(HABITATS), |path| has_extension(path, JSON))?;
         Ok(stored
             .into_iter()
-            .filter_map(|path| read_json::<SavedHabitat>(&path, HABITAT_FORMAT).ok().flatten())
-            .filter(|saved| saved.habitat.validate().is_ok())
+            .filter_map(|path| read_json::<HabitatFile>(&path, HABITAT_FORMAT).ok().flatten())
+            .filter_map(HabitatFile::opened)
             .collect())
     }
 
@@ -282,7 +306,12 @@ impl Library {
     /// [`PersistenceError::Io`] when the folder or file cannot be written.
     pub fn save_achievements(&self, achievements: &Unlocked) -> Result<(), PersistenceError> {
         fs::create_dir_all(&self.root)?;
-        binary::write(&self.own(ACHIEVEMENTS, BINARY), achievements, ACHIEVEMENTS_FORMAT)
+        binary::write(
+            &self.own(ACHIEVEMENTS, BINARY),
+            achievements,
+            ACHIEVEMENTS_FORMAT,
+            |_| Ok(()),
+        )
     }
 
     /// What the player did over all experiments; nothing when nothing was stored or
@@ -301,7 +330,7 @@ impl Library {
     /// [`PersistenceError::Io`] when the folder or file cannot be written.
     pub fn save_career(&self, career: &Career) -> Result<(), PersistenceError> {
         fs::create_dir_all(&self.root)?;
-        binary::write(&self.own(CAREER, BINARY), career, CAREER_FORMAT)
+        binary::write(&self.own(CAREER, BINARY), career, CAREER_FORMAT, |_| Ok(()))
     }
 }
 

@@ -11,7 +11,7 @@ use domain_genetics::Genome;
 use domain_habitat::Habitat;
 use domain_i18n::DateTime;
 use domain_opening::PATIENCE;
-use infra_persistence::{Career, Library, SaveGame, Unlocked, fingerprint, load};
+use infra_persistence::{Career, Library, SaveGame, SavedHabitat, Unlocked, fingerprint, load};
 
 use crate::lab::Lab;
 use crate::shell::Notice;
@@ -109,6 +109,29 @@ impl Watch {
         self.seen = records.len();
         self.progress
     }
+}
+
+/// Notes that the habitat of the player's own the experiment lives in was mastered:
+/// in its file, and in `customs`, the list the menus show. Says whether that was news.
+pub(crate) fn note_own(
+    library: &Library,
+    customs: &mut [SavedHabitat],
+    experiment: &Experiment,
+) -> bool {
+    let HabitatChoice::Custom { name, habitat } = &experiment.config().habitat else {
+        return false;
+    };
+    let lived_in = |saved: &&mut SavedHabitat| {
+        saved.name == *name && saved.habitat == *habitat && !saved.mastered
+    };
+    // A population that moved has to adapt again: where it came from does not count.
+    let Some(saved) = customs.iter_mut().find(lived_in).filter(|_| experiment.adapted_here())
+    else {
+        return false;
+    };
+    // Best effort, like the career: a mark that cannot be written is earned again.
+    saved.mastered = library.note_mastered(name, habitat).unwrap_or(false);
+    saved.mastered
 }
 
 /// Notes in `career` what the experiment on screen has shown (`progress`) that the game
@@ -218,11 +241,12 @@ mod tests {
         let config = ExperimentConfig {
             habitat: HabitatId::OpenPlain.into(),
             founders: 10,
-            lifespan_seconds: 1,
+            lifespan_seconds: 5,
             ..ExperimentConfig::default()
         };
         let mut lab = Lab::new(1, config);
-        for _ in 0..45 {
+        // One lifespan of five seconds, and half a second of the next.
+        for _ in 0..165 {
             lab.tick();
         }
         lab
@@ -478,5 +502,32 @@ mod tests {
         assert_ne!(first, second, "another moment, another seed");
         assert!((first ^ second).count_ones() > 8, "and not just the last bit: {first} {second}");
         assert_eq!(stirred(5, 7), stirred(5, 7), "the same moment gives the same number");
+    }
+
+    #[test]
+    fn a_habitat_of_ones_own_is_marked_once_a_full_population_got_home_in_it() {
+        let scratch = Scratch::new("own-mastered");
+        let library = Library::new(&scratch.0);
+        let plain = HabitatId::OpenPlain.build();
+        library.save_habitat("My Plain", "", &plain).unwrap();
+        let mut customs = library.habitats().unwrap();
+        let own = HabitatChoice::Custom { name: "My Plain".to_owned(), habitat: plain };
+        let config = ExperimentConfig {
+            habitat: own,
+            traits: domain_genetics::TraitImpact::NONE,
+            ..ExperimentConfig::default()
+        };
+        let mut lab = Lab::new(1, config);
+        lab.skip(3);
+        assert!(!note_own(&library, &mut customs, lab.experiment()), "nobody adapted yet");
+        let full = (0..400).filter_map(|_| lab.skip(1)).any(|record| record.is_total_adaptation());
+        assert!(full, "the plain is learnt");
+        assert!(note_own(&library, &mut customs, lab.experiment()), "news");
+        assert!(customs[0].mastered, "the list of the menus knows");
+        assert!(library.habitats().unwrap()[0].mastered, "and so does the file");
+        assert!(!note_own(&library, &mut customs, lab.experiment()), "once");
+        // A built-in habitat is not one of the player's own.
+        let built_in = Lab::new(2, ExperimentConfig::default());
+        assert!(!note_own(&library, &mut customs, built_in.experiment()), "not a custom one");
     }
 }

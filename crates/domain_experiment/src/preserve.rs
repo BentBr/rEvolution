@@ -30,10 +30,13 @@ impl Experiment {
 
     /// Preserves a generation, or gives it back to nature.
     ///
-    /// Preserved is the generation culled last - the one whose result the player has
-    /// just seen - or, before the first cull, the one that is running or about to be
-    /// born. From the next birth on that very generation is born again and again: the
-    /// same genomes at the same places with the same chances, so its result repeats.
+    /// Preserved is the last generation everyone survived, however many generations
+    /// have mutated away from it since - as long as the habitat, the settings and the
+    /// lineage are still the ones it lived with. Where there is none, it is the
+    /// generation culled last - the one whose result the player has just seen - or,
+    /// before the first cull, the one that is running or about to be born. From the
+    /// next birth on that very generation is born again and again: the same genomes at
+    /// the same places with the same chances, so its result repeats.
     /// Such a generation is shown, not recorded: the chronicle stands still and nothing
     /// is bred. Back to nature, the next cull counts again and its survivors breed.
     pub fn preserve(&mut self, on: bool) {
@@ -41,9 +44,18 @@ impl Experiment {
             return;
         }
         self.kept = on
-            .then(|| self.culled.clone().or_else(|| self.born.clone()))
+            .then(|| {
+                self.full.clone().or_else(|| self.culled.clone()).or_else(|| self.born.clone())
+            })
             .map(|seen| seen.unwrap_or_else(|| self.start()));
         self.note(Deed::Preserved(on));
+    }
+
+    /// Whether there is a generation everyone survived to go back to: preserving then
+    /// keeps that one, not the generation culled last.
+    #[must_use]
+    pub const fn has_full_house(&self) -> bool {
+        self.full.is_some()
     }
 
     /// Whether a generation is preserved.
@@ -181,5 +193,62 @@ mod tests {
         experiment.preserve(false);
         let free = experiment.advance();
         assert_eq!(free.generation, adapted.generation + 1, "back to nature: the next one counts");
+    }
+
+    /// The open plain without temperament, run until everyone survived once.
+    fn adapted() -> (Experiment, GenerationRecord) {
+        let calm = ExperimentConfig {
+            habitat: HabitatId::OpenPlain.into(),
+            traits: domain_genetics::TraitImpact::NONE,
+            ..ExperimentConfig::default()
+        };
+        let mut experiment = Experiment::new(calm);
+        let full =
+            (0..400).map(|_| experiment.advance()).find(GenerationRecord::is_total_adaptation);
+        (experiment, full.expect("the open plain is adapted to within 400 generations"))
+    }
+
+    #[test]
+    fn preserving_goes_back_to_the_last_generation_everyone_survived() {
+        let (mut experiment, full) = adapted();
+        assert!(experiment.has_full_house(), "there is one to go back to");
+        // Nature goes on: mutation soon costs somebody the way home.
+        let lost = (0..300).map(|_| experiment.advance()).find(|record| !record.is_flawless());
+        let lost = lost.expect("mutation breaks a full house within 300 generations");
+        assert!(lost.survivors < lost.population, "the generation seen last lost somebody");
+        experiment.preserve(true);
+        for round in 0..5 {
+            let again = experiment.advance();
+            assert_eq!(
+                outcome(again),
+                outcome(full),
+                "round {round}: the full house, not the last"
+            );
+        }
+        experiment.preserve(false);
+        let free = experiment.advance();
+        assert_eq!(free.generation, lost.generation + 1, "back to nature: the count goes on");
+    }
+
+    #[test]
+    fn a_full_house_of_another_habitat_or_other_settings_is_not_gone_back_to() {
+        let (mut moved, _) = adapted();
+        moved.move_to(HabitatId::TheWall.into());
+        let first = moved.advance();
+        assert!(!moved.has_full_house(), "what the plain taught says nothing about the wall");
+        moved.preserve(true);
+        assert_eq!(outcome(moved.advance()), outcome(first), "kept is the generation seen last");
+        let (mut retuned, _) = adapted();
+        let mut longer = retuned.config().clone();
+        longer.lifespan_seconds = 30;
+        retuned.retune(&longer);
+        let _born_under_them = retuned.begin();
+        assert!(!retuned.has_full_house(), "other settings: forgotten at the next birth");
+        let (mut settled, _) = adapted();
+        let founders = Experiment::new(ExperimentConfig::default()).genomes().to_vec();
+        settled.resettle("Others", founders);
+        let strangers = settled.advance();
+        assert!(!strangers.is_total_adaptation(), "random founders do not all get home");
+        assert!(!settled.has_full_house(), "other Evolies: the full house is forgotten");
     }
 }

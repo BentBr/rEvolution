@@ -47,7 +47,7 @@ fixed_settings = "Fixado para esta experiência"
 
 preserve = "Preservar"
 back_to_nature = "Voltar à natureza"
-preserve_hint = "Preservado: os filhos são cópias exatas e cada geração começa da mesma maneira, por isso um resultado repete-se. Voltar à natureza: a mutação e o acaso regressam."
+preserve_hint = "Preservado: os filhos são cópias exatas e cada geração começa da mesma maneira, por isso um resultado repete-se. Voltar à natureza: a mutação e o acaso regressam. Preserva-se a última geração em que todos sobreviveram; se aqui não houver nenhuma, a que acabou de ser vista."
 
 extinct_title = "Extintos"
 extinct_text = "Ninguém chegou ao refúgio. Como continua esta experiência?"

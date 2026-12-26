@@ -314,6 +314,7 @@ mod tests {
             name: name.to_owned(),
             description: String::new(),
             habitat: HabitatId::TheMire.build(),
+            mastered: false,
         }
     }
 

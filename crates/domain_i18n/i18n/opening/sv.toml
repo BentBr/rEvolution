@@ -47,7 +47,7 @@ fixed_settings = "Fast för det här experimentet"
 
 preserve = "Bevara"
 back_to_nature = "Tillbaka till naturen"
-preserve_hint = "Bevarat: barnen är exakta kopior och varje generation börjar på samma sätt, så ett resultat upprepas. Tillbaka till naturen: mutation och slump återvänder."
+preserve_hint = "Bevarat: barnen är exakta kopior och varje generation börjar på samma sätt, så ett resultat upprepas. Tillbaka till naturen: mutation och slump återvänder. Bevarad blir den senaste generationen där alla överlevde; finns ingen här, den som just visades."
 
 extinct_title = "Utdöda"
 extinct_text = "Ingen nådde tillflykten. Hur ska det här experimentet fortsätta?"

@@ -52,13 +52,21 @@ impl Shell {
             .into_iter()
             .enumerate()
             .map(|(index, (name, take, habitat))| {
+                // A habitat of the player's own has no level, but it can be mastered.
+                let own = index.checked_sub(HabitatId::ALL.len());
+                let mastered = own.and_then(|at| self.customs.get(at)).map(|saved| saved.mastered);
+                let mut lines = vec![take];
+                if mastered == Some(true) {
+                    lines.insert(0, self.label(Msg::HabitatMastered));
+                }
+                let access = |done| if done { Access::Mastered } else { Access::Open };
                 Row::Card(Card {
                     picture: Picture::Habitat(Box::new(habitat)),
                     title: name,
-                    lines: vec![take],
+                    lines,
                     action: Some(action(index)),
                     chosen: chosen == Some(index),
-                    standing: None,
+                    standing: mastered.map(|done| (None, access(done))),
                 })
             })
             .collect()
@@ -140,7 +148,7 @@ impl Shell {
             Access::Open
         };
         let action = if access == Access::Locked { None } else { card.action };
-        Card { lines, action, standing: Some((level, access)), ..card }
+        Card { lines, action, standing: Some((Some(level), access)), ..card }
     }
 
     /// Everything the creator can open: the built-in habitats, then the saved ones.

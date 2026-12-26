@@ -218,6 +218,9 @@ pub(crate) fn parse(mut args: impl Iterator<Item = String>) -> Result<Options, S
             unknown => return Err(format!("unknown argument '{unknown}'")),
         }
     }
+    // The same bounds as in the setup: no flag asks for an experiment the game cannot be
+    // set to (a lifespan of days, a population of millions).
+    options.config.check().map_err(|flaw| flaw.to_string())?;
     Ok(options)
 }
 
@@ -470,5 +473,14 @@ mod tests {
         for flag in ["--from", "--mutation", "--unlocked", "the-island", "tar-fields"] {
             assert!(USAGE.contains(flag), "the help names {flag}");
         }
+    }
+
+    #[test]
+    fn a_flag_cannot_ask_for_more_than_the_setup_allows() {
+        for wrong in [["--lifespan", "100000"], ["--capacity", "5000000"], ["--founders", "3"]] {
+            let error = parse_str(&wrong).unwrap_err();
+            assert!(error.contains("out of range"), "{wrong:?} is refused: {error}");
+        }
+        assert!(parse_str(&["--lifespan", "120", "--capacity", "2000"]).is_ok(), "the bounds");
     }
 }

@@ -38,8 +38,9 @@ pub(crate) struct Card {
     pub(crate) action: Option<UiAction>,
     /// Whether this is the one currently chosen.
     pub(crate) chosen: bool,
-    /// For a built-in habitat in the picker: how hard it is and how the player stands.
-    pub(crate) standing: Option<(Level, Access)>,
+    /// For a habitat in the picker: how hard it is (a built-in one) and how the player
+    /// stands with it.
+    pub(crate) standing: Option<(Option<Level>, Access)>,
 }
 
 /// One line of a menu.

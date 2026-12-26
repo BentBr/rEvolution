@@ -18,6 +18,8 @@ Depends on experiment, simulation, habitat, achievements, i18n, `serde`, `serde_
 | `crates/infra_persistence/src/lib.rs` | `SaveGame`, `SaveSummary`, `Career`, `fingerprint`, `SAVE_FORMAT`, `ACHIEVEMENTS_FORMAT`, `CAREER_FORMAT`, `HABITAT_FORMAT`, `SETTINGS_FORMAT`, `GAME_VERSION`, `save`, `load`, `summary`, `PersistenceError`; JSON for habitats and settings. |
 | `crates/infra_persistence/src/binary.rs` | The binary layout: header (`rEvo`, format, packed flag) + postcard body; `encode`, `read`, `write`, `is_outdated` - each takes the format number of the kind of file. |
 | `crates/infra_persistence/src/library.rs` | `Library` (the data folder): `save_game`, `games`, `save_habitat`, `habitats`, `settings`, `save_settings`, `achievements`, `save_achievements`, `career`, `save_career`, `discard_outdated`; `Unlocked` (achievement -> moment); `file_stem`. |
+| `crates/infra_persistence/src/habitat_file.rs` | `HabitatFile`: a custom habitat as its JSON file holds it (game version, seal, mastered), `sealed` to write, `opened` to check and read. |
+| `crates/infra_persistence/src/seal.rs` | `digest` (the checksum of every sealed file and of the settings code) and `replace`: write beside the file, read back, check, only then rename over it. |
 | `crates/infra_persistence/src/settings.rs` | `Settings`, `DisplayMode`, `Level`, `RESOLUTIONS`, `WINDOW_MIN`/`WINDOW_MAX`, `UI_SCALE_MIN`/`UI_SCALE_MAX`, `checked`. |
 | `crates/infra_persistence/tests/save_load.rs` | Integration tests against real files: saves, the pinned layout, habitats, removing other formats. |
 | `crates/infra_persistence/tests/player_files.rs` | The same for what belongs to the player: settings, achievements, career, fingerprint. |
@@ -32,7 +34,7 @@ both continues **exactly** as the unsaved experiment would have
 
 ## Versioning
 
-- **Every kind of binary file has its own format number**: `SAVE_FORMAT` (8) for saves,
+- **Every kind of binary file has its own format number**: `SAVE_FORMAT` (9) for saves,
   `ACHIEVEMENTS_FORMAT` (2) for `achievements.revo`, `CAREER_FORMAT` (3) for `career.revo`.
   Raising one does not touch the other kinds: a change to what a save holds keeps the
   unlocked achievements.
@@ -103,9 +105,36 @@ dash - so a typed name can never leave the folder. Same stem = same file = repla
   between `WINDOW_MIN` and `WINDOW_MAX` - one of `RESOLUTIONS` or the size of a window
   resized by hand -, `UI_SCALE_MIN`..`UI_SCALE_MAX`, 0..100).
 
+## Sealed, checked, written safely
+
+- **Seal.** Every binary file ends in 8 bytes: `seal::digest` over everything before
+  them; bit 1 of the flags byte says so (bit 0: gzip). A sealed file whose checksum does
+  not fit, with unknown flags, or one that unpacks to more than 512 MiB is `Damaged`. A
+  file without the seal bit is of an earlier build and is still read. A habitat file
+  carries `game_version` and `seal` (hex, over format, version, name, description,
+  habitat, mastered); a file without `seal` is read, one whose seal does not fit is not
+  offered. JSON files over 1 MiB are not read.
+- **The seal is a checksum, not a signature.** The game is one offline program: whatever
+  it computes, anybody can. The seal catches accidents and casual edits. What makes a
+  file from elsewhere harmless is the check below.
+- **Everything read is checked.** `load` and `save` run `Experiment::check`
+  (`domain_experiment`, `crates/domain_experiment/src/sound.rs`: every setting within
+  `limits`, every habitat valid, populations and genomes no larger than the game makes
+  them), `Experiment::admits` for the generation on screen, and the name (64 characters,
+  no control characters): otherwise `Damaged`. `habitats()` drops files with names or
+  descriptions too long, more than 256 pieces of a kind, or a habitat that fails
+  `Habitat::validate`.
+- **A file is replaced only by one that was read back and found good.** `binary::write`
+  and `write_json` go through `seal::replace`: the bytes are written to `name.tmp` beside
+  the file, synced, read back, compared, decoded and (saves) checked; only then renamed
+  over the old file. If anything fails the old file stays and the draft is removed.
+- **A custom habitat can be mastered.** `SavedHabitat::mastered` (JSON, default false);
+  `Library::note_mastered(name, habitat)` sets it if the file still holds that very
+  habitat; `save_habitat` keeps it when the habitat is saved again unchanged and drops it
+  when the geometry changed.
+
 ## Known gaps
 
-- `save` is not atomic (no write-to-temp + rename). Add that before autosave lands.
 - No migration of older formats yet (`docs/concept/12-open-questions.md`).
 
 ## Tests

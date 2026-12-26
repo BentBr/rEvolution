@@ -40,7 +40,7 @@ fn experiment(generations: u32) -> Experiment {
     let config = ExperimentConfig {
         habitat: HabitatId::OpenPlain.into(),
         founders: 12,
-        lifespan_seconds: 2,
+        lifespan_seconds: 5,
         ..ExperimentConfig::default()
     };
     let mut experiment = Experiment::new(config);
@@ -145,6 +145,7 @@ fn the_library_keeps_custom_habitats_and_drops_invalid_ones() {
         name: "Thin".to_owned(),
         description: String::new(),
         habitat: HabitatId::TheWall.build(),
+        mastered: false,
     })
     .expect("json")
     .replace("780.0", "815.0");
@@ -205,7 +206,7 @@ fn the_binary_layout_is_pinned_to_the_save_format() {
     let saved = postcard::to_allocvec(&game).expect("encode");
     assert_eq!(
         (SAVE_FORMAT, fingerprint(&saved)),
-        (8, EXPECTED_LAYOUT),
+        (9, EXPECTED_LAYOUT),
         "the stored layout changed: raise SAVE_FORMAT and update EXPECTED_LAYOUT"
     );
     // The achievements and the career have formats of their own.
@@ -228,7 +229,7 @@ fn the_binary_layout_is_pinned_to_the_save_format() {
     );
 }
 
-const EXPECTED_LAYOUT: u64 = 10_163_687_215_995_502_021;
+const EXPECTED_LAYOUT: u64 = 15_264_146_665_844_422_830;
 
 #[test]
 fn a_file_that_is_not_ours_is_damaged_not_a_crash() {
@@ -415,11 +416,20 @@ fn a_habitat_keeps_its_description_and_an_older_file_has_none() {
         .expect("save");
     let saved = library.habitats().expect("list");
     assert_eq!(saved[0].description, "Wade or walk around.", "stored without the blanks around it");
-    // A file written before the description existed.
     let written = fs::read_to_string(&path).expect("read");
-    let older = written.replacen("\"description\":\"Wade or walk around.\",", "", 1);
-    assert_ne!(older, written, "the field was in the file");
-    fs::write(&path, older).expect("write");
+    assert!(written.contains(&format!("\"game_version\":\"{GAME_VERSION}\"")), "{written}");
+    // A file that was changed after the game wrote it: its checksum no longer fits.
+    let changed = written.replacen("Wade or walk around.", "Trust me.", 1);
+    assert_ne!(changed, written, "the description was in the file");
+    fs::write(&path, changed).expect("write");
+    assert!(library.habitats().expect("list").is_empty(), "a changed file is not offered");
+    // A file written before the description existed - and before files were sealed.
+    let value: serde_json::Value = serde_json::from_str(&written).expect("json");
+    let mut fields = value.as_object().expect("an object").clone();
+    for later in ["description", "seal", "game_version"] {
+        assert!(fields.remove(later).is_some(), "{later} was in the file");
+    }
+    fs::write(&path, serde_json::to_string(&fields).expect("json")).expect("write");
     let read = library.habitats().expect("list");
     assert_eq!(read.len(), 1, "it is still offered: the format number did not change");
     assert_eq!(read[0].description, "", "with nothing written about it");
@@ -456,4 +466,32 @@ fn the_save_written_last_is_found_without_opening_any() {
     fs::write(&notes, b"mine").expect("write");
     written(&notes, 240);
     assert_ne!(library.latest_game(), Some(notes), "other files in the folder are not saves");
+}
+
+#[test]
+fn a_habitat_of_ones_own_is_marked_mastered_for_as_long_as_it_stays_as_it_is() {
+    let scratch = Scratch::new("habitat-mastered");
+    let library = Library::new(&scratch.0);
+    let mire = HabitatId::TheMire.build();
+    library.save_habitat("My Bog", "Wade.", &mire).expect("save");
+    assert!(!library.habitats().expect("list")[0].mastered, "new: not mastered");
+    let wall = HabitatId::TheWall.build();
+    assert_eq!(library.note_mastered("My Bog", &wall).ok(), Some(false), "another habitat");
+    assert_eq!(library.note_mastered("Nothing", &mire).ok(), Some(false), "no such file");
+    assert_eq!(library.note_mastered("My Bog", &mire).ok(), Some(true), "news");
+    assert_eq!(library.note_mastered("My Bog", &mire).ok(), Some(false), "once");
+    let marked = library.habitats().expect("list");
+    assert!(marked[0].mastered, "it is stored");
+    assert_eq!(marked[0].description, "Wade.", "with everything else as it was");
+    library.save_habitat("My Bog", "Wade or walk.", &mire).expect("save");
+    assert!(library.habitats().expect("list")[0].mastered, "saved again as it was: kept");
+    library.save_habitat("My Bog", "Wade or walk.", &wall).expect("save");
+    assert!(!library.habitats().expect("list")[0].mastered, "changed: to be mastered again");
+    // The mark is under the seal: a file edited to claim it is not offered.
+    let path = scratch.0.join("habitats/my-bog.json");
+    let written = fs::read_to_string(&path).expect("read");
+    let claimed = written.replacen("\"mastered\":false", "\"mastered\":true", 1);
+    assert_ne!(claimed, written, "the mark was in the file");
+    fs::write(&path, claimed).expect("write");
+    assert!(library.habitats().expect("list").is_empty(), "a changed file is not read");
 }

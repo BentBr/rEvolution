@@ -486,6 +486,7 @@ mod tests {
             name: name.to_owned(),
             description: String::new(),
             habitat: id.build(),
+            mastered: false,
         }
     }
 

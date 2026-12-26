@@ -118,3 +118,17 @@ names a habitat without its geometry). `preserve` notes itself, only on a real c
 it is stored (`SAVE_FORMAT` 8). `move_to`, `adapted_here`, `retune`, `resettle` and `arrange`
 live in `crates/domain_experiment/src/moves.rs`, preserving in
 `crates/domain_experiment/src/preserve.rs`.
+
+## Sound experiments, the last full house
+
+- `crates/domain_experiment/src/sound.rs`: `limits` (the smallest and largest value of
+  every numeric setting - the setup form in `game_app` reads them from here),
+  `ExperimentConfig::check`, `Experiment::check` and `Experiment::admits`, with
+  `Unsound::{Habitat, Setting, Population, History}`. Everything that comes from a file or
+  a flag passes them (`infra_persistence::load`/`save`, the CLI). A new numeric setting
+  gets its bounds here.
+- Preserving (`crates/domain_experiment/src/preserve.rs`) keeps `full`: what the last
+  generation everyone survived was born from. `arrange` forgets it when the habitat, the
+  settings or the founders change. Without one, preserving keeps the generation culled
+  last. `has_full_house()` says which.
+

@@ -3,9 +3,14 @@
 //! ```text
 //! "rEvo"  4 bytes   what kind of file this is
 //! format  4 bytes   the format of this kind of file, little endian
-//! packed  1 byte    1 when the body is gzip-compressed
-//! body    the rest  the value, encoded with postcard
+//! flags   1 byte    bit 0: the body is gzip-compressed; bit 1: the file is sealed
+//! body    ...       the value, encoded with postcard
+//! seal    8 bytes   the checksum of everything before it, little endian (if sealed)
 //! ```
+//!
+//! Every file written is sealed. A file without a seal is one of an earlier build:
+//! it is still read. A sealed file whose checksum does not fit is damaged - cut
+//! short, changed by hand or by a failing disk - and is refused.
 //!
 //! The body has no field names and no room for "a field added later": any
 //! change to a stored type changes its layout. That is what the format number
@@ -23,12 +28,19 @@ use flate2::write::GzEncoder;
 use serde::{Deserialize, Serialize};
 
 use crate::PersistenceError;
+use crate::seal::{digest, replace};
 
 /// The file extension of every binary file of the game.
 pub const BINARY: &str = "revo";
 
 const MAGIC: [u8; 4] = *b"rEvo";
 const HEADER: usize = 9;
+const PACKED: u8 = 1;
+const SEALED: u8 = 2;
+const SEAL: usize = 8;
+/// The most a body unpacks to. A file that claims more is not a save but a trap: a
+/// few bytes can be made to unpack into all the memory there is.
+const MOST_UNPACKED: u64 = 512 * 1024 * 1024;
 
 /// What a file says about itself before anything of it is decoded.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -62,15 +74,37 @@ pub(crate) fn encode<T: Serialize>(
     let body = postcard::to_allocvec(value)?;
     let mut file = MAGIC.to_vec();
     file.extend(format.to_le_bytes());
-    file.push(u8::from(pack));
-    if pack {
+    file.push(if pack { PACKED | SEALED } else { SEALED });
+    let mut file = if pack {
         let mut encoder = GzEncoder::new(file, Compression::default());
         encoder.write_all(&body)?;
-        Ok(encoder.finish()?)
+        encoder.finish()?
     } else {
         file.extend(body);
-        Ok(file)
+        file
+    };
+    file.extend(digest(&[&file]).to_le_bytes());
+    Ok(file)
+}
+
+/// What lies between the header and the seal, once the seal was found to fit - or
+/// everything after the header, in a file of a build that did not seal yet.
+fn sealed<'file>(
+    flags: u8,
+    rest: &'file [u8],
+    header: &[u8],
+) -> Result<&'file [u8], PersistenceError> {
+    if flags & !(PACKED | SEALED) != 0 {
+        return Err(PersistenceError::Damaged("unknown flags".to_owned()));
     }
+    if flags & SEALED == 0 {
+        return Ok(rest);
+    }
+    let broken = || PersistenceError::Damaged("the checksum does not fit".to_owned());
+    let (content, seal) =
+        rest.len().checked_sub(SEAL).and_then(|at| rest.split_at_checked(at)).ok_or_else(broken)?;
+    let found = seal.first_chunk::<SEAL>().map(|bytes| u64::from_le_bytes(*bytes));
+    if found == Some(digest(&[header, content])) { Ok(content) } else { Err(broken()) }
 }
 
 /// The decoded body of a file, ready for postcard.
@@ -85,15 +119,20 @@ fn body(bytes: &[u8], supported: u32) -> Result<Vec<u8>, PersistenceError> {
         }
     }
     let (header, rest) = bytes.split_at_checked(HEADER).unwrap_or((bytes, &[]));
-    if header.last() == Some(&1) {
-        let mut unpacked = Vec::new();
-        GzDecoder::new(rest)
-            .read_to_end(&mut unpacked)
-            .map_err(|error| PersistenceError::Damaged(error.to_string()))?;
-        Ok(unpacked)
-    } else {
-        Ok(rest.to_vec())
+    let flags = header.last().copied().unwrap_or(0);
+    let content = sealed(flags, rest, header)?;
+    if flags & PACKED == 0 {
+        return Ok(content.to_vec());
     }
+    let mut unpacked = Vec::new();
+    GzDecoder::new(content)
+        .take(MOST_UNPACKED.saturating_add(1))
+        .read_to_end(&mut unpacked)
+        .map_err(|error| PersistenceError::Damaged(error.to_string()))?;
+    if u64::try_from(unpacked.len()).unwrap_or(u64::MAX) > MOST_UNPACKED {
+        return Err(PersistenceError::Damaged("the file unpacks to more than a save holds".into()));
+    }
+    Ok(unpacked)
 }
 
 /// Reads `path` as a `T`; also returns the size of the file on disk. `T` may be
@@ -114,13 +153,19 @@ pub(crate) fn read<T: for<'de> Deserialize<'de>>(
     }
 }
 
-pub(crate) fn write<T: Serialize>(
+/// Writes `value` to `path`, sealed and compressed. The file is written beside
+/// `path` first, read back, decoded and shown to `sound`: only a file that holds a
+/// value `sound` accepts replaces the one that was there.
+pub(crate) fn write<T: Serialize + for<'de> Deserialize<'de>>(
     path: &Path,
     value: &T,
     format: u32,
+    sound: impl FnOnce(&T) -> Result<(), PersistenceError>,
 ) -> Result<(), PersistenceError> {
-    fs::write(path, encode(value, format, true)?)?;
-    Ok(())
+    replace(path, &encode(value, format, true)?, |read| {
+        let (held, _): (T, _) = postcard::take_from_bytes(&body(read, format)?)?;
+        sound(&held)
+    })
 }
 
 /// Whether the file at `path` can never be read as `format`: one of ours in
@@ -162,5 +207,55 @@ mod tests {
                 postcard::from_bytes(&body(&file, FORMAT).unwrap()).unwrap();
             assert_eq!(decoded, value, "the same value back");
         }
+    }
+
+    #[test]
+    fn a_sealed_file_that_was_changed_or_cut_short_is_refused() {
+        let value = (String::from("rEvolution"), vec![7_u32; 50]);
+        for pack in [false, true] {
+            let file = encode(&value, FORMAT, pack).unwrap();
+            assert!(body(&file, FORMAT).is_ok(), "as written, it reads");
+            for at in [HEADER, file.len() / 2, file.len() - 1] {
+                let mut changed = file.clone();
+                changed[at] ^= 0x10;
+                assert!(
+                    matches!(body(&changed, FORMAT), Err(PersistenceError::Damaged(_))),
+                    "packed {pack}: a byte changed at {at}"
+                );
+            }
+            let cut = &file[..file.len() - 3];
+            assert!(matches!(body(cut, FORMAT), Err(PersistenceError::Damaged(_))), "cut short");
+            let mut unknown = file.clone();
+            unknown[HEADER - 1] |= 0x80;
+            assert!(matches!(body(&unknown, FORMAT), Err(PersistenceError::Damaged(_))), "flags");
+        }
+    }
+
+    #[test]
+    fn a_file_of_a_build_that_did_not_seal_yet_is_still_read() {
+        let value = (String::from("rEvolution"), 7_u32);
+        let mut old = MAGIC.to_vec();
+        old.extend(FORMAT.to_le_bytes());
+        old.push(0);
+        old.extend(postcard::to_allocvec(&value).unwrap());
+        let read: (String, u32) = postcard::from_bytes(&body(&old, FORMAT).unwrap()).unwrap();
+        assert_eq!(read, value, "plain, without a seal");
+    }
+
+    #[test]
+    fn a_file_is_only_replaced_by_one_whose_value_is_accepted() {
+        let folder = std::env::temp_dir().join("revolution-binary-write");
+        drop(fs::remove_dir_all(&folder));
+        fs::create_dir_all(&folder).unwrap();
+        let path = folder.join("value.revo");
+        write(&path, &1_u32, FORMAT, |_| Ok(())).unwrap();
+        let refused = write(&path, &2_u32, FORMAT, |held| {
+            assert_eq!(*held, 2, "the value as it was read back from the disk");
+            Err(PersistenceError::Damaged("not this one".to_owned()))
+        });
+        assert!(refused.is_err(), "refused");
+        let kept: (u32, u64) = read(&path, FORMAT).unwrap().unwrap();
+        assert_eq!(kept.0, 1, "the file that was there is still there");
+        drop(fs::remove_dir_all(&folder));
     }
 }

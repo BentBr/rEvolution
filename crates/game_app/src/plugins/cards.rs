@@ -193,7 +193,7 @@ pub(crate) fn card(parent: &mut ChildSpawnerCommands, kit: &Kit, card: &Card, wi
                 };
                 stack.spawn(below).with_children(|below| {
                     // How hard it is comes first, the medal of a mastered one last.
-                    if let Some((level, _)) = card.standing {
+                    if let Some((Some(level), _)) = card.standing {
                         let size = Val::Px(LEVEL_SIZE);
                         let spot =
                             Node { width: size, height: size, flex_shrink: 0.0, ..default() };

@@ -272,7 +272,7 @@ mod tests {
     use domain_i18n::Locale;
     use infra_persistence::SaveSummary;
 
-    use super::super::{Notice, Switch};
+    use super::super::{Access, Notice, Switch};
     use super::*;
 
     fn shell(screen: Screen) -> Shell {
@@ -515,6 +515,7 @@ mod tests {
             name: "Bog".to_owned(),
             description: String::new(),
             habitat: HabitatId::TheMire.build(),
+            mastered: false,
         }];
         let panel = shell.panel();
         let cards: Vec<&Card> = panel
@@ -664,6 +665,7 @@ mod tests {
             name: "Bog".to_owned(),
             description: String::new(),
             habitat: HabitatId::TheMire.build(),
+            mastered: false,
         }];
         shell.form.pick_habitat(9, 1);
         let pictures: Vec<Card> = shell
@@ -710,8 +712,21 @@ mod tests {
         assert_eq!(pictures[9].lines, ["Your own habitat"], "a saved one is marked as yours");
         assert_eq!(pictures[2].lines[0], "Level: Moderate", "how hard the Wall is");
         assert!(pictures[2].lines[1].contains("two motor genes"), "what the Wall asks for");
-        assert_eq!(pictures[9].standing, None, "a habitat of one's own has no level");
+        assert_eq!(
+            pictures[9].standing,
+            Some((None, Access::Open)),
+            "a habitat of one's own has no level and is not mastered yet"
+        );
         assert_eq!(buttons(&shell.panel()), ["Back"], "and a way back");
+        shell.customs[0].mastered = true;
+        let panel = shell.panel();
+        let mut cards = panel.rows.iter().filter_map(|row| match row {
+            Row::Card(card) => Some(card),
+            _ => None,
+        });
+        let own = cards.next_back().expect("the saved one");
+        assert_eq!(own.standing, Some((None, Access::Mastered)), "mastered: it gets the medal");
+        assert_eq!(own.lines, ["Mastered", "Your own habitat"], "and says so");
     }
 
     #[test]
@@ -721,6 +736,7 @@ mod tests {
             name: name.to_owned(),
             description: description.to_owned(),
             habitat: HabitatId::TheMire.build(),
+            mastered: false,
         };
         let mut shell = shell(Screen::HabitatPicker);
         shell.customs = vec![saved("Bog", "Wade or walk around."), saved("Fen", "")];

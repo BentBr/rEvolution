@@ -76,7 +76,7 @@ pub(crate) fn life_share(lab: &Lab) -> f32 {
 /// The last and the best generation and whether total adaptation was reached.
 pub(crate) fn results(lab: &Lab, locale: Locale) -> Vec<String> {
     let chronicle = lab.experiment().chronicle();
-    let last = chronicle.latest().map_or_else(
+    let last = lab.last().map_or_else(
         || Msg::HudLastNone.text(locale).to_owned(),
         |record| {
             Msg::HudLast
@@ -103,7 +103,7 @@ pub(crate) fn results(lab: &Lab, locale: Locale) -> Vec<String> {
     );
     let mut lines = vec![last, best, adaptation];
     // What the survivors of the last generation carry; nothing to say after an extinction.
-    if let (Some(census), Some(record)) = (lab.experiment().survivor_census(), chronicle.latest()) {
+    if let (Some(census), Some(record)) = (lab.experiment().survivor_census(), lab.last()) {
         let average =
             format!("{:.1}", census.average_genes()).replace('.', Msg::DecimalPoint.text(locale));
         lines.push(Msg::HudGenes.with(locale, &[&average, &record.longest_genome.to_string()]));
@@ -167,7 +167,7 @@ fn worst(chunk: &[GenerationRecord]) -> (u32, u32) {
 pub(crate) fn captions(lab: &Lab, locale: Locale) -> (String, String) {
     let chronicle = lab.experiment().chronicle();
     let caption = Msg::ChartCaption.with(locale, &[&chronicle.generations().to_string()]);
-    let last = chronicle.latest().map_or_default(|record| {
+    let last = lab.last().map_or_default(|record| {
         Msg::ChartLast
             .with(locale, &[&record.survivors.to_string(), &record.population.to_string()])
     });
@@ -386,6 +386,40 @@ mod tests {
             german[3].contains(&average.replace('.', ",")),
             "with a decimal comma in German: {}",
             german[3]
+        );
+    }
+
+    #[test]
+    fn a_preserved_generation_is_the_last_one_the_panel_speaks_of() {
+        // No temperament: the open plain is learnt, and mutation soon breaks it again.
+        let calm = ExperimentConfig {
+            habitat: HabitatId::OpenPlain.into(),
+            traits: domain_genetics::TraitImpact::NONE,
+            ..ExperimentConfig::default()
+        };
+        let mut lab = Lab::new(1, calm);
+        let full = (0..400).filter_map(|_| lab.skip(1)).find(GenerationRecord::is_total_adaptation);
+        assert!(full.is_some(), "the open plain is adapted to within 400 generations");
+        let lost = (0..300).filter_map(|_| lab.skip(1)).find(|record| !record.is_flawless());
+        let lost = lost.expect("mutation breaks a full house within 300 generations");
+        // Preserved while the next generation is already on screen: that one still
+        // counts, then the full house is born again.
+        lab.preserve(true);
+        lab.skip(1);
+        let again = lab.skip(1).expect("a generation");
+        assert!(again.is_total_adaptation(), "the full house is back");
+        let recorded = *lab.experiment().chronicle().latest().expect("recorded");
+        assert_eq!(recorded.generation, lost.generation + 1, "the chronicle stands still");
+        let all = again.population.to_string();
+        assert_eq!(
+            results(&lab, Locale::En).first().map(String::as_str),
+            Some(format!("last generation: {all} of {all} survived").as_str()),
+            "the panel names the generation just seen, not the last one recorded"
+        );
+        assert_eq!(
+            captions(&lab, Locale::En).1,
+            format!("{all} of {all} last time"),
+            "the chart too"
         );
     }
 }

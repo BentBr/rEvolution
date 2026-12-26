@@ -47,7 +47,7 @@ fixed_settings = "Stałe dla tego eksperymentu"
 
 preserve = "Zachowaj"
 back_to_nature = "Powrót do natury"
-preserve_hint = "Zachowane: dzieci są dokładnymi kopiami, a każde pokolenie zaczyna tak samo, więc wynik się powtarza. Powrót do natury: wracają mutacje i przypadek."
+preserve_hint = "Zachowane: dzieci są dokładnymi kopiami, a każde pokolenie zaczyna tak samo, więc wynik się powtarza. Powrót do natury: wracają mutacje i przypadek. Zachowuje się ostatnie pokolenie, w którym przeżyli wszyscy, a jeśli tu takiego nie ma - to właśnie obejrzane."
 
 extinct_title = "Wymarcie"
 extinct_text = "Nikt nie dotarł do ostoi. Jak ma się dalej potoczyć ten eksperyment?"

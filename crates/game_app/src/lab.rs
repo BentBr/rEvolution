@@ -68,6 +68,9 @@ pub(crate) struct Lab {
     /// The generation on screen was founded after an extinction, and nobody has asked
     /// yet who should have founded it.
     died_out: bool,
+    /// How the generation culled last on screen went. A preserved generation is not
+    /// recorded, so the chronicle does not know it.
+    seen: Option<GenerationRecord>,
 }
 
 fn census_of(generation: &Generation) -> Option<Census> {
@@ -102,6 +105,7 @@ impl Lab {
             births: 0,
             ancestor: 0,
             died_out: false,
+            seen: None,
         }
     }
 
@@ -153,6 +157,12 @@ impl Lab {
 
     /// Whether the generation on screen was founded after an extinction that nobody
     /// has looked at yet.
+    /// How the last generation went: the one culled last on screen - also a preserved
+    /// one, which the chronicle leaves out - or else the last one recorded.
+    pub(crate) fn last(&self) -> Option<&GenerationRecord> {
+        self.seen.as_ref().or_else(|| self.experiment.chronicle().latest())
+    }
+
     pub(crate) const fn died_out(&self) -> bool {
         self.died_out
     }
@@ -188,6 +198,7 @@ impl Lab {
         // A preserved generation is born again whoever waits: there is nothing to ask.
         self.died_out =
             self.experiment.chronicle().extinctions() > before && !self.experiment.is_preserved();
+        self.seen = Some(record);
         let next = self.experiment.begin();
         self.enter(next);
         record

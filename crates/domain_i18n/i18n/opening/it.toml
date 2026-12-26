@@ -47,7 +47,7 @@ fixed_settings = "Fissato per questo esperimento"
 
 preserve = "Preserva"
 back_to_nature = "Ritorno alla natura"
-preserve_hint = "Preservato: i figli sono copie esatte e ogni generazione inizia allo stesso modo, quindi un risultato si ripete. Ritorno alla natura: tornano la mutazione e il caso."
+preserve_hint = "Preservato: i figli sono copie esatte e ogni generazione inizia allo stesso modo, quindi un risultato si ripete. Ritorno alla natura: tornano la mutazione e il caso. Si preserva l'ultima generazione in cui tutti sono sopravvissuti; se qui non ce n'è, quella appena vista."
 
 extinct_title = "Estinti"
 extinct_text = "Nessuno ha raggiunto il rifugio. Come prosegue questo esperimento?"

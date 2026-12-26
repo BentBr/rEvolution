@@ -26,7 +26,7 @@ adds one thing to see or to set, and says why.
 | **Other founders for a running experiment.** The Evolies of a saved experiment take the place of the population, from the next birth on: "Founders from a saved experiment" in the pause menu and on the page "All settings", open from step 7. | [built]: `Experiment::resettle` |
 | **Changing the settings of a running experiment.** Reproduction, lifespan, mutation, top speed, the limit and gain of genes and what the traits count for can be changed, from the next birth on. What an experiment is stays: seed, habitat (it has its own page), founders, motor genes at the start, ancestry. "Change settings" in the pause menu and on the page "All settings", open from step 7. | [built]: `Experiment::retune` |
 | **The history of an experiment.** Every such deed is kept with the number of the generation born under it - a move, changed settings (before and after), other founders (the name of the save), preserving and back to nature - stored in the save and listed on the page "All settings" under "Changes to this experiment". | [built]: `Experiment::history` |
-| **Same seed, same history** still holds: a history is seed + settings + founders + the list of moves (generation, habitat). A founding population is part of the save. | [built]: the moves and the preserve switch are deterministic and stored in the save (format 8); they are not part of the settings code, which describes a start |
+| **Same seed, same history** still holds: a history is seed + settings + founders + the list of moves (generation, habitat). A founding population is part of the save. | [built]: the moves and the preserve switch are deterministic and stored in the save (format 9); they are not part of the settings code, which describes a start |
 | Genomes of different lengths, and settings that differ from those the lineage grew up with, are allowed: that is the experiment. | [built] |
 
 What this changes in the code: `Experiment` gets founders that can be given, and a habitat
@@ -36,21 +36,29 @@ achievements are counted per stay in a habitat, not over the whole chronicle.
 
 **Preserving a population [built].** A total adaptation does not repeat by itself: the
 next generation mutates and is placed anew. A switch at the foot of the sidebar ("Preserve" /
-"Back to nature", with a tooltip; open from step 7) freezes it. Preserved is the generation
-culled last - the one whose result the player has just seen - or, before the first cull,
-the running one. From the next birth on that very generation is born again and again: the
+"Back to nature", with a tooltip; open from step 7) freezes it. Preserved is the last
+generation everyone survived, however many generations have mutated away from it since - as
+long as habitat, settings and lineage are the ones it lived with (a move, changed settings
+or other founders forget it). Where there is none, it is the generation culled last - the
+one whose result the player has just seen - or, before the first cull, the running one. From the next birth on that very generation is born again and again: the
 same genomes, the same places, the same chances, so a 100 % stays a 100 %. A preserved
 generation is shown, not recorded: the chronicle and the count of generations stand still,
 nothing is bred, and no achievement can be earned by waiting. Back to nature, the next cull
 counts again and its survivors breed with mutation as before. The switch is part of the
 history (generation and state), so a seed still replays. The experiment stores what the
-last generations were born from: save format 8.
+last generations were born from: save format 9.
 
 ## 2. Habitats that build on each other
 
 Every built-in habitat gets a **complexity** - one of six fixed levels (Easy, Moderate,
 Medium, Hard, Very hard, Ultra), each with a translated name and an icon on the habitat's
 card - and, like custom habitats since this change, a short description.
+
+**A habitat of the player's own can be mastered too [built].** It has no level, but once a
+full population got home completely in it, its card carries the same medal and "Mastered" as
+a built-in one. The mark is kept in the habitat's file for as long as the habitat stays as it
+is: a changed habitat has to be mastered again. It opens nothing and earns no achievement -
+it tells the player which of their training grounds their Evolies have learnt.
 
 A seventh level, **Deadly**, is **[planned M7]**: its icon is a skull, it opens when an Ultra
 habitat is mastered, and mastering one earns *Extremophile*. It needs a habitat first, filed

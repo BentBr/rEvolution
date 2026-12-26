@@ -47,7 +47,7 @@ fixed_settings = "Für dieses Experiment festgelegt"
 
 preserve = "Bewahren"
 back_to_nature = "Zurück zur Natur"
-preserve_hint = "Bewahrt: Kinder sind exakte Kopien und jede Generation beginnt gleich, ein Ergebnis wiederholt sich also. Zurück zur Natur: Mutation und Zufall kehren zurück."
+preserve_hint = "Bewahrt: Kinder sind exakte Kopien und jede Generation beginnt gleich, ein Ergebnis wiederholt sich also. Zurück zur Natur: Mutation und Zufall kehren zurück. Bewahrt wird die letzte Generation, in der alle überlebt haben - gibt es hier keine, die zuletzt gesehene."
 
 extinct_title = "Ausgestorben"
 extinct_text = "Niemand hat die Zuflucht erreicht. Wie geht dieses Experiment weiter?"

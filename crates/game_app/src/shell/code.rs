@@ -3,18 +3,26 @@
 //!
 //! A habitat of the player's own travels by its name only: the code brings back the
 //! settings where a habitat of that name is saved.
+//!
+//! A code says which version of the game wrote it and carries a checksum over all of
+//! it: a code that was cut short or changed on its way is refused instead of read as
+//! other settings. The checksum is no signature - see `infra_persistence::digest`.
+//! What makes a code from anywhere harmless is that every value in it passes the
+//! same check as a typed one.
 
 use domain_experiment::{AncestryRecord, ExperimentConfig, HabitatChoice};
 use domain_habitat::HabitatId;
 use domain_i18n::Locale;
-use infra_persistence::SavedHabitat;
+use infra_persistence::{GAME_VERSION, SavedHabitat, digest};
 
 use super::field::Field;
 use super::form::{BURSTS, SetupForm};
 use super::overview;
 
 /// The first part of every code: how the rest is to be read.
-const VERSION: &str = "3";
+const VERSION: &str = "4";
+/// The kind before: the same lines, without the version of the game and a checksum.
+const UNSEALED: &str = "3";
 /// How many of the [`TYPED`] lines the codes of the first and the second kind hold.
 /// They are still read; what they do not know stays standard.
 const TYPED_FIRST: usize = 10;
@@ -100,7 +108,8 @@ fn bytes(text: &str) -> Option<Vec<u8>> {
 
 /// The settings of `config` as a code.
 pub(crate) fn code(config: &ExperimentConfig) -> String {
-    let mut parts = vec![VERSION.to_owned()];
+    // A version has points of its own: here they are dashes.
+    let mut parts = vec![GAME_VERSION.replace('.', "-")];
     let typed = |field: &Field| overview::value(config, *field, Locale::En).replace('.', ",");
     parts.extend(TYPED.iter().map(typed));
     let burst = config.reproduction.growth.burst;
@@ -114,7 +123,19 @@ pub(crate) fn code(config: &ExperimentConfig) -> String {
         }
         HabitatChoice::Custom { name, .. } => format!("c{name}"),
     });
-    base64(parts.join(".").as_bytes())
+    let sealed = parts.join(".");
+    let seal = digest(&[sealed.as_bytes()]);
+    base64(format!("{VERSION}.{seal:016x}.{sealed}").as_bytes())
+}
+
+/// The lines of a code of the newest kind, once its checksum was found to fit: what
+/// follows the checksum and the version of the game that wrote the code.
+fn unsealed(rest: &str) -> Option<&str> {
+    let (seal, sealed) = rest.split_once('.')?;
+    let fits = seal.len() == 16
+        && u64::from_str_radix(seal, 16).ok() == Some(digest(&[sealed.as_bytes()]));
+    let (_written_by, lines) = sealed.split_once('.')?;
+    fits.then_some(lines)
 }
 
 /// The form a code describes - or why it describes none. Every value passes the same
@@ -122,13 +143,15 @@ pub(crate) fn code(config: &ExperimentConfig) -> String {
 pub(crate) fn form(code: &str, customs: &[SavedHabitat]) -> Result<SetupForm, BadCode> {
     let plain = bytes(code).and_then(|raw| String::from_utf8(raw).ok());
     let plain = plain.ok_or(BadCode::Unreadable)?;
-    let mut parts = plain.splitn(TYPED.len().saturating_add(4), '.');
-    let lines = match parts.next() {
-        Some(VERSION) => TYPED.len(),
-        Some("2") => TYPED_SECOND,
-        Some("1") => TYPED_FIRST,
+    let (version, rest) = plain.split_once('.').ok_or(BadCode::Unreadable)?;
+    let (lines, rest) = match version {
+        VERSION => (TYPED.len(), unsealed(rest).ok_or(BadCode::Unreadable)?),
+        UNSEALED => (TYPED.len(), rest),
+        "2" => (TYPED_SECOND, rest),
+        "1" => (TYPED_FIRST, rest),
         _ => return Err(BadCode::Unreadable),
     };
+    let mut parts = rest.splitn(TYPED.len().saturating_add(3), '.');
     let mut form = SetupForm::from_config(&ExperimentConfig::default());
     for field in TYPED.into_iter().take(lines) {
         let part = parts.next().ok_or(BadCode::Unreadable)?;
@@ -224,6 +247,7 @@ mod tests {
             name: "My.Bog".to_owned(),
             description: String::new(),
             habitat: habitat.clone(),
+            mastered: false,
         };
         let choice = HabitatChoice::Custom { name: "My.Bog".to_owned(), habitat };
         let config = ExperimentConfig { habitat: choice, ..tuned() };
@@ -285,10 +309,35 @@ mod tests {
         assert!((later.reproduction.erraticism - 1.0).abs() < 1e-6, "for mutation too");
         let new = code(&tuned());
         let plain = String::from_utf8(bytes(&new).unwrap()).unwrap();
-        assert!(plain.starts_with("3."), "a new code says so: {plain}");
+        assert!(plain.starts_with("4."), "a new code says so: {plain}");
+        let written_by = GAME_VERSION.replace('.', "-");
+        assert!(plain.contains(&format!(".{written_by}.")), "and which game wrote it: {plain}");
         assert!(
             plain.contains(".0,25.150.75.90.50.12,5.0."),
             "decimals with a comma, the point parts: {plain}"
         );
+    }
+
+    #[test]
+    fn a_code_that_was_changed_on_its_way_is_refused() {
+        let written = code(&tuned());
+        let plain = String::from_utf8(bytes(&written).unwrap()).unwrap();
+        assert!(form(&base64(plain.as_bytes()), &[]).is_ok(), "as written, it is read");
+        // Forty founders become four hundred: still a value the setup allows.
+        let changed = plain.replacen(".40.300.", ".400.300.", 1);
+        assert_ne!(changed, plain, "the founders were in the code");
+        assert_eq!(form(&base64(changed.as_bytes()), &[]), Err(BadCode::Unreadable), "changed");
+        let cut = plain.as_bytes().split_last().expect("not empty").1;
+        assert_eq!(form(&base64(cut), &[]), Err(BadCode::Unreadable), "cut short");
+        let unsealed = plain.splitn(4, '.').nth(3).expect("the lines");
+        let forged = format!("4.0000000000000000.0-0-0.{unsealed}");
+        assert_eq!(form(&base64(forged.as_bytes()), &[]), Err(BadCode::Unreadable), "no seal");
+        // A code of the kind before had no checksum. It is still read - and every value
+        // in it is checked like a typed one.
+        let older = format!("3.{unsealed}");
+        let read = form(&base64(older.as_bytes()), &[]).map(|form| form.config(&[]));
+        assert_eq!(read, Ok(tuned()), "the kind before");
+        let greedy = older.replacen(".40.300.", ".40000.300.", 1);
+        assert_eq!(form(&base64(greedy.as_bytes()), &[]), Err(BadCode::Unreadable), "bounds");
     }
 }

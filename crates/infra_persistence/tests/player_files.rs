@@ -147,7 +147,7 @@ fn unlocked_achievements_are_remembered_across_experiments() {
     assert_eq!(library.achievements(), unlocked, "read back as stored, moments included");
     let bytes = fs::read(scratch.0.join("fresh/achievements.revo")).expect("read");
     assert_eq!(bytes.get(..4), Some(b"rEvo".as_slice()), "a binary file of ours");
-    assert_eq!(bytes.get(8), Some(&1), "with a compressed body");
+    assert_eq!(bytes.get(8), Some(&3), "with a compressed body, and sealed");
     library.save_achievements(&Unlocked::new()).expect("reset");
     assert_eq!(library.achievements(), Unlocked::new(), "an empty set removes them all");
     fs::write(scratch.0.join("fresh/achievements.revo"), "garbage").expect("write");
