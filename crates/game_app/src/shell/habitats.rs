@@ -9,9 +9,6 @@ use super::field::{level_name, preset_name};
 use super::panel::{Access, Card, Picture, Row};
 use super::{Effect, Screen, Shell, UiAction};
 
-/// How many saved habitats a list shows.
-const MAX_LISTED_HABITATS: usize = 12;
-
 /// What a built-in habitat asks of its Evolies, in one line.
 const fn preset_take(id: HabitatId) -> Msg {
     match id {
@@ -37,7 +34,7 @@ impl Shell {
         let presets = HabitatId::ALL
             .into_iter()
             .map(|id| (self.label(preset_name(id)), self.label(preset_take(id)), id.build()));
-        let customs = self.customs.iter().take(MAX_LISTED_HABITATS).map(|saved| {
+        let customs = self.customs.iter().map(|saved| {
             // What its maker wrote about it, or that it is the player's own.
             let about = if saved.description.is_empty() {
                 self.label(Msg::HabitatOwn)
@@ -248,5 +245,32 @@ mod tests {
         let maze = HabitatId::ALL.iter().position(|id| *id == HabitatId::TheMaze).unwrap();
         assert!(shell.apply(UiAction::MoveTo(maze)).is_empty(), "the maze is locked");
         assert!(cards(&shell).iter().all(|card| card.title != "The Maze" || card.action.is_none()));
+    }
+
+    #[test]
+    fn every_saved_habitat_is_listed_and_can_be_chosen_however_many_there_are() {
+        // Bug: the lists stopped at twelve saved habitats while the setup counted all of
+        // them. Stepping to the thirteenth left a setup without a habitat to step back from.
+        let mut shell = Shell::unlocked(Locale::En, &ExperimentConfig::default());
+        shell.customs = (1..=15)
+            .map(|number| infra_persistence::SavedHabitat {
+                format: 1,
+                name: format!("Bog {number}"),
+                description: String::new(),
+                habitat: HabitatId::TheMire.build(),
+                mastered: false,
+            })
+            .collect();
+        let built_in = HabitatId::ALL.len();
+        let listed = shell.habitats();
+        assert_eq!(listed.len(), built_in + 15, "the built-in ones and all fifteen");
+        assert_eq!(listed.last().map(|(name, ..)| name.as_str()), Some("Bog 15"), "to the last");
+        shell.screen = Screen::HabitatPicker;
+        let cards = shell.panel().rows.into_iter().filter(|row| matches!(row, Row::Card(_)));
+        assert_eq!(cards.count(), built_in + 15, "each of them has its card in the picker");
+        shell.form.pick_habitat(built_in + 12, 15);
+        shell.screen = Screen::Setup;
+        let shown = format!("{:?}", shell.panel().rows);
+        assert!(shown.contains("Bog 13"), "the thirteenth is shown in the setup once chosen");
     }
 }
