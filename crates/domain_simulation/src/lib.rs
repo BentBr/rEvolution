@@ -72,6 +72,17 @@ pub struct Generation {
 }
 
 impl Generation {
+    /// Hands this generation over and leaves an empty one in its place: for whoever
+    /// holds it by reference and is about to replace it anyway, instead of a copy.
+    #[must_use]
+    pub fn taken(&mut self) -> Self {
+        Self {
+            evolies: std::mem::take(&mut self.evolies),
+            lifecycle: self.lifecycle,
+            tick: self.tick,
+        }
+    }
+
     /// Births one Evoly per genome at a random place in the nursery.
     #[must_use]
     pub fn spawn(
@@ -445,6 +456,25 @@ mod tests {
                 "index and genome belong together"
             );
         }
+    }
+
+    #[test]
+    fn a_generation_taken_is_the_whole_generation_and_leaves_none_behind() {
+        let mut prng = Prng::from_seed(4);
+        let genomes: Vec<Genome> = (0..30)
+            .map(|_| Genome::random(domain_genetics::LocusCount::new(4), &mut prng))
+            .collect();
+        let habitat = HabitatId::OpenPlain.build();
+        let mut generation = Generation::spawn(genomes, &habitat, LIFECYCLE, &mut prng);
+        for _ in 0..40 {
+            generation.step(&habitat);
+        }
+        let copy = generation.clone();
+        let taken = generation.taken();
+        assert_eq!(taken, copy, "every Evoly, the tick and the rules of its life");
+        assert_eq!(taken.conclude(), copy.conclude(), "and it is culled like the copy");
+        assert!(generation.evolies().is_empty(), "nobody is left behind");
+        assert_eq!(generation.tick(), 40, "the empty one stands at the same tick");
     }
 
     #[test]

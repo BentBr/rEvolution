@@ -21,7 +21,7 @@ Concept: `docs/concept/04-generation.md` (rules, constants and what was measured
 | `Lifecycle { lifespan_ticks, stride, tar_ticks, refuge_pace, traits }` | The fixed rules of one lifespan; `traits` is the `TraitImpact` (weight of each trait, 0..1); `refuge_pace` is the share of its pace an Evoly keeps inside the refuge (1.0 = unchanged); `tar_ticks` is how many ticks of its life an Evoly lasts in tar pits. |
 | `Evoly` | Genome + this lifespan's state (`position`, `arrival_tick`, ticks in tar, `mired_tick`, `energy`, `slain_tick`, `urge`, `dazed`, `wary`, `kills`; `is_mired`, `is_slain`, `is_dead`). `action(tick, lifecycle, habitat)` -> `Action`. |
 | `Action { gene_index, thrust, pace, impeded }` | What an Evoly does this tick - the single source for both movement and the inspector. |
-| `Generation` | The population in progress: `spawn`, `step`, `run_to_end`, `is_finished`, `sheltered`, `conclude`. |
+| `Generation` | The population in progress: `spawn`, `step`, `run_to_end`, `is_finished`, `sheltered`, `conclude`; `taken` hands it over and leaves an empty one (the lab concludes without a copy). |
 | `Verdict { survivors, perished, eaten, mired }` | Outcome; survivors ranked earliest arrival first. `perished` are those alive but outside the refuge at the cull, `mired` those who died in tar before it, `eaten` those killed by another Evoly (slain). |
 
 ## One tick per Evoly

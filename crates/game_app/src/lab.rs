@@ -203,10 +203,10 @@ impl Lab {
 
     /// Culls the generation on screen and births the next one.
     fn roll_over(&mut self) -> GenerationRecord {
-        // Clone rather than juggle an Option: once per generation, and it keeps the
-        // random stream in the exact order the headless path uses (conclude, then begin).
+        // Taken, not copied: `enter` puts the next one in its place right below. The
+        // random stream keeps the order of the headless path (conclude, then begin).
         let before = self.experiment.chronicle().extinctions();
-        let record = self.experiment.conclude(self.generation.clone());
+        let record = self.experiment.conclude(self.generation.taken());
         // A preserved generation is born again whoever waits, and chosen founders
         // found the habitat again by themselves: there is nothing to ask.
         self.died_out = self.experiment.chronicle().extinctions() > before
