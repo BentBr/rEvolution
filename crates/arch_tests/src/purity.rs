@@ -13,6 +13,10 @@ use std::path::{Path, PathBuf};
 const AMBIENT: &[&str] =
     &["std::fs", "std::net", "std::process", "std::thread", "std::time", "std::env"];
 
+/// Collections whose order differs from one start of the program to the next: whatever
+/// walks through one of them draws, sums or records in another order each time.
+const UNORDERED: &[&str] = &["HashMap", "HashSet"];
+
 /// Float functions the platform's math library answers: not the same everywhere.
 /// (`sqrt` and `mul_add` are exact by the standard and stay allowed.)
 const PLATFORM_MATH: &[&str] = &[
@@ -41,8 +45,17 @@ pub fn offences(source: &str) -> Vec<(usize, String)> {
                 ));
             }
         }
+        for unordered in UNORDERED {
+            if code.contains(unordered) {
+                found.push((
+                    number.saturating_add(1),
+                    format!("{unordered} (its order is random: use BTreeMap or BTreeSet)"),
+                ));
+            }
+        }
         for function in PLATFORM_MATH {
-            if code.contains(&format!(".{function}(")) {
+            // As a method (`x.sin()`) or by its path (`f32::sin(x)`).
+            if code.contains(&format!(".{function}(")) || code.contains(&format!("::{function}(")) {
                 found.push((
                     number.saturating_add(1),
                     format!(".{function}() (platform math differs from machine to machine)"),
@@ -109,6 +122,10 @@ mod tests {
         assert!(found[0].1.contains("std::time"), "names what it found: {found:?}");
         assert!(found[1].1.contains(".sin()"), "names the function: {found:?}");
         assert_eq!(offences("let dir = std::fs::read_dir(\".\");").len(), 1, "files are I/O");
+        assert_eq!(offences("let y = f32::sin(x);").len(), 1, "a function by its path");
+        let hashed = offences("use std::collections::HashMap;\nlet seen = HashSet::new();");
+        assert_eq!(hashed.len(), 2, "collections of random order: {hashed:?}");
+        assert_eq!(offences("let kept = BTreeMap::new();"), [], "the ordered ones are fine");
     }
 
     #[test]
