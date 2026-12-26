@@ -8,8 +8,6 @@
     reason = "Bevy system parameters (Res, Query, ...) are taken by value by design"
 )]
 
-use std::f32::consts::{PI, TAU};
-
 use bevy::prelude::*;
 use bevy::sprite::{BorderRect, TextureSlicer};
 use domain_math::Vec2 as Point;
@@ -17,6 +15,7 @@ use domain_math::Vec2 as Point;
 use super::form::{
     Build, FORMS, MOST_SPOTS, STATE_SLAIN, STATE_TAR, STATES, form, form_folder, mark_color, spots,
 };
+use super::turning::facing;
 
 /// Edge length of one cell in the Evoly sheets, in pixels.
 const CELL: u32 = 128;
@@ -28,8 +27,6 @@ const HATCH_FRAMES: u32 = 6;
 const HATCH_TICKS: u32 = 3;
 /// How large a cell is drawn, in habitat units. The body fills about 40 % of it.
 pub(crate) const EVOLY_SIZE: f32 = 66.0;
-/// Below this net thrust an Evoly rests and keeps facing where it faced.
-const REST: f32 = 0.1;
 /// The habitat pictures have two pixels per habitat unit.
 const UNITS_PER_PIXEL: f32 = 0.5;
 
@@ -151,19 +148,6 @@ pub(crate) fn depth(base: f32, index: usize) -> f32 {
         index.checked_rem(usize::from(DEPTH_SLOTS)).and_then(|slot| u16::try_from(slot).ok());
     let slot = slot.unwrap_or(0);
     f32::from(slot).mul_add(DEPTH_STEP, base)
-}
-
-/// The direction `thrust` points in, in radians counter-clockwise from east.
-/// `None` while resting: there is no direction to face.
-pub(crate) fn facing(thrust: Point) -> Option<f32> {
-    let strength = thrust.x.hypot(thrust.y);
-    (strength >= REST).then(|| thrust.y.atan2(thrust.x))
-}
-
-/// Turns from `current` towards `wanted` the short way round, by at most `most` radians.
-pub(crate) fn turned(current: f32, wanted: f32, most: f32) -> f32 {
-    let gap = (wanted - current + PI).rem_euclid(TAU) - PI;
-    current + gap.clamp(-most, most)
 }
 
 /// The sheet row for a body build: slim, medium or stout.
@@ -309,22 +293,6 @@ mod tests {
         assert!((depths[0] - 5.0).abs() < 1e-6, "the first at the base");
         assert!(depths[999] < 6.0, "the last still below whatever is drawn one unit above");
         assert!(depth(5.0, 4_321) < 6.0, "and so is any Evoly of a larger population");
-    }
-
-    #[test]
-    fn evolies_face_the_way_they_push() {
-        assert_eq!(facing(Point::new(0.8, 0.0)), Some(0.0), "east is how the pictures are drawn");
-        assert_eq!(facing(Point::new(0.0, 0.8)), Some(FRAC_PI_2), "north is a quarter turn");
-        assert_eq!(facing(Point::new(0.0, -0.8)), Some(-FRAC_PI_2), "south turns the other way");
-        assert_eq!(facing(Point::new(0.05, 0.05)), None, "too weak to have a direction");
-        assert_eq!(facing(Point::ZERO), None, "resting");
-    }
-
-    #[test]
-    fn turning_takes_the_short_way() {
-        assert!((turned(0.0, 1.0, 0.2) - 0.2).abs() < 1e-5, "limited per frame");
-        assert!((turned(0.0, 0.1, 0.2) - 0.1).abs() < 1e-5, "stops at the goal");
-        assert!(turned(3.0, -3.0, 0.2) > 3.0, "from just north of west on to the south");
     }
 
     #[test]

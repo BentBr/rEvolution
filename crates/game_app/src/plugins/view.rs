@@ -14,19 +14,17 @@ use domain_habitat::{STANDARD_HEIGHT, STANDARD_WIDTH};
 use domain_i18n::Locale;
 use domain_math::Rect as Area;
 
-use super::art::{Art, EVOLY_SIZE, Pose, depth, facing, turned};
+use super::art::{Art, EVOLY_SIZE, Pose, depth};
 use super::form::{build, mark_color};
 use super::hud;
 use super::menu::MenuRoot;
 use super::playback::Forward;
 use super::stage::{Insets, Layer, bar_height, framing, stage, to_world};
+use super::turning::{facing, turn_in, turned};
 use crate::lab::{Lab, Playback};
 use crate::shell::{Screen, Shell};
 
 const SELECTED_SCALE: f32 = 1.5;
-/// How far an Evoly turns towards its new heading per frame, in radians.
-const TURN: f32 = 0.25;
-/// How far from an Evoly a click may land and still select it, in habitat units.
 pub(crate) const Z_EVOLY: f32 = 0.0;
 
 #[derive(Debug, Component)]
@@ -227,19 +225,20 @@ pub(crate) fn sync(
     for (_, marker, mut heading, mut transform, mut sprite) in &mut sprites {
         let Some(evoly) = generation.evolies().get(marker.0) else { continue };
         let mired = evoly.is_dead();
-        if !mired {
-            let action = evoly.action(generation.tick(), generation.lifecycle(), habitat);
-            if let Some(wanted) = facing(action.thrust) {
-                heading.0 = turned(heading.0, wanted, TURN);
-            }
+        let action = || evoly.action(generation.tick(), generation.lifecycle(), habitat);
+        if !mired && let Some(wanted) = facing(action().thrust) {
+            heading.0 = turned(heading.0, wanted, turn_in(time.delta_secs()));
         }
-        // Dead or alive, it is drawn where it is: several ticks pass between two frames.
+        // Dead or alive, it is drawn where it is (several ticks pass between two
+        // frames) - and written only on change: paused, nothing is placed anew.
         let (x, y) = to_world(evoly.position());
         let chosen = selected == Some(marker.0);
         let above = if chosen { 1.0 } else { 0.0 };
-        transform.translation = Vec3::new(x, y, depth(Z_EVOLY, marker.0) + above);
-        transform.rotation = Quat::from_rotation_z(heading.0);
-        transform.scale = Vec3::splat(if chosen { SELECTED_SCALE } else { 1.0 });
+        transform.set_if_neq(Transform {
+            translation: Vec3::new(x, y, depth(Z_EVOLY, marker.0) + above),
+            rotation: Quat::from_rotation_z(heading.0),
+            scale: Vec3::splat(if chosen { SELECTED_SCALE } else { 1.0 }),
+        });
         let (image, atlas) = if mired {
             // Dead: the picture of the slain, or of the one stuck in the tar.
             art.dead(build(evoly), evoly.is_slain())
@@ -247,8 +246,10 @@ pub(crate) fn sync(
             let pose = Pose::at(generation.tick(), evoly.is_sheltered());
             art.evoly(pose, build(evoly), millis, marker.0)
         };
-        sprite.image = image;
-        sprite.texture_atlas = Some(atlas);
+        if sprite.image != image || sprite.texture_atlas.as_ref() != Some(&atlas) {
+            sprite.image = image;
+            sprite.texture_atlas = Some(atlas);
+        }
     }
     for (marker, mut sprite) in &mut marks {
         let Some(evoly) = generation.evolies().get(marker.0) else { continue };

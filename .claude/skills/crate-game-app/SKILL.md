@@ -69,7 +69,9 @@ it. It contains **no rules of evolution**.
 | `crates/game_app/src/plugins/view.rs` | The systems of the habitat view: camera (`frame`), stage sprites, one turning sprite per Evoly. |
 | `crates/game_app/src/plugins/selection.rs` | The selected Evoly: `select` by click, the ring (`mark_selected`), the arrow keys along its line (`trace`). |
 | `crates/game_app/src/plugins/stage.rs` | Pure: what is drawn of a habitat (`Layer`, `Patch`, `stage`) and `framing` - the habitat fitted into what the panels leave free. `SLAIN`: the colour of an Evoly killed by another, pale red and half see-through (`TAR` for a mired one). |
-| `crates/game_app/src/plugins/art.rs` | `Art`: every picture of the habitat view. Pure helpers: `facing`, `turned`, `Pose`, frame and body build (slim, medium, stout by vitality), `depth` (a depth of its own per Evoly). |
+| `crates/game_app/src/plugins/hit.rs` | `under(node, transform, clip, cursor)`: the one hit test of every hand-made button, tooltip row and slider - inside the node's rectangle and inside everything that clips it, so what a page scrolled out of sight takes no click. |
+| `crates/game_app/src/plugins/turning.rs` | Pure: `facing` (where a thrust points), `turned` (the short way round), `turn_in(seconds)` (15 rad/s: by time, not by frame). |
+| `crates/game_app/src/plugins/art.rs` | `Art`: every picture of the habitat view. Pure helpers: `Pose`, frame and body build (slim, medium, stout by vitality), `depth` (a depth of its own per Evoly). |
 | `crates/game_app/src/plugins/hud.rs` | What the bars around an experiment say (`Slot`, `Shown`, from `readout.rs`), which panel is visible, the lifespan bar; `insets` for the camera. |
 | `crates/game_app/src/plugins/bars.rs` | Their layout: counters and lifespan bar on top; below the habitat the pause button, speeds, "until all survive", "skip generations", "all settings" and the chart; the full-window fast-forward screen. |
 | `crates/game_app/src/plugins/chart.rs` | The survival chart: redrawn when a generation was added; a column is as high as its average and solid up to its worst generation. |
@@ -129,7 +131,9 @@ drags cannot be scripted yet: the systems feeding them are checked by hand.
   `Node`. No `*Bundle` types.
 - **`Button` and `Interaction` are deprecated in 0.20** (warnings are errors here). Buttons
   are plain nodes with a `Clickable` component, hit-tested in `menu::clicks` with
-  `ComputedNode::contains_point(UiGlobalTransform, physical_cursor_position)`.
+  `hit::under` (`ComputedNode::contains_point` and the node's `CalculatedClip`, at the
+  `physical_cursor_position`). The run screen's buttons answer only on `Screen::Lab`
+  (`press::answers`): under a dialog they are seen, not pressed.
 - Typed text: `KeyboardInput::logical_key` (`Key::Character`), not `KeyCode`, so the keyboard
   layout is respected.
 - `ScalingMode` lives in `bevy::camera`; the camera uses `ScalingMode::AutoMin` so the whole
