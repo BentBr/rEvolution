@@ -11,9 +11,6 @@ use super::rows::GROUPS;
 use super::steps::feature_of;
 use super::{Effect, Screen, Shell, UiAction};
 
-/// How many saved experiments the list shows.
-const MAX_LISTED: usize = 12;
-
 /// Whether `field` can still change once an experiment runs. What it is - its seed, its
 /// habitat (that is a move), its founders and what it remembers of descent - cannot.
 pub(crate) const fn changeable(field: Field) -> bool {
@@ -122,7 +119,7 @@ impl Shell {
         if self.saves.is_empty() {
             rows.push(Row::Text(self.label(Msg::FoundersNone)));
         }
-        rows.extend(self.saves.iter().take(MAX_LISTED).enumerate().map(|(index, (_, save))| {
+        rows.extend(self.saves.iter().enumerate().map(|(index, (_, save))| {
             let generations =
                 Msg::SaveGenerations.with(self.locale, &[&save.generations.to_string()]);
             Row::Card(Card {

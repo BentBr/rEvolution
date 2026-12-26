@@ -9,9 +9,6 @@ use domain_opening::Feature;
 use super::panel::{Card, Picture, Row};
 use super::{Effect, Screen, Shell, UiAction};
 
-/// How many saved experiments the list shows.
-const MAX_LISTED: usize = 12;
-
 impl Shell {
     /// The saved experiment whose Evolies found the next one, if the player chose one,
     /// it is still there and founding from a save is open.
@@ -61,7 +58,7 @@ impl Shell {
         if self.saves.is_empty() {
             rows.push(Row::Text(self.label(Msg::FoundersNone)));
         }
-        rows.extend(self.saves.iter().take(MAX_LISTED).enumerate().map(|(index, (path, save))| {
+        rows.extend(self.saves.iter().enumerate().map(|(index, (path, save))| {
             let generations =
                 Msg::SaveGenerations.with(self.locale, &[&save.generations.to_string()]);
             card(save.name.clone(), vec![generations], Some(index), chosen.as_ref() == Some(path))
@@ -185,5 +182,24 @@ mod tests {
             rows.contains(&Row::Text("There is no saved experiment yet.".to_owned())),
             "an empty list explains itself: {rows:?}"
         );
+    }
+
+    #[test]
+    fn every_saved_experiment_is_listed_wherever_one_is_chosen() {
+        // Bug: the lists stopped at twelve. A thirteenth save could neither be loaded
+        // nor found a habitat.
+        let mut shell = shell();
+        shell.saves = (1..=15).map(|number| save(&format!("run {number:02}"))).collect();
+        for screen in [Screen::Load, Screen::FoundersPicker, Screen::Refound] {
+            shell.screen = screen;
+            let titles: Vec<String> = shell
+                .panel()
+                .rows
+                .into_iter()
+                .filter_map(|row| if let Row::Card(card) = row { Some(card.title) } else { None })
+                .collect();
+            let saves = titles.iter().filter(|title| title.starts_with("run ")).count();
+            assert_eq!(saves, 15, "{screen:?} lists all fifteen: {titles:?}");
+        }
     }
 }

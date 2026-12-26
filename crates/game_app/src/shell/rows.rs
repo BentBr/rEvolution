@@ -9,9 +9,6 @@ use super::panel::{Card, Layout, Panel, Picture, Row};
 use super::steps::feature_of;
 use super::{Field, Screen, Shell, Step, Tool, UiAction, flaw_text};
 
-/// How many saved experiments the load screen lists.
-const MAX_LISTED_SAVES: usize = 12;
-
 /// The settings of an experiment under their headings, in the order the setup shows them.
 pub(crate) const GROUPS: [(Msg, &[Field]); 6] = [
     (Msg::GroupPopulation, &[Field::Seed, Field::Founders, Field::Capacity, Field::Brood]),
@@ -165,22 +162,20 @@ impl Shell {
         if self.saves.is_empty() {
             rows.push(Row::Text(self.label(Msg::NoSaves)));
         }
-        rows.extend(self.saves.iter().take(MAX_LISTED_SAVES).enumerate().map(
-            |(index, (_, save))| {
-                let file = [save.game_version.as_str(), &size(save.bytes, self.locale)];
-                Row::Card(Card {
-                    picture: Picture::None,
-                    title: save.name.clone(),
-                    lines: vec![
-                        Msg::SaveGenerations.with(self.locale, &[&save.generations.to_string()]),
-                        Msg::SaveFile.with(self.locale, &file),
-                    ],
-                    action: Some(UiAction::Load(index)),
-                    chosen: false,
-                    standing: None,
-                })
-            },
-        ));
+        rows.extend(self.saves.iter().enumerate().map(|(index, (_, save))| {
+            let file = [save.game_version.as_str(), &size(save.bytes, self.locale)];
+            Row::Card(Card {
+                picture: Picture::None,
+                title: save.name.clone(),
+                lines: vec![
+                    Msg::SaveGenerations.with(self.locale, &[&save.generations.to_string()]),
+                    Msg::SaveFile.with(self.locale, &file),
+                ],
+                action: Some(UiAction::Load(index)),
+                chosen: false,
+                standing: None,
+            })
+        }));
         rows.push(Row::Text(Msg::DataFolder.with(self.locale, &[&self.folder])));
         rows.push(self.back());
         rows
