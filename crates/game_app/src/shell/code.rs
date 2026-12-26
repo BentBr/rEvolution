@@ -21,12 +21,6 @@ use super::overview;
 
 /// The first part of every code: how the rest is to be read.
 const VERSION: &str = "4";
-/// The kind before: the same lines, without the version of the game and a checksum.
-const UNSEALED: &str = "3";
-/// How many of the [`TYPED`] lines the codes of the first and the second kind hold.
-/// They are still read; what they do not know stays standard.
-const TYPED_FIRST: usize = 10;
-const TYPED_SECOND: usize = 13;
 /// The lines of the form that are written as they are typed, in the code's order.
 /// A percentage is written with a comma: the point parts the lines.
 const TYPED: [Field; 17] = [
@@ -144,16 +138,14 @@ pub(crate) fn form(code: &str, customs: &[SavedHabitat]) -> Result<SetupForm, Ba
     let plain = bytes(code).and_then(|raw| String::from_utf8(raw).ok());
     let plain = plain.ok_or(BadCode::Unreadable)?;
     let (version, rest) = plain.split_once('.').ok_or(BadCode::Unreadable)?;
-    let (lines, rest) = match version {
-        VERSION => (TYPED.len(), unsealed(rest).ok_or(BadCode::Unreadable)?),
-        UNSEALED => (TYPED.len(), rest),
-        "2" => (TYPED_SECOND, rest),
-        "1" => (TYPED_FIRST, rest),
-        _ => return Err(BadCode::Unreadable),
-    };
+    // A code of another kind - an older one, without checksum - is no code.
+    if version != VERSION {
+        return Err(BadCode::Unreadable);
+    }
+    let rest = unsealed(rest).ok_or(BadCode::Unreadable)?;
     let mut parts = rest.splitn(TYPED.len().saturating_add(3), '.');
     let mut form = SetupForm::from_config(&ExperimentConfig::default());
-    for field in TYPED.into_iter().take(lines) {
+    for field in TYPED {
         let part = parts.next().ok_or(BadCode::Unreadable)?;
         form.enter(field, part).map_err(|_| BadCode::Unreadable)?;
     }
@@ -266,47 +258,54 @@ mod tests {
         );
     }
 
-    #[test]
-    fn what_is_no_code_changes_nothing() {
-        let wrong = [
-            String::new(),
-            "hello".to_owned(),
-            "!!!".to_owned(),
-            base64(b"2.1.100.100.4.4.4.5.20.10.5.0.1.p0"),
-            base64(b"1.1.100.100.4.4.4.5.20.10.5.0.1"),
-            base64(b"1.1.5000.100.4.4.4.5.20.10.5.0.1.p0"),
-            base64(b"1.1.100.100.4.4.4.5.20.10.5.9.1.p0"),
-            base64(b"1.1.100.100.4.4.4.5.20.10.5.0.7.p0"),
-            base64(b"1.1.100.100.4.4.4.5.20.10.5.0.1.p99"),
-            base64(b"1.1.100.100.4.4.4.5.20.10.5.0.1.x"),
-            base64(b"1.no seed.100.100.4.4.4.5.20.10.5.0.1.p0"),
-        ];
-        for text in wrong {
-            assert_eq!(form(&text, &[]), Err(BadCode::Unreadable), "refused: {text}");
-        }
-        let fine = base64(b"1.1.100.100.4.4.4.5.20.10.5.0.1.p0");
-        assert!(form(&fine, &[]).is_ok(), "while a well-formed one is taken: {fine}");
+    /// A code of the current kind over `lines`, with a checksum that fits: what
+    /// somebody writes who knows how a code is made.
+    fn resealed(lines: &[String]) -> String {
+        let sealed = format!("{}.{}", GAME_VERSION.replace('.', "-"), lines.join("."));
+        let seal = digest(&[sealed.as_bytes()]);
+        base64(format!("{VERSION}.{seal:016x}.{sealed}").as_bytes())
     }
 
     #[test]
-    fn a_code_of_the_first_kind_is_still_read() {
-        // "1.<seed>.<founders>.<capacity>.<brood>.<loci>.<limit>.<growth>.<lifespan>.<rate>.<step>.<burst>.<ancestry>.<habitat>"
-        let old = base64(b"1.00000000A1.40.300.3.6.40.3.25.12.7.3.2.p3");
-        let config = form(&old, &[]).expect("a code of the first kind").config(&[]);
-        assert_eq!(config.founders, 40, "its lines are taken over");
-        assert_eq!(config.habitat, HabitatId::Chicane.into(), "its habitat too");
-        assert!((config.reproduction.mutation.step - 0.07).abs() < 1e-6, "whole percent then");
-        assert_eq!(config.motion, Motion::default(), "what it did not know stays standard");
-        assert!(config.reproduction.deletion.abs() < f32::EPSILON, "and off");
-        assert_eq!(config.traits, TraitImpact::FULL, "the traits count fully, as in a new form");
-        // The second kind knew gene loss, top speed and the slow refuge, not the traits.
-        let second = base64(b"2.00000000A1.40.300.3.6.40.3.25.12.7.0,5.150.25.3.2.p3");
-        let later = form(&second, &[]).expect("a code of the second kind").config(&[]);
-        assert!((later.reproduction.deletion - 0.005).abs() < 1e-6, "its gene loss");
-        assert!((later.motion.speed - 1.5).abs() < 1e-6, "its top speed");
-        assert!((later.motion.refuge_pace - 0.75).abs() < 1e-6, "its slow refuge");
-        assert_eq!(later.traits, TraitImpact::FULL, "and the traits as in a new form");
-        assert!((later.reproduction.erraticism - 1.0).abs() < 1e-6, "for mutation too");
+    fn what_is_no_code_changes_nothing() {
+        for text in ["", "hello", "!!!"] {
+            assert_eq!(form(text, &[]), Err(BadCode::Unreadable), "refused: {text}");
+        }
+        // A fitting checksum is not enough: every value is checked like a typed one.
+        let plain = String::from_utf8(bytes(&code(&tuned())).unwrap()).unwrap();
+        let fine: Vec<String> =
+            plain.splitn(4, '.').nth(3).expect("the lines").split('.').map(str::to_owned).collect();
+        let last = fine.len() - 1;
+        let read = form(&resealed(&fine), &[]).map(|form| form.config(&[]));
+        assert_eq!(read, Ok(tuned()), "a well-formed one is taken");
+        let changed = |at: usize, value: &str| {
+            let mut lines = fine.clone();
+            lines[at] = value.to_owned();
+            resealed(&lines)
+        };
+        let wrong = [
+            (changed(0, "no seed"), "a seed that is none"),
+            (changed(1, "40000"), "more founders than the setup allows"),
+            (changed(last - 2, "9"), "a burst there is not"),
+            (changed(last - 1, "7"), "an ancestry record there is not"),
+            (changed(last, "p99"), "a habitat there is not"),
+            (changed(last, "x"), "a habitat of no kind"),
+            (resealed(&fine[..last]), "a line too few"),
+        ];
+        for (text, why) in wrong {
+            assert_eq!(form(&text, &[]), Err(BadCode::Unreadable), "refused: {why}");
+        }
+    }
+
+    #[test]
+    fn only_a_code_of_the_current_kind_is_read() {
+        // The kinds before had fewer lines and no checksum: they are no codes any more.
+        for older in [
+            &b"1.00000000A1.40.300.3.6.40.3.25.12.7.3.2.p3"[..],
+            b"2.00000000A1.40.300.3.6.40.3.25.12.7.0,5.150.25.3.2.p3",
+        ] {
+            assert_eq!(form(&base64(older), &[]), Err(BadCode::Unreadable), "an older kind");
+        }
         let new = code(&tuned());
         let plain = String::from_utf8(bytes(&new).unwrap()).unwrap();
         assert!(plain.starts_with("4."), "a new code says so: {plain}");
@@ -332,12 +331,8 @@ mod tests {
         let unsealed = plain.splitn(4, '.').nth(3).expect("the lines");
         let forged = format!("4.0000000000000000.0-0-0.{unsealed}");
         assert_eq!(form(&base64(forged.as_bytes()), &[]), Err(BadCode::Unreadable), "no seal");
-        // A code of the kind before had no checksum. It is still read - and every value
-        // in it is checked like a typed one.
+        // Without a checksum - the kind before - the same lines are no code.
         let older = format!("3.{unsealed}");
-        let read = form(&base64(older.as_bytes()), &[]).map(|form| form.config(&[]));
-        assert_eq!(read, Ok(tuned()), "the kind before");
-        let greedy = older.replacen(".40.300.", ".40000.300.", 1);
-        assert_eq!(form(&base64(greedy.as_bytes()), &[]), Err(BadCode::Unreadable), "bounds");
+        assert_eq!(form(&base64(older.as_bytes()), &[]), Err(BadCode::Unreadable), "unsealed");
     }
 }
