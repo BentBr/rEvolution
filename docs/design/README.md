@@ -7,6 +7,7 @@
 - Music and sound: `docs/design/music.md`
 - The next thirteen achievements: `docs/design/achievements.md`
 - The app icon and Steam pictures: `docs/design/app-icon.md`
+- The opening, six levels, ten forms of the Evoly: `docs/design/the-game.md`
 - Vector sources of every picture in `assets/`: `docs/design/svg`
 
 rEvolution looks like a tide pool at night, seen from above. The habitat is dark water; Evolies are small amber larvae swimming home. Everything around the pool is quiet, so the crowd stays the brightest thing on the screen.
@@ -51,4 +52,4 @@ rEvolution looks like a tide pool at night, seen from above. The habitat is dark
 
 - Every sprite is drawn facing east. The game rotates it.
 - Icons are 24 px, 2 px stroke, round ends, white; the game tints them.
-- Badges are uneven discs with a coloured rim: `kelp` and `evoly` for adaptation, `ember` for loss, `silt` for deep time. A locked one shows only a padlock.
+- Badges are uneven discs with a coloured rim: `kelp` and `evoly` for adaptation, `ember` for loss, `silt` for deep time. A mastered habitat has the colour of its level. A locked one shows only a padlock.

@@ -83,7 +83,7 @@ in the settings opens everything at once for those who do not want to be led.
 | 1 | the first generation ends (*Abiogenesis*) | the Achievements page and its menu entry | every milestone is collected here |
 | 2 | somebody reaches the refuge (*First Refuge*) | click an Evoly: the sidebar with its genes | genes steer, one after the other |
 | 3 | ten generations | 10x to 100x, "Skip generations" | evolution needs time |
-| 4 | half of a generation survives | Save and Load; the seed and its die | the same seed replays the same history |
+| 4 | half of a full population survives | Save and Load; the seed and its die | the same seed replays the same history |
 | 5 | the Open Plain is mastered | the choice of habitat (Easy and Moderate), "Until all survive" | a harder question |
 | 6 | a Moderate habitat is mastered | the settings group Mutation, the population sizes | how much children differ |
 | 7 | a Medium habitat is mastered | the groups Genome and Movement; founding from a save; changing the habitat | take your Evolies further |
@@ -93,6 +93,26 @@ in the settings opens everything at once for those who do not want to be led.
 Until a step is reached, what it opens is not shown at all (not greyed out): the screen of a
 beginner stays small. The settings a beginner cannot see stand at fixed beginner's values
 - the temperament counts 0 % until its step.
+
+**The first experiment is always the same [planned M7].** As long as the player has no
+achievement, "New experiment" uses a fixed seed, `TIDEPOOL74`, with the beginner's settings
+(Open Plain, every trait at 0 %, everything else at its default). It is not a trick: the
+same rules run, only the starting number is chosen, and anybody can type it and see the same
+history. Every experiment after it gets a random seed as today. What the seed gives:
+
+| Generation | Home | What it opens |
+|---|---|---|
+| 1 | 1 of 100, by luck | steps 1 and 2 |
+| 2 to 6 | 1 to 3 of 4: the line hangs by a thread, no extinction | - |
+| 7 to 9 | 8 of 12, 23 of 32, 66 of 92 | - |
+| 10 | 74 of 100, the first full population | steps 3 and 4 |
+| 32 | 100 of 100 | step 5 |
+
+- **A test has to pin this table.** Any change to the rules or to the order of random draws
+  gives the seed another history; the test then says that a new opening seed is needed.
+- **Step 4 needs "half of a full population".** With "half of a generation" it would open in
+  generation 6, when 3 of 4 survive.
+- Steps that open in the same generation are explained one per generation, in their order.
 
 ## 4. Achievements that are proven to be reachable
 
@@ -143,6 +163,8 @@ enum **without a catch-all arm**, which does not compile when an achievement is 
 3. **Habitats nobody has mastered yet.** With mastered = total adaptation, the Chicane has
    no proven route (55-70 % after 3 000 generations): its achievement needs a setting or a
    lineage that gets everybody home, found by experiment, before it can exist.
+
+The pictures, screens and texts for this plan: `docs/design/the-game.md`.
 
 ## Build order
 

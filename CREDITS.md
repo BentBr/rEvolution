@@ -22,10 +22,12 @@ the author.
 |---|---|---|---|
 | Badges of the achievements | `assets/badges` | Claude Design (Anthropic), made for rEvolution | part of rEvolution |
 | Outlines and handles of the habitat creator | `assets/editor` | Claude Design (Anthropic), made for rEvolution | part of rEvolution |
-| The Evolies: swimming, sheltered, resting, hatching, perishing | `assets/evoly` | Claude Design (Anthropic), made for rEvolution | part of rEvolution |
+| The Evolies in ten forms, their states and effects | `assets/evoly` | Claude Design (Anthropic), made for rEvolution | part of rEvolution |
 | Gene arrows, beads and compass | `assets/genes` | Claude Design (Anthropic), made for rEvolution | part of rEvolution |
-| Ground, nursery, refuge, barrier and impediment | `assets/habitat` | Claude Design (Anthropic), made for rEvolution | part of rEvolution |
+| Ground, nursery, refuge, barrier, impediment and tar pit | `assets/habitat` | Claude Design (Anthropic), made for rEvolution | part of rEvolution |
 | Icons | `assets/icons` | Claude Design (Anthropic), made for rEvolution | part of rEvolution |
+| Levels of the habitats | `assets/levels` | Claude Design (Anthropic), made for rEvolution | part of rEvolution |
+| Frame and pointer of the callout | `assets/ui` | Claude Design (Anthropic), made for rEvolution | part of rEvolution |
 | Wordmark | `assets/logo` | Claude Design (Anthropic), made for rEvolution | part of rEvolution |
 | Flags of the languages (simplified: Spain without its arms, Portugal with a plain emblem) | `assets/flags` | Drawn with Claude Code (Anthropic) for rEvolution; the flags themselves are in the public domain | part of rEvolution |
 | Window icon | `assets/icon` | Claude Design (Anthropic), made for rEvolution | part of rEvolution |
