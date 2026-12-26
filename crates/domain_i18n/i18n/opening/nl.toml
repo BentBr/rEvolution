@@ -43,6 +43,7 @@ change_habitat = "Habitat wisselen"
 change_settings = "Instellingen wijzigen"
 apply_changes = "Wijzigingen toepassen"
 was_value = "was {0}"
+fixed_settings = "Vast voor dit experiment"
 
 preserve = "Bewaren"
 back_to_nature = "Terug naar de natuur"

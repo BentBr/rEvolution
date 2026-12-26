@@ -161,6 +161,7 @@ messages! {
         ChangeSettings,
         ApplyChanges,
         WasValue,
+        FixedSettings,
         Preserve,
         BackToNature,
         PreserveHint,

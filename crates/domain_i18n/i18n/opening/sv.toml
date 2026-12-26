@@ -43,6 +43,7 @@ change_habitat = "Byt habitat"
 change_settings = "Ändra inställningar"
 apply_changes = "Verkställ ändringar"
 was_value = "var {0}"
+fixed_settings = "Fast för det här experimentet"
 
 preserve = "Bevara"
 back_to_nature = "Tillbaka till naturen"

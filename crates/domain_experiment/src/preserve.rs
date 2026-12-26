@@ -153,4 +153,33 @@ mod tests {
         experiment.advance();
         assert_eq!(experiment.chronicle().generations(), 1, "now it counts");
     }
+
+    #[test]
+    fn a_generation_everyone_survived_is_survived_by_everyone_for_as_long_as_it_is_kept() {
+        // No temperament: nothing but the way east decides, and the open plain is learnt.
+        let calm = ExperimentConfig {
+            habitat: HabitatId::OpenPlain.into(),
+            traits: domain_genetics::TraitImpact::NONE,
+            ..ExperimentConfig::default()
+        };
+        let mut experiment = Experiment::new(calm);
+        let mut adapted = None;
+        for _ in 0..400 {
+            let record = experiment.advance();
+            if record.is_total_adaptation() {
+                adapted = Some(record);
+                break;
+            }
+        }
+        let adapted = adapted.expect("the open plain is adapted to within 400 generations");
+        experiment.preserve(true);
+        for round in 0..10 {
+            let again = experiment.advance();
+            assert!(again.is_total_adaptation(), "round {round}: everyone survives again");
+            assert_eq!(outcome(again), outcome(adapted), "round {round}: the very same");
+        }
+        experiment.preserve(false);
+        let free = experiment.advance();
+        assert_eq!(free.generation, adapted.generation + 1, "back to nature: the next one counts");
+    }
 }

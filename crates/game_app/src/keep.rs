@@ -11,6 +11,8 @@ pub(crate) struct Keep {
     pub(crate) on: bool,
     /// What a press does, in words.
     pub(crate) label: String,
+    /// That a generation is preserved, in words: nothing while none is.
+    pub(crate) state: Option<String>,
     pub(crate) hint: String,
 }
 
@@ -20,6 +22,7 @@ pub(crate) fn keep(lab: &Lab, locale: Locale) -> Keep {
     Keep {
         on,
         label: label.text(locale).to_owned(),
+        state: on.then(|| Msg::HistoryPreserved.text(locale).to_owned()),
         hint: Msg::PreserveHint.text(locale).to_owned(),
     }
 }
@@ -37,10 +40,12 @@ mod tests {
         let mut lab = Lab::new(1, ExperimentConfig::default());
         let nature = keep(&lab, Locale::En);
         assert_eq!((nature.on, nature.label.as_str()), (false, "Preserve"), "nature at first");
+        assert_eq!(nature.state, None, "nothing is preserved: nothing says so");
         assert!(nature.hint.contains("exact copies"), "it explains itself: {}", nature.hint);
         lab.preserve(true);
         let kept = keep(&lab, Locale::En);
         assert_eq!((kept.on, kept.label.as_str()), (true, "Back to nature"), "preserved");
+        assert_eq!(kept.state.as_deref(), Some("Generation preserved"), "and it says so");
         let early = opened(sidebar(&lab, Locale::En), Step::Mutation);
         assert_eq!(early.keep, None, "not before lineages open");
         assert!(opened(sidebar(&lab, Locale::En), Step::Lineage).keep.is_some(), "from then on");

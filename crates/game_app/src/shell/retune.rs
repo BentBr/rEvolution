@@ -66,6 +66,17 @@ impl Shell {
                 }
             }
         }
+        // What an experiment is cannot change: shown all the same, so that every setting
+        // is on this page.
+        if let Some(running) = &self.running {
+            let fixed = Field::ALL
+                .into_iter()
+                .filter(|field| !changeable(*field) && self.shows(feature_of(*field)))
+                .map(|field| (self.label(field.label()), value(running, field, self.locale)))
+                .collect();
+            rows.push(Row::Group(self.label(Msg::FixedSettings)));
+            rows.push(Row::Facts(fixed));
+        }
         rows.push(self.button(Msg::ApplyChanges, UiAction::Retune));
         rows.push(self.back());
         rows
@@ -244,6 +255,23 @@ mod tests {
             assert!(!lines.contains(&&*name(fixed)), "{fixed:?} cannot change any more");
         }
         assert!(lines.contains(&&*name(Field::Lifespan)), "the lifespan can: {lines:?}");
+        let fixed =
+            rows.iter().position(|row| *row == Row::Group("Fixed for this experiment".to_owned()));
+        let Some(Row::Facts(facts)) = fixed.and_then(|at| rows.get(at + 1)) else {
+            panic!("what cannot change is listed: {rows:?}")
+        };
+        let shown: Vec<&str> = facts.iter().map(|(label, _)| &**label).collect();
+        for field in [Field::Habitat, Field::Seed, Field::Founders, Field::Loci, Field::Ancestry] {
+            assert!(shown.contains(&&*name(field)), "{field:?} is shown: {shown:?}");
+        }
+        assert!(facts.contains(&(name(Field::Seed), "0000000010".to_owned())), "{facts:?}");
+        let boxes: Vec<&str> = rows
+            .iter()
+            .filter_map(
+                |row| if let Row::Check { label, .. } = row { Some(&**label) } else { None },
+            )
+            .collect();
+        assert_eq!(boxes.len(), 2, "both switches of the setup are here: {boxes:?}");
         assert!(lines.contains(&&*name(Field::MutationRate)), "and the mutation rate");
         assert!(
             !rows.iter().any(|row| matches!(row, Row::Text(text) if text.starts_with("was "))),

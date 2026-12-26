@@ -25,6 +25,10 @@ pub(crate) fn keep_switch(parent: &mut ChildSpawnerCommands, kit: &Kit, keep: &K
     };
     let press = Press { control: Control::Preserve { on: keep.on }, rest: ABYSS, hover: LIFT };
     let picture = if keep.on { Icon::Preserve } else { Icon::Nature };
+    // A preserved generation shows: a line that says so (the edge is lit by the press system).
+    if let Some(state) = &keep.state {
+        parent.spawn(words(state, kit.fonts.text(13.0), EVOLY));
+    }
     let colours = (BackgroundColor(ABYSS), BorderColor::all(ABYSS));
     parent.spawn((press, node, colours, Hint(keep.hint.clone()))).with_children(|inside| {
         inside.spawn(icon(kit, picture, 20.0, if keep.on { EVOLY } else { KELP }));
