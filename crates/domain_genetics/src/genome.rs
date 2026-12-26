@@ -245,8 +245,15 @@ impl Genome {
     /// Share of the lifespan the gene at `index` is expressed for, `0.0..=1.0`.
     #[must_use]
     pub fn span_share(&self, index: usize) -> f32 {
-        let total: f32 = self.motor.iter().map(|gene| gene.weight()).sum();
+        let total = self.span_total();
         self.motor.get(index).map_or(0.0, |gene| gene.weight() / total)
+    }
+
+    /// The weights of all genes added up: what a gene's weight is a share of. Who
+    /// asks for the share of many genes divides by this instead of asking each time.
+    #[must_use]
+    pub fn span_total(&self) -> f32 {
+        self.motor.iter().map(|gene| gene.weight()).sum()
     }
 
     /// An offspring copy: every allele copied, each mutating with `config.rate`.

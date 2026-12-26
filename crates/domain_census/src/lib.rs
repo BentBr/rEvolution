@@ -56,11 +56,11 @@ impl Tally {
     const EMPTY: Self = Self { min: f32::INFINITY, max: f32::NEG_INFINITY, sum: 0.0 };
 
     fn of(values: impl Iterator<Item = f32>) -> Self {
-        values.fold(Self::EMPTY, |tally, value| Self {
-            min: tally.min.min(value),
-            max: tally.max.max(value),
-            sum: tally.sum + value,
-        })
+        values.fold(Self::EMPTY, Self::with)
+    }
+
+    const fn with(self, value: f32) -> Self {
+        Self { min: self.min.min(value), max: self.max.max(value), sum: self.sum + value }
     }
 
     fn spread(self, counted: u32) -> Spread {
@@ -84,17 +84,24 @@ impl Census {
         let counted = count(group.len());
         let trait_spread =
             |read: fn(&Genome) -> f32| Tally::of(group.iter().map(|g| read(g))).spread(counted);
+        // Every genome's weights are added up once, not once for every locus.
+        let totals: Vec<f32> = group.iter().map(|g| g.span_total()).collect();
         let loci = (0..longest)
             .map(|locus| {
-                let carrying = || group.iter().filter(move |g| g.motor().len() > locus);
-                let thrusts = || {
-                    carrying().filter_map(move |g| g.motor().get(locus)).map(|gene| gene.thrust())
-                };
-                let carriers = count(carrying().count());
+                let (mut east, mut north, mut share) = (Tally::EMPTY, Tally::EMPTY, Tally::EMPTY);
+                let mut carriers = 0_u32;
+                for (genome, total) in group.iter().zip(&totals) {
+                    let Some(gene) = genome.motor().get(locus) else { continue };
+                    let thrust = gene.thrust();
+                    east = east.with(thrust.x);
+                    north = north.with(thrust.y);
+                    share = share.with(gene.weight() / total);
+                    carriers = carriers.saturating_add(1);
+                }
                 LocusSpread {
-                    east: Tally::of(thrusts().map(|thrust| thrust.x)).spread(carriers),
-                    north: Tally::of(thrusts().map(|thrust| thrust.y)).spread(carriers),
-                    share: Tally::of(carrying().map(|g| g.span_share(locus))).spread(carriers),
+                    east: east.spread(carriers),
+                    north: north.spread(carriers),
+                    share: share.spread(carriers),
                     carriers,
                 }
             })
@@ -236,5 +243,32 @@ mod tests {
         let alike = [of_length(3), of_length(3)];
         let same = Census::of(&alike).unwrap().average_genes();
         assert!((same - 3.0).abs() < 1e-6, "all the same length: that length");
+    }
+
+    /// The census as it was taken before: every share asked of the genome itself.
+    fn plainly(group: &[Genome], locus: usize) -> Option<LocusSpread> {
+        let carrying = || group.iter().filter(|g| g.motor().len() > locus);
+        let thrusts = || carrying().filter_map(|g| g.motor().get(locus)).map(|gene| gene.thrust());
+        let carriers = count(carrying().count());
+        (carriers > 0).then(|| LocusSpread {
+            east: Tally::of(thrusts().map(|thrust| thrust.x)).spread(carriers),
+            north: Tally::of(thrusts().map(|thrust| thrust.y)).spread(carriers),
+            share: Tally::of(carrying().map(|g| g.span_share(locus))).spread(carriers),
+            carriers,
+        })
+    }
+
+    #[test]
+    fn one_pass_over_a_locus_counts_what_asking_every_genome_counted() {
+        let mut prng = Prng::from_seed(9);
+        let group: Vec<Genome> = [3_u8, 40, 1, 100, 17, 40, 8]
+            .into_iter()
+            .map(|loci| Genome::random(LocusCount::new(loci), &mut prng))
+            .collect();
+        let census = Census::of(&group).expect("a group");
+        assert_eq!(census.loci.len(), 100, "as many loci as the longest genome has");
+        for (locus, spread) in census.loci.iter().enumerate() {
+            assert_eq!(Some(*spread), plainly(&group, locus), "locus {locus}: to the last bit");
+        }
     }
 }
