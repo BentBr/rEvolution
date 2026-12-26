@@ -312,6 +312,7 @@ mod tests {
         SavedHabitat {
             format: SAVE_FORMAT,
             name: name.to_owned(),
+            description: String::new(),
             habitat: HabitatId::TheMire.build(),
         }
     }

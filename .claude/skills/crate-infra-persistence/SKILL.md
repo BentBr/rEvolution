@@ -32,7 +32,7 @@ both continues **exactly** as the unsaved experiment would have
 
 ## Versioning
 
-- **Every kind of binary file has its own format number**: `SAVE_FORMAT` (5) for saves,
+- **Every kind of binary file has its own format number**: `SAVE_FORMAT` (6) for saves,
   `ACHIEVEMENTS_FORMAT` (2) for `achievements.revo`, `CAREER_FORMAT` (1) for `career.revo`.
   Raising one does not touch the other kinds: a change to what a save holds keeps the
   unlocked achievements.
@@ -56,7 +56,9 @@ both continues **exactly** as the unsaved experiment would have
 | Windows | `Saved Games\rEvolution` in the user's folder |
 | elsewhere | `dirs::data_dir()/rEvolution` |
 
-Inside: `saves/name.revo`, `habitats/name.json`, `settings.json`, `achievements.revo`
+Inside: `saves/name.revo`, `habitats/name.json` (`SavedHabitat { format, name, description,
+habitat }`; the description is optional text of the player and reads as empty from files
+without it, so the format number stayed), `settings.json`, `achievements.revo`
 (unlocked achievements over all experiments, each with the date and time it was unlocked)
 and `career.revo` (`Career { adapted }`: the `fingerprint` of every experiment that reached
 total adaptation - what the achievements counting experiments read). `game_app` can override the folder with `--data-dir`. Files written to

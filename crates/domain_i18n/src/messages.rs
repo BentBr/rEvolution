@@ -94,7 +94,7 @@ messages! {
         SettingsCode, SettingsCodeHint, CodeInvalid, CodeHabitat,
     ];
     "saves" => [
-        NoSaves, SaveGenerations, SaveFile, PausedTitle, Resume, SaveExperiment, MainMenu, NameLabel, NameHint,
+        NoSaves, SaveGenerations, SaveFile, PausedTitle, Resume, SaveExperiment, MainMenu, NameLabel, NameHint, DescriptionLabel, DescriptionHint,
         Save, Saved, SaveFailed, LoadFailed, NameRequired, DataFolder,
         ExperimentSettings, ExperimentSettingsNote, CopySeed, CopySettings, Copied,
     ];

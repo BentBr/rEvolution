@@ -138,11 +138,12 @@ fn the_library_keeps_custom_habitats_and_drops_invalid_ones() {
     let library = Library::new(&scratch.0);
     assert!(library.habitats().expect("empty").is_empty(), "no habitats yet");
     let mire = HabitatId::TheMire.build();
-    library.save_habitat("My Bog", &mire).expect("save");
+    library.save_habitat("My Bog", "", &mire).expect("save");
     // Written around validation on purpose: a hand-edited file must not get into the game.
     let flawed = serde_json::to_string(&infra_persistence::SavedHabitat {
         format: HABITAT_FORMAT,
         name: "Thin".to_owned(),
+        description: String::new(),
         habitat: HabitatId::TheWall.build(),
     })
     .expect("json")
@@ -204,7 +205,7 @@ fn the_binary_layout_is_pinned_to_the_save_format() {
     let saved = postcard::to_allocvec(&game).expect("encode");
     assert_eq!(
         (SAVE_FORMAT, fingerprint(&saved)),
-        (5, EXPECTED_LAYOUT),
+        (6, EXPECTED_LAYOUT),
         "the stored layout changed: raise SAVE_FORMAT and update EXPECTED_LAYOUT"
     );
     // The achievements and the career have formats of their own.
@@ -221,7 +222,7 @@ fn the_binary_layout_is_pinned_to_the_save_format() {
     );
 }
 
-const EXPECTED_LAYOUT: u64 = 9_308_638_188_062_945_332;
+const EXPECTED_LAYOUT: u64 = 17_715_797_546_196_099_991;
 
 #[test]
 fn a_file_that_is_not_ours_is_damaged_not_a_crash() {
@@ -327,7 +328,7 @@ fn files_of_another_version_are_removed_and_everything_else_stays() {
         .save_settings(Settings { locale: Locale::De, ..Settings::default() })
         .expect("settings");
     library.save_achievements(&Unlocked::from([(AchievementId::Century, None)])).expect("save");
-    library.save_habitat("My Bog", &HabitatId::TheMire.build()).expect("habitat");
+    library.save_habitat("My Bog", "", &HabitatId::TheMire.build()).expect("habitat");
     assert_eq!(library.discard_outdated().expect("all current"), Vec::<PathBuf>::new(), "all fine");
 
     // What the versions before the binary format left behind.
@@ -387,7 +388,7 @@ fn files_of_another_version_are_removed_and_everything_else_stays() {
 fn a_habitat_file_in_another_format_is_left_out_and_kept() {
     let scratch = Scratch::new("habitat-format");
     let library = Library::new(&scratch.0);
-    let path = library.save_habitat("My Bog", &HabitatId::TheMire.build()).expect("save");
+    let path = library.save_habitat("My Bog", "", &HabitatId::TheMire.build()).expect("save");
     let other = fs::read_to_string(&path).expect("read").replacen(
         &format!("\"format\":{HABITAT_FORMAT}"),
         "\"format\":99",
@@ -397,4 +398,24 @@ fn a_habitat_file_in_another_format_is_left_out_and_kept() {
     assert!(library.habitats().expect("list").is_empty(), "a format we cannot read is not offered");
     assert_eq!(library.discard_outdated().expect("discard"), Vec::<PathBuf>::new(), "nor removed");
     assert!(path.exists(), "the file stays for a version that can read it");
+}
+
+#[test]
+fn a_habitat_keeps_its_description_and_an_older_file_has_none() {
+    let scratch = Scratch::new("habitat-description");
+    let library = Library::new(&scratch.0);
+    let path = library
+        .save_habitat("My Bog", "  Wade or walk around.  ", &HabitatId::TheMire.build())
+        .expect("save");
+    let saved = library.habitats().expect("list");
+    assert_eq!(saved[0].description, "Wade or walk around.", "stored without the blanks around it");
+    // A file written before the description existed.
+    let written = fs::read_to_string(&path).expect("read");
+    let older = written.replacen("\"description\":\"Wade or walk around.\",", "", 1);
+    assert_ne!(older, written, "the field was in the file");
+    fs::write(&path, older).expect("write");
+    let read = library.habitats().expect("list");
+    assert_eq!(read.len(), 1, "it is still offered: the format number did not change");
+    assert_eq!(read[0].description, "", "with nothing written about it");
+    assert_eq!(read[0].name, "My Bog", "and everything else as it was");
 }

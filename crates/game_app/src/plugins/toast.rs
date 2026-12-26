@@ -45,13 +45,18 @@ impl Toasts {
         if self.waiting.is_empty() { HOLD } else { HOLD_BUSY }
     }
 
-    /// Lets `seconds` pass: the pop-up ages, leaves, and the next one comes.
-    fn advance(&mut self, seconds: f32) {
+    /// Lets `seconds` pass: the pop-up ages, leaves, and the next one comes. `true`
+    /// in the moment a pop-up comes in: that is when its sound plays.
+    fn advance(&mut self, seconds: f32) -> bool {
         let end = SLIDE + self.hold() + SLIDE;
-        self.showing = match self.showing {
-            Some((id, age)) if age + seconds < end => Some((id, age + seconds)),
-            _ => self.waiting.pop_front().map(|id| (id, 0.0)),
-        };
+        if let Some((id, age)) = self.showing
+            && age + seconds < end
+        {
+            self.showing = Some((id, age + seconds));
+            return false;
+        }
+        self.showing = self.waiting.pop_front().map(|id| (id, 0.0));
+        self.showing.is_some()
     }
 
     /// The achievement on screen and where the top edge of its pop-up is.
@@ -126,6 +131,7 @@ pub(crate) fn show(
     time: Res<Time>,
     shell: Res<Shell>,
     mut toasts: ResMut<Toasts>,
+    mut cues: ResMut<super::music::Cues>,
     mut boxes: Query<(&mut Node, &mut Visibility, &Children), With<ToastBox>>,
     windows: Query<&Children>,
     mut texts: Query<&mut Text>,
@@ -133,7 +139,9 @@ pub(crate) fn show(
     if toasts.showing.is_none() && toasts.waiting.is_empty() {
         return;
     }
-    toasts.advance(time.delta_secs());
+    if toasts.advance(time.delta_secs()) {
+        cues.push(crate::soundtrack::Cue::Award);
+    }
     let view = toasts.view();
     for (mut node, mut visibility, children) in &mut boxes {
         let wanted = if view.is_some() { Visibility::Inherited } else { Visibility::Hidden };
@@ -197,6 +205,22 @@ mod tests {
         assert!(top(&toasts) < SHOWN && top(&toasts) > HIDDEN, "on its way out");
         toasts.advance(SLIDE);
         assert_eq!(toasts.view(), None, "gone");
+    }
+
+    #[test]
+    fn every_pop_up_rings_once_when_it_comes_in() {
+        let mut toasts = Toasts::default();
+        assert!(!toasts.advance(1.0), "nothing unlocked, nothing to hear");
+        toasts.announce(&[AchievementId::Abiogenesis, AchievementId::FirstRefuge]);
+        let mut rings = 0_u8;
+        for _ in 0..1200_u16 {
+            if toasts.advance(0.05) {
+                rings = rings.saturating_add(1);
+                assert_eq!(toasts.view().map(|(_, top)| top), Some(HIDDEN), "as it comes in");
+            }
+        }
+        assert_eq!(rings, 2, "once for each achievement, not once per frame");
+        assert_eq!(toasts.view(), None, "and both are gone");
     }
 
     #[test]

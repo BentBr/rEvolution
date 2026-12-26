@@ -70,6 +70,8 @@ pub(crate) struct Creator {
     /// The saved habitat being edited; saving offers this name again. `None` for a new
     /// habitat and for one loaded from a built-in habitat.
     pub(crate) name: Option<String>,
+    /// What the player wrote about the habitat; saved with it.
+    pub(crate) description: String,
     drag: Option<Drag>,
 }
 
@@ -78,13 +80,17 @@ impl Creator {
     pub(crate) fn clear(&mut self) {
         self.draft = HabitatDraft::default();
         self.name = None;
+        self.description.clear();
         self.drag = None;
     }
 
-    /// Puts `habitat` on the canvas to be changed; the selected tool stays.
-    pub(crate) fn load(&mut self, name: Option<String>, habitat: &Habitat) {
+    /// Puts `habitat` on the canvas to be changed, with its name and description if
+    /// it is a saved one; the selected tool stays.
+    pub(crate) fn load(&mut self, saved: Option<(String, String)>, habitat: &Habitat) {
         self.draft = HabitatDraft::from(habitat);
+        let (name, description) = saved.unzip();
         self.name = name;
+        self.description = description.unwrap_or_default();
         self.drag = None;
     }
 
@@ -144,10 +150,10 @@ impl Shell {
         let presets = HabitatId::ALL;
         let chosen = presets.get(index).map(|id| (None, id.build())).or_else(|| {
             let saved = self.customs.get(index.checked_sub(presets.len())?)?;
-            Some((Some(saved.name.clone()), saved.habitat.clone()))
+            Some((Some((saved.name.clone(), saved.description.clone())), saved.habitat.clone()))
         });
-        if let Some((name, habitat)) = chosen {
-            self.creator.load(name, &habitat);
+        if let Some((saved, habitat)) = chosen {
+            self.creator.load(saved, &habitat);
             self.screen = Screen::Creator;
         }
     }

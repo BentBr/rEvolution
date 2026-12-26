@@ -31,7 +31,8 @@ Not in M0: predation, energy, background fast-forward, any menu or chart.
 - Overall state: average and range of every trait, for the population and for the survivors.
 - Counters: best result so far, extinctions, generation count restarting per lineage.
 - Impediments (slow zones) and a fourth habitat, The Mire.
-- Habitat creator: draw, move and erase zones, barriers and impediments; save, load, change.
+- Habitat creator: draw, move and erase zones, barriers and impediments; save, load, change;
+  an optional description per habitat.
 - Achievements screen: unlocked ones named, the rest hidden; kept across experiments.
 - 23 achievements, among them achievements of the player (a saved habitat, adapted
   experiments counted across experiments, one hour without a pause).
@@ -71,7 +72,10 @@ Done [built], rules in [03](03-evoly.md) and [04](04-generation.md):
 
 Not done:
 
-- Crowding as planned in [14](14-crowding-plan.md): every Evoly takes up space, as a setting.
+- Siblings are spared: no attack on an Evoly of the same parent (decided 2026-12-26).
+- Hunger, so that vitality and aggression do not simply end at the top and holding together
+  is a way of its own (decided 2026-12-26; the mechanism is to be found by experiment).
+- Crowding ([14](14-crowding-plan.md)) is dropped for now (decided 2026-12-26).
   Its occupancy grid would also replace the plain west-to-east contact search of attacks.
 - Achievements for kills and rescues ([09](09-achievements.md)); rescues are not counted.
 - Random attack chances: an attack is the outcome of contact time, not of a draw
@@ -106,6 +110,20 @@ This is the riskiest milestone: the rules are a design hypothesis. Budget time t
 - Structural mutation: gene duplication and deletion; locus count becomes a ceiling.
 - Changing habitats: the world shifts every N generations.
 - Sexual reproduction with crossover [if it earns its complexity].
+
+## M7 — From simulator to game
+
+The plan is [15 — From simulator to game](15-the-game.md); its build order in short:
+
+- ✅ Every achievement proves that it can be earned (a witness under the rules, a real
+  experiment in the simulation). Custom habitats carry a description.
+- Complexity per built-in habitat, with its icon; "mastered" per habitat in the career.
+- A beginning that opens up step by step, as a pure function of what the player earned.
+- Lineages: founders from a saved experiment; changing the habitat of a running one;
+  preserving a population (no mutation, identical start) with a switch.
+- New habitats (The Island, The Maze, Tar Fields, The Gauntlet, The Labyrinth), each filed
+  by test; an achievement per built-in habitat; *Cosmopolitan* and *Ontogeny*.
+- Evolies that look different with the number of their motor genes.
 
 ## Cross-cutting, any time
 

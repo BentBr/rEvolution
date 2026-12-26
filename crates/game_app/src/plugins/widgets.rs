@@ -89,6 +89,7 @@ pub(crate) const fn look(action: UiAction) -> (Option<Icon>, bool) {
         | UiAction::Adjust(..)
         | UiAction::Edit(_)
         | UiAction::EditCode
+        | UiAction::Describe
         | UiAction::Reseed
         | UiAction::Toggle(_)
         | UiAction::Copy(_)

@@ -2,7 +2,7 @@
 //! keys that are text.
 
 use super::notice::is_reserved;
-use super::{Effect, MAX_NAME_LENGTH, Notice, Screen, Shell, UiAction};
+use super::{Effect, MAX_DESCRIPTION_LENGTH, MAX_NAME_LENGTH, Notice, Screen, Shell, UiAction};
 
 impl Shell {
     pub(super) fn open(&mut self, screen: Screen) -> Vec<Effect> {
@@ -27,6 +27,7 @@ impl Shell {
                     return Vec::new();
                 }
                 self.name = self.creator.name.clone().unwrap_or_default();
+                self.describing = false;
                 Vec::new()
             }
             _ => Vec::new(),
@@ -37,7 +38,7 @@ impl Shell {
 
     pub(super) fn cancel(&mut self) -> Vec<Effect> {
         // Escape first gives up what is open on the screen, then the screen.
-        if self.editing.take().is_some() {
+        if self.editing.take().is_some() || std::mem::take(&mut self.describing) {
             return Vec::new();
         }
         if self.languages_open {
@@ -67,6 +68,10 @@ impl Shell {
             self.commit();
             return Vec::new();
         }
+        // Enter first ends the description, then saves.
+        if std::mem::take(&mut self.describing) {
+            return Vec::new();
+        }
         let name = self.name.trim().to_owned();
         if !self.names() {
             return Vec::new();
@@ -87,7 +92,8 @@ impl Shell {
             Ok(habitat) => {
                 self.screen = Screen::Creator;
                 self.creator.name = Some(name.clone());
-                vec![Effect::SaveHabitat(name, habitat)]
+                let description = self.creator.description.trim().to_owned();
+                vec![Effect::SaveHabitat { name, description, habitat }]
             }
             Err(flaw) => {
                 self.notice = Some(Notice::Flaw(flaw));
@@ -101,6 +107,15 @@ impl Shell {
         match action {
             UiAction::Type(character) if self.editing.is_some() => self.type_value(character),
             UiAction::Erase if self.editing.is_some() => self.erase_value(),
+            UiAction::Type(character) if self.describing => {
+                let text = &mut self.creator.description;
+                if !character.is_control() && text.chars().count() < MAX_DESCRIPTION_LENGTH {
+                    text.push(character);
+                }
+            }
+            UiAction::Erase if self.describing => {
+                self.creator.description.pop();
+            }
             UiAction::Type(character) => {
                 if self.names()
                     && !character.is_control()

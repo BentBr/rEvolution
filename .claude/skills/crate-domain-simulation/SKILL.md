@@ -14,7 +14,7 @@ Concept: `docs/concept/04-generation.md` (rules, constants and what was measured
 |---|---|
 | `crates/domain_simulation/src/lib.rs` | `Lifecycle`, `Generation`, `Verdict`, `Survivor`. |
 | `crates/domain_simulation/src/evoly.rs` | `Evoly`, `Action`, one Evoly's tick: course, pace, energy, tar, shelter. |
-| `crates/domain_simulation/src/fight.rs` | Attacks between Evolies that touch (`settle`, `is_on`). No random draws. |
+| `crates/domain_simulation/src/fight.rs` | Attacks between Evolies that touch (`settle`, `is_on`). No random draws. Siblings (`Evoly::is_sibling_of`: the same `brood`, set by `Generation::related(parents)`) spare each other. |
 
 | Type | Role |
 |---|---|

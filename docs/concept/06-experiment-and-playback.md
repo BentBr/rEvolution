@@ -43,6 +43,12 @@ Every setting is chosen in the **setup screen** when a new experiment is started
 Each line explains itself in a **tooltip** while the pointer rests on it [built]. A click on
 the habitat's name opens **all habitats as small pictures** - the built-in ones, then the
 saved ones, the chosen one marked; a click on a picture chooses it [built].
+Under the picture of the chosen habitat stand, in this order: its name, **what it asks of
+the Evolies**, then how values are typed and the box for a settings code, a thin line
+between the three [built]. A habitat
+of the player's own shows **the description its maker gave it** (optional, one or two
+sentences, at most 120 characters, typed in the dialog that asks for its name: a click on
+the box starts it, Enter or Esc ends it) - or "Your own habitat" when there is none [built].
 A **number can be typed** [built]: a click on the value starts it, Enter takes it over, Esc
 drops it; whatever is done next takes it over first. A number outside its range is refused
 with a message that names the range - it is not silently corrected. Every **percentage**
@@ -251,8 +257,8 @@ seeds can always run side by side — see [measurement](07-measurement.md).
   short header (kind of file, format number), then the data, compressed. Each kind has its
   own format number.
   Compact and fast, but tied to the exact layout of what is stored: any change to it makes
-  older files unreadable. Saved experiments are of format 5 (`SAVE_FORMAT`): the fourth
-  trait, energy, the state of fights and the trait weights changed the layout.
+  older files unreadable. Saved experiments are of format 6 (`SAVE_FORMAT`): who was
+  born of whom is stored now, for the siblings that spare each other.
 - **Versioning**: the format number of a kind is raised with every such change to it. A file
   in another format is not migrated but **removed** when the game starts. Losing them on an
   update is accepted for now. Because the kinds count separately, a change to what a save

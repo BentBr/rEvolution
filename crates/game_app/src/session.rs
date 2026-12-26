@@ -38,8 +38,13 @@ pub(crate) fn load_lab(path: &Path, id: u32) -> Result<Lab, Notice> {
 }
 
 /// Saves a habitat from the creator under `name`.
-pub(crate) fn save_habitat(library: &Library, name: &str, habitat: &Habitat) -> Notice {
-    match library.save_habitat(name, habitat) {
+pub(crate) fn save_habitat(
+    library: &Library,
+    name: &str,
+    description: &str,
+    habitat: &Habitat,
+) -> Notice {
+    match library.save_habitat(name, description, habitat) {
         Ok(_) => Notice::HabitatSaved(name.to_owned()),
         Err(error) => Notice::SaveFailed(error.to_string()),
     }
@@ -225,7 +230,7 @@ mod tests {
         );
         let habitat = HabitatId::TheMire.build();
         assert!(
-            matches!(save_habitat(&library, "x", &habitat), Notice::SaveFailed(_)),
+            matches!(save_habitat(&library, "x", "", &habitat), Notice::SaveFailed(_)),
             "habitat failure is shown"
         );
     }
@@ -236,7 +241,7 @@ mod tests {
         let library = Library::new(&scratch.0);
         let mire = HabitatId::TheMire.build();
         assert_eq!(
-            save_habitat(&library, "My Bog", &mire),
+            save_habitat(&library, "My Bog", "A slow start", &mire),
             Notice::HabitatSaved("My Bog".to_owned()),
             "saved"
         );

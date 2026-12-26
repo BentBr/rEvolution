@@ -96,6 +96,10 @@ impl Shell {
                 self.edit_code();
                 Vec::new()
             }
+            UiAction::Describe => {
+                self.describing = self.screen == Screen::HabitatNameDialog;
+                Vec::new()
+            }
             UiAction::Reseed if self.screen == Screen::Setup => vec![Effect::NewSeed],
             UiAction::Toggle(switch) => {
                 if self.screen == Screen::Setup {
@@ -172,6 +176,33 @@ impl Shell {
 const CODE_SHOWN: usize = 36;
 
 impl Shell {
+    /// The dialog that asks for a name: of a saved experiment, or of a habitat.
+    pub(super) fn name_dialog(&self, title: Msg) -> Vec<Row> {
+        let mut rows = vec![
+            Row::Title(self.label(title)),
+            Row::Text(Msg::NameLabel.with(self.locale, &[&self.name])),
+            Row::Text(self.label(Msg::NameHint)),
+        ];
+        // A habitat can say in a sentence what it is about; a saved experiment cannot.
+        if self.screen == Screen::HabitatNameDialog {
+            let written = &self.creator.description;
+            let value = match (self.describing, written.is_empty()) {
+                (true, _) => format!("{written}_"),
+                (false, true) => self.label(Msg::DescriptionHint),
+                (false, false) => written.clone(),
+            };
+            rows.push(Row::Entry {
+                label: self.label(Msg::DescriptionLabel),
+                value,
+                edit: UiAction::Describe,
+                typing: self.describing,
+            });
+        }
+        rows.push(self.button(Msg::Save, UiAction::Confirm));
+        rows.push(self.back());
+        rows
+    }
+
     /// The box a settings code is pasted into. A long code shows its end.
     pub(super) fn code_entry(&self) -> Row {
         let typed = self.editing.as_ref().filter(|editing| editing.field.is_none());

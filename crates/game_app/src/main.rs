@@ -10,6 +10,7 @@ mod headless;
 mod lab;
 mod lineage;
 mod plugins;
+mod reachable;
 mod readout;
 mod session;
 mod shell;

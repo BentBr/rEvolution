@@ -45,6 +45,10 @@ pub struct Experiment {
     /// The family tree of `population`, when the experiment keeps one.
     #[serde(default)]
     pedigree: Option<Pedigree>,
+    /// The parent of every member of `population`, as its rank among the survivors
+    /// before; empty for founders. Siblings do not attack each other.
+    #[serde(default)]
+    parents: Vec<usize>,
 }
 
 fn found(config: &ExperimentConfig, prng: &mut Prng) -> Vec<Genome> {
@@ -83,6 +87,7 @@ impl Experiment {
             survivors: None,
             ancestry,
             pedigree,
+            parents: Vec::new(),
         }
     }
 
@@ -149,6 +154,7 @@ impl Experiment {
             self.config.lifecycle(),
             &mut self.prng,
         )
+        .related(&self.parents)
     }
 
     /// Culls a generation, records it and breeds the next population.
@@ -184,6 +190,7 @@ impl Experiment {
             self.population = found(&self.config, &mut self.prng);
             self.ancestry = lines(&self.config, &self.population);
             self.pedigree = tree(&self.config, &self.population);
+            self.parents = Vec::new();
         } else {
             let ranks = parent_ranks(count(parents.len()), &self.config.reproduction);
             self.population = offspring(&parents, &self.config.reproduction, &mut self.prng);
@@ -198,6 +205,7 @@ impl Experiment {
                 let named: Vec<(usize, &Genome)> = born_as.iter().copied().zip(&parents).collect();
                 pedigree.succeed(&named, &ranks, lived);
             }
+            self.parents = ranks;
         }
         record
     }
@@ -498,5 +506,47 @@ mod tests {
         }
         assert_eq!(first, second, "down to every genome");
         assert!(differs, "another seed takes another path");
+    }
+
+    #[test]
+    fn children_of_one_parent_are_born_as_siblings_and_founders_are_not() {
+        let mut experiment = Experiment::new(small(HabitatId::OpenPlain));
+        let first = experiment.begin();
+        let founders = first.evolies();
+        assert!(
+            founders.iter().all(|evoly| !evoly.is_sibling_of(&founders[0])),
+            "a founder has no siblings"
+        );
+        // Find a seed's generation with survivors: the open plain has some at once.
+        let mut record = experiment.advance();
+        while record.survivors == 0 {
+            record = experiment.advance();
+        }
+        let ranks = parent_ranks(record.survivors, &experiment.config().reproduction);
+        let born = experiment.begin();
+        let children = born.evolies();
+        assert_eq!(children.len(), ranks.len(), "one parent for every child");
+        for (index, child) in children.iter().enumerate() {
+            for (other, sibling) in children.iter().enumerate() {
+                assert_eq!(
+                    child.is_sibling_of(sibling),
+                    ranks[index] == ranks[other],
+                    "children {index} and {other}: siblings exactly when of the same parent"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn founders_after_an_extinction_have_no_siblings() {
+        let doomed = ExperimentConfig { lifespan_seconds: 1, ..small(HabitatId::OpenPlain) };
+        let mut experiment = Experiment::new(doomed);
+        assert_eq!(experiment.advance().survivors, 0, "a second is not enough to get home");
+        let recolonised = experiment.begin();
+        let evolies = recolonised.evolies();
+        assert!(
+            evolies.iter().all(|evoly| !evoly.is_sibling_of(&evolies[0])),
+            "random founders again"
+        );
     }
 }

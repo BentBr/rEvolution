@@ -40,6 +40,8 @@ pub(crate) use typing::Editing;
 
 /// Longest name a save or habitat can be given.
 const MAX_NAME_LENGTH: usize = 32;
+/// The longest description of a habitat: a sentence or two under its picture.
+const MAX_DESCRIPTION_LENGTH: usize = 120;
 
 #[derive(Debug, Clone, PartialEq, Resource)]
 pub(crate) struct Shell {
@@ -67,6 +69,8 @@ pub(crate) struct Shell {
     pub(crate) folder: String,
     /// The value of the setup form that is being typed, if one is.
     pub(crate) editing: Option<Editing>,
+    /// The keys go into the description of the habitat being saved, not into its name.
+    pub(crate) describing: bool,
     /// What the running experiment was started with.
     pub(crate) running: Option<ExperimentConfig>,
     /// Whether the list of languages is open.
@@ -92,6 +96,7 @@ impl Shell {
             career: Career::default(),
             folder: String::new(),
             editing: None,
+            describing: false,
             running: None,
             languages_open: false,
             seed_fixed: false,
@@ -124,6 +129,7 @@ impl Shell {
             UiAction::Adjust(..)
             | UiAction::Edit(_)
             | UiAction::EditCode
+            | UiAction::Describe
             | UiAction::Reseed
             | UiAction::Toggle(_)
             | UiAction::Copy(_)
@@ -366,8 +372,12 @@ mod tests {
         let habitat = shell.creator.draft.build().unwrap();
         assert_eq!(
             effects,
-            vec![Effect::SaveHabitat("Bog".to_owned(), habitat)],
-            "name and geometry"
+            vec![Effect::SaveHabitat {
+                name: "Bog".to_owned(),
+                description: String::new(),
+                habitat
+            }],
+            "name and geometry, and nothing written about it"
         );
         assert_eq!(shell.screen, Screen::Creator, "back in the creator");
     }
@@ -421,7 +431,12 @@ mod tests {
     }
 
     fn saved(name: &str, id: HabitatId) -> SavedHabitat {
-        SavedHabitat { format: 1, name: name.to_owned(), habitat: id.build() }
+        SavedHabitat {
+            format: 1,
+            name: name.to_owned(),
+            description: String::new(),
+            habitat: id.build(),
+        }
     }
 
     #[test]
@@ -452,7 +467,11 @@ mod tests {
         shell.name = "The Wall 2".to_owned();
         assert_eq!(
             shell.apply(UiAction::Confirm),
-            vec![Effect::SaveHabitat("The Wall 2".to_owned(), HabitatId::TheWall.build())],
+            vec![Effect::SaveHabitat {
+                name: "The Wall 2".to_owned(),
+                description: String::new(),
+                habitat: HabitatId::TheWall.build()
+            }],
             "a name of its own is fine"
         );
     }
@@ -480,7 +499,11 @@ mod tests {
         assert_ne!(changed, HabitatId::TheMire.build(), "the change is part of it");
         assert_eq!(
             effects,
-            vec![Effect::SaveHabitat("Bog".to_owned(), changed)],
+            vec![Effect::SaveHabitat {
+                name: "Bog".to_owned(),
+                description: String::new(),
+                habitat: changed
+            }],
             "saved under the same name, which replaces the file"
         );
     }
@@ -561,5 +584,101 @@ mod tests {
             "a picture that is not there still closes the list"
         );
         assert_eq!(shell.form.habitat_index(), 3, "but changes nothing");
+    }
+
+    fn described(text: &str) -> Shell {
+        let mut shell = shell();
+        shell.screen = Screen::Creator;
+        shell.creator.load(None, &HabitatId::TheWall.build());
+        shell.apply(UiAction::Open(Screen::HabitatNameDialog));
+        type_name(&mut shell, "Gap");
+        shell.apply(UiAction::Describe);
+        type_name(&mut shell, text);
+        shell
+    }
+
+    #[test]
+    fn a_habitat_is_saved_with_what_its_maker_wrote_about_it() {
+        let mut shell = described("  One gap, far south. ");
+        assert_eq!(shell.name, "Gap", "the description does not go into the name");
+        assert_eq!(shell.apply(UiAction::Confirm), Vec::new(), "Enter first ends the description");
+        assert!(!shell.describing, "the keys are the name's again");
+        assert_eq!(shell.screen, Screen::HabitatNameDialog, "the dialog is still open");
+        assert_eq!(
+            shell.apply(UiAction::Confirm),
+            vec![Effect::SaveHabitat {
+                name: "Gap".to_owned(),
+                description: "One gap, far south.".to_owned(),
+                habitat: HabitatId::TheWall.build()
+            }],
+            "the second Enter saves, without the blanks around the text"
+        );
+    }
+
+    #[test]
+    fn a_description_is_erased_given_up_with_escape_and_limited() {
+        let mut shell = described("abc");
+        shell.apply(UiAction::Erase);
+        assert_eq!(shell.creator.description, "ab", "the last character goes");
+        assert_eq!(shell.apply(UiAction::Cancel), Vec::new(), "Escape ends the description");
+        assert_eq!(shell.screen, Screen::HabitatNameDialog, "not the dialog");
+        type_name(&mut shell, "!");
+        assert_eq!(shell.name, "Gap!", "the keys are the name's again");
+        shell.apply(UiAction::Describe);
+        type_name(&mut shell, &"x".repeat(MAX_DESCRIPTION_LENGTH.saturating_mul(2)));
+        shell.apply(UiAction::Type('\n'));
+        assert_eq!(
+            shell.creator.description.chars().count(),
+            MAX_DESCRIPTION_LENGTH,
+            "typing stops at the limit, and a line break is not text"
+        );
+    }
+
+    #[test]
+    fn only_the_dialog_of_a_habitat_takes_a_description() {
+        let mut shell = shell();
+        shell.screen = Screen::SaveDialog;
+        shell.apply(UiAction::Describe);
+        assert!(!shell.describing, "a saved experiment has none");
+        let entries = |shown: &Shell| {
+            shown.panel().rows.iter().filter(|row| matches!(row, Row::Entry { .. })).count()
+        };
+        assert_eq!(entries(&shell), 0, "and no box for one");
+        let described = described("South");
+        assert_eq!(entries(&described), 1, "a habitat has the box");
+        assert!(
+            described.panel().rows.contains(&Row::Entry {
+                label: "Description (optional)".to_owned(),
+                value: "South_".to_owned(),
+                edit: UiAction::Describe,
+                typing: true,
+            }),
+            "which shows what is typed"
+        );
+    }
+
+    #[test]
+    fn a_saved_habitat_brings_its_description_and_a_blank_canvas_drops_it() {
+        let mut shell = shell();
+        shell.customs = vec![SavedHabitat {
+            description: "Slow going".to_owned(),
+            ..saved("Bog", HabitatId::TheMire)
+        }];
+        shell.screen = Screen::HabitatList;
+        shell.apply(UiAction::LoadHabitat(HabitatId::ALL.len()));
+        assert_eq!(shell.creator.description, "Slow going", "loaded with the habitat");
+        shell.apply(UiAction::Open(Screen::HabitatNameDialog));
+        assert!(
+            shell.panel().rows.iter().any(
+                |row| matches!(row, Row::Entry { value, typing: false, .. } if value == "Slow going")
+            ),
+            "and shown in the dialog"
+        );
+        shell.apply(UiAction::Cancel);
+        shell.apply(UiAction::LoadHabitat(0));
+        assert_eq!(shell.creator.description, "", "a built-in habitat has no text of the player");
+        shell.creator.description = "x".to_owned();
+        shell.apply(UiAction::ClearDraft);
+        assert_eq!(shell.creator.description, "", "nor has a blank canvas");
     }
 }

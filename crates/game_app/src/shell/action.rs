@@ -44,6 +44,8 @@ pub(crate) enum UiAction {
     Edit(Field),
     /// Paste or type a settings code into the setup form.
     EditCode,
+    /// Type what a habitat of one's own is about, instead of its name.
+    Describe,
     /// Give the setup form another random seed.
     Reseed,
     /// Switch something of the setup form on or off.
@@ -120,7 +122,11 @@ pub(crate) enum Effect {
     Start(ExperimentConfig),
     Load(PathBuf),
     Save(String),
-    SaveHabitat(String, Habitat),
+    SaveHabitat {
+        name: String,
+        description: String,
+        habitat: Habitat,
+    },
     SaveSettings,
     /// Forget every unlocked achievement, on disk as well.
     ResetAchievements,

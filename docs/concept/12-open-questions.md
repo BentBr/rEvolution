@@ -21,20 +21,25 @@ Kept here so the reasoning is not lost; the rules themselves are in the files na
 | What erraticism does | It limits how sharply the course turns between motor genes, and it scales the mutation step of the children. | [03](03-evoly.md), [05](05-selection-and-reproduction.md) |
 | Killing | On by default (every trait counts 100 %); off where aggression counts 0 %. The refuge is safe, and so is the first second of a lifespan. An attack is the outcome of contact time, not of a random draw. | [04](04-generation.md) |
 | Meal and exhaustion | A kill gives a fixed 0.4 energy, whatever the victim had. An Evoly without energy that lies in the refuge is a survivor. | [04](04-generation.md) |
+| Kin (2026-12-26) | An Evoly never attacks one born of the same parent. Founders have no parent and no kin. [built]; the measurements are in 13. | [13](13-predation-plan.md) |
+| Hunger (2026-12-26) | Hunger is to be built so that vitality and aggression do not simply end at the top after some generations, and so that holding together is a way to survive of its own. The mechanism is to be found by experiment. [planned M3] | [13](13-predation-plan.md) |
+| Crowding (2026-12-26) | Dropped for now: it costs performance on every core and adds nothing to the game. The plan stays on file. | [14](14-crowding-plan.md) |
+| Preserving a population (2026-12-26) | A switch during an experiment: while it is on, nobody mutates and every generation starts identically, so a total adaptation once reached repeats; switched off ("back to nature"), mutation and random placement go on as before. With a tooltip. [planned M7] | [15](15-the-game.md) |
 
 ## To be decided
 
-### 1. Predation: what is left
-Attacks are built ([04](04-generation.md)). Still open, from the end of
-[13](13-predation-plan.md): kin (should Evolies spare their relatives?), hunger (should the
-urge rise as energy falls?), and what the goal is once Evolies kill each other. Also open:
-the measurements show vitality rising to the top in every habitat because its energy cost
-rarely binds - should the cost be raised, or left as a finding? **Current default:** no kin
-recognition, no hunger, total adaptation stays the goal, the constants stay.
+### 0. The game (M7)
 
-### 2. Crowding
-The plan is in [14](14-crowding-plan.md). To decide: cell size, whether touching the refuge
-edge counts, and whether crowding stays a variant or becomes the default.
+Decided on 2026-12-26: mastered means total adaptation, and the temperament is a step of the
+opening. Four decisions stand before [15 — From simulator to game](15-the-game.md) can be
+built completely: what happens to players who already have achievements, how many new
+habitats come first, from how many motor genes on an Evoly looks different, and what to do
+with a habitat nobody has mastered yet. They are spelled out at the end of that file.
+
+### 1. Predation: the goal
+Decided on 2026-12-26: siblings are spared, hunger comes, crowding is dropped, and a
+population can be preserved (table above). Still open: what the goal is once Evolies kill
+each other - **current default:** total adaptation stays the goal.
 
 ### 3. What "100 % survivors" means for fast-forward
 Fast-forward stops at **total adaptation**: every Evoly of a *full* population survived.

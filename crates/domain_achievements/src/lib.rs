@@ -8,8 +8,13 @@
 //! A few belong to the player rather than to one experiment ([`earned_by_player`]): they
 //! are a pure function of a small [`Player`] record. Ideas that need more (gene
 //! frequencies, predation) are in `docs/concept/09-achievements.md`.
+//!
+//! Every achievement has to be reachable: `witness.rs` holds the shortest history that
+//! earns each one, and does not compile for an achievement without one.
 
 mod id;
+#[cfg(test)]
+mod witness;
 
 use std::collections::BTreeSet;
 

@@ -89,11 +89,13 @@ pub(crate) enum Cue {
     Toggle,
     /// An experiment starts or is loaded, a name is confirmed.
     Confirm,
+    /// An achievement is unlocked: its pop-up comes in. Nothing the player clicked.
+    Award,
 }
 
 impl Cue {
-    pub(crate) const ALL: [Self; 5] =
-        [Self::Click, Self::Back, Self::Tick, Self::Toggle, Self::Confirm];
+    pub(crate) const ALL: [Self; 6] =
+        [Self::Click, Self::Back, Self::Tick, Self::Toggle, Self::Confirm, Self::Award];
 
     /// The file below `assets/`.
     pub(crate) const fn path(self) -> &'static str {
@@ -103,6 +105,7 @@ impl Cue {
             Self::Tick => "sounds/tick.ogg",
             Self::Toggle => "sounds/toggle.ogg",
             Self::Confirm => "sounds/confirm.ogg",
+            Self::Award => "sounds/award.ogg",
         }
     }
 }

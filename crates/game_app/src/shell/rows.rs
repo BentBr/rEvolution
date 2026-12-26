@@ -105,10 +105,15 @@ impl Shell {
         let presets = HabitatId::ALL
             .into_iter()
             .map(|id| (self.label(preset_name(id)), self.label(preset_take(id)), id.build()));
-        let customs =
-            self.customs.iter().take(MAX_LISTED_SAVES).map(|saved| {
-                (saved.name.clone(), self.label(Msg::HabitatOwn), saved.habitat.clone())
-            });
+        let customs = self.customs.iter().take(MAX_LISTED_SAVES).map(|saved| {
+            // What its maker wrote about it, or that it is the player's own.
+            let about = if saved.description.is_empty() {
+                self.label(Msg::HabitatOwn)
+            } else {
+                saved.description.clone()
+            };
+            (saved.name.clone(), about, saved.habitat.clone())
+        });
         presets.chain(customs).collect()
     }
 
@@ -121,13 +126,18 @@ impl Shell {
             rows.push(Row::Card(Card {
                 picture: Picture::Habitat(Box::new(habitat)),
                 title: self.label(Msg::SeeAllHabitats),
-                lines: vec![take],
+                lines: Vec::new(),
                 action: Some(UiAction::Open(Screen::HabitatPicker)),
                 chosen: false,
             }));
+            // The habitat, its name, what it asks for - and only then how to set things.
+            rows.push(self.stepper(Field::Habitat));
+            rows.push(Row::Text(take));
         }
-        rows.push(self.stepper(Field::Habitat));
+        // What the habitat is, how values are set, a code for all of them: three things.
+        rows.push(Row::Rule);
         rows.push(Row::Text(self.label(Msg::SetupTypeHint)));
+        rows.push(Row::Rule);
         rows.push(self.code_entry());
         for (heading, fields) in GROUPS {
             rows.push(Row::Group(self.label(heading)));
@@ -225,16 +235,6 @@ impl Shell {
             self.button(Msg::SaveExperiment, UiAction::Open(Screen::SaveDialog)),
             self.button(Msg::ExperimentSettings, UiAction::Open(Screen::ExperimentSettings)),
             self.button(Msg::MainMenu, UiAction::Open(Screen::MainMenu)),
-        ]
-    }
-
-    fn name_dialog(&self, title: Msg) -> Vec<Row> {
-        vec![
-            Row::Title(self.label(title)),
-            Row::Text(Msg::NameLabel.with(self.locale, &[&self.name])),
-            Row::Text(self.label(Msg::NameHint)),
-            self.button(Msg::Save, UiAction::Confirm),
-            self.back(),
         ]
     }
 
@@ -535,6 +535,7 @@ mod tests {
         shell.customs = vec![infra_persistence::SavedHabitat {
             format: 1,
             name: "Bog".to_owned(),
+            description: String::new(),
             habitat: HabitatId::TheMire.build(),
         }];
         let panel = shell.panel();
@@ -629,7 +630,46 @@ mod tests {
                 Picture::Habitat(Box::new(HabitatId::TheWall.build())),
                 "it shows the habitat the form holds"
             );
-            assert_eq!(pictures[0].lines.len(), 1, "and says what that habitat asks for");
+            // Under the picture: the name, what the habitat asks for, then how to type.
+            let rules: Vec<usize> = rows
+                .iter()
+                .enumerate()
+                .filter_map(|(index, row)| matches!(row, Row::Rule).then_some(index))
+                .collect();
+            let hint = rows
+                .iter()
+                .position(|row| row == &Row::Text(Msg::SetupTypeHint.text(locale).to_owned()))
+                .unwrap();
+            assert_eq!(
+                rules,
+                [hint - 1, hint + 1],
+                "{locale:?}: a line above and a line below the typing hint, and no other"
+            );
+            let under: Vec<&Row> = rows
+                .iter()
+                .skip_while(|row| !matches!(row, Row::Card(_)))
+                .skip(1)
+                .filter(|row| !matches!(row, Row::Rule))
+                .take(4)
+                .collect();
+            assert!(
+                matches!(under[0], Row::Stepper { edit: None, .. }),
+                "{locale:?}: the name of the habitat comes first"
+            );
+            assert_eq!(
+                under[1],
+                &Row::Text(Msg::HabitatTheWallTake.text(locale).to_owned()),
+                "{locale:?}: then what it asks for"
+            );
+            assert_eq!(
+                under[2],
+                &Row::Text(Msg::SetupTypeHint.text(locale).to_owned()),
+                "{locale:?}: then how values are typed"
+            );
+            assert!(
+                matches!(under[3], Row::Entry { edit: UiAction::EditCode, .. }),
+                "{locale:?}: and the box for a settings code"
+            );
         }
     }
 
@@ -639,6 +679,7 @@ mod tests {
         shell.customs = vec![infra_persistence::SavedHabitat {
             format: 1,
             name: "Bog".to_owned(),
+            description: String::new(),
             habitat: HabitatId::TheMire.build(),
         }];
         shell.form.pick_habitat(4, 1);
@@ -671,5 +712,31 @@ mod tests {
         assert_eq!(pictures[4].lines, ["Your own habitat"], "a saved one is marked as yours");
         assert!(pictures[2].lines[0].contains("two motor genes"), "what the Wall asks for");
         assert_eq!(buttons(&shell.panel()), ["Back"], "and a way back");
+    }
+
+    #[test]
+    fn a_habitat_of_the_player_shows_its_description_where_it_is_chosen() {
+        let saved = |name: &str, description: &str| infra_persistence::SavedHabitat {
+            format: 1,
+            name: name.to_owned(),
+            description: description.to_owned(),
+            habitat: HabitatId::TheMire.build(),
+        };
+        let mut shell = shell(Screen::HabitatPicker);
+        shell.customs = vec![saved("Bog", "Wade or walk around."), saved("Fen", "")];
+        let lines: Vec<Vec<String>> = shell
+            .panel()
+            .rows
+            .into_iter()
+            .filter_map(|row| if let Row::Card(card) = row { Some(card.lines) } else { None })
+            .collect();
+        assert_eq!(lines[4], ["Wade or walk around."], "what its maker wrote");
+        assert_eq!(lines[5], ["Your own habitat"], "or, without a text, that it is the player's");
+        shell.form.pick_habitat(4, 2);
+        shell.screen = Screen::Setup;
+        assert!(
+            shell.panel().rows.contains(&Row::Text("Wade or walk around.".to_owned())),
+            "the setup shows it under the name of the habitat"
+        );
     }
 }

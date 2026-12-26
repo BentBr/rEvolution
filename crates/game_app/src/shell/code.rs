@@ -219,7 +219,12 @@ mod tests {
     #[test]
     fn a_habitat_of_ones_own_travels_by_name() {
         let habitat = HabitatDraft::default().build().unwrap();
-        let saved = SavedHabitat { format: 1, name: "My.Bog".to_owned(), habitat: habitat.clone() };
+        let saved = SavedHabitat {
+            format: 1,
+            name: "My.Bog".to_owned(),
+            description: String::new(),
+            habitat: habitat.clone(),
+        };
         let choice = HabitatChoice::Custom { name: "My.Bog".to_owned(), habitat };
         let config = ExperimentConfig { habitat: choice, ..tuned() };
         let written = code(&config);

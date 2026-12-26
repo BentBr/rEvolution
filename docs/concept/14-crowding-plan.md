@@ -1,6 +1,9 @@
 # 14 — Crowding: when every Evoly takes up space
 
-**Status: [planned M3], as a setting, off by default.** Today Evolies are points: any number
+> **Dropped for now (decided 2026-12-26):** crowding costs performance on every core and adds
+> nothing to the game. This plan stays on file; nothing of it is built.
+
+**Status: [open] - dropped for now; it was planned as a setting, off by default.** Today Evolies are points: any number
 can stand on the same spot and pass through each other. This file plans the alternative -
 each Evoly has its own space - and what follows from it.
 

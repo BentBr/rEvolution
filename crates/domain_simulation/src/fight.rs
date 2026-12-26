@@ -6,6 +6,9 @@
 //! against the victim's, plus what the community-minded around the victim add - as
 //! far as the victim holds with them. The loser of an attack that succeeds is dead.
 //!
+//! Siblings - those born of the same parent - spare each other: touching one does
+//! not bring an attack closer, and no attack goes against one.
+//!
 //! The refuge is safe: who is sheltered neither attacks nor is attacked nor helps.
 //! So is the first second of a lifespan, when everybody is born on top of each other.
 
@@ -78,7 +81,11 @@ pub(crate) fn settle(evolies: &mut [Evoly], tick: u32, lifecycle: Lifecycle) {
             if b.position().x - a.position().x > CONTACT {
                 break;
             }
-            if !takes_part(a) || !takes_part(b) || !within(a.position(), b.position(), CONTACT) {
+            if !takes_part(a)
+                || !takes_part(b)
+                || a.is_sibling_of(b)
+                || !within(a.position(), b.position(), CONTACT)
+            {
                 continue;
             }
             for (attacker, victim) in [(first, second), (second, first)] {
@@ -355,5 +362,39 @@ mod tests {
         let fates = crowd(false);
         assert!(fates.iter().any(|(_, slain)| slain.is_some()), "somebody dies in that crowd");
         assert_eq!(crowd(true), fates, "whoever was born first");
+    }
+
+    fn born_of(mut evoly: Evoly, parent: u32) -> Evoly {
+        evoly.brood = Some(parent);
+        evoly
+    }
+
+    #[test]
+    fn siblings_spare_each_other_and_nobody_else() {
+        let pair = |first: u32, second: u32| {
+            vec![born_of(standing(500.0, BRUTE), first), born_of(standing(505.0, WEAKLING), second)]
+        };
+        let siblings = stand(pair(3, 3), FULL, 250);
+        assert!(!siblings[1].is_dead(), "born of the same parent: never attacked");
+        assert!(siblings[0].urge.abs() < f32::EPSILON, "touching a sibling stirs nothing");
+        let strangers = stand(pair(3, 4), FULL, 10);
+        assert!(strangers[1].is_slain(), "born of different parents: attacked as before");
+        let founders = stand(vec![standing(500.0, BRUTE), standing(505.0, WEAKLING)], FULL, 10);
+        assert!(founders[1].is_slain(), "founders have no parent and no siblings");
+    }
+
+    #[test]
+    fn a_sibling_beside_a_stranger_is_spared_while_the_stranger_is_not() {
+        let after = stand(
+            vec![
+                born_of(standing(500.0, BRUTE), 1),
+                born_of(standing(504.0, WEAKLING), 1),
+                born_of(standing(508.0, WEAKLING), 2),
+            ],
+            FULL,
+            10,
+        );
+        assert!(!after[1].is_dead(), "the sibling lives, though it is the nearer one");
+        assert!(after[2].is_slain(), "the stranger is the one attacked");
     }
 }

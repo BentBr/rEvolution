@@ -24,6 +24,13 @@ in `crates/domain_achievements/src/lib.rs`, `AchievementId` with its titles in
   experiments that reached total adaptation, seconds of simulating without a pause.
   *Tree of Life* is earned when every other variant of `ALL` is unlocked or earned now.
 
+**Every achievement proves that it can be earned.** A new variant needs an arm in two
+`match`es without a catch-all - the tests do not compile without them:
+`witness(id)` in `crates/domain_achievements/src/witness.rs` (the shortest history under the
+rules; the test also checks that one step less does not earn it) and `route(id)` in
+`crates/game_app/src/reachable.rs` (a real experiment, simulated until it earns it - even 100 000
+generations; the two largest read a tenth of their number ten times, `Route::TenTimes`).
+
 Not built, so without a variant: *Red in Tooth and Claw* (planned M3; the record's `eaten` it needs is now filled) and
 *Panspermia* (waits for Steam).
 

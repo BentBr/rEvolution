@@ -129,6 +129,10 @@ The plan this grew from, and what differs from it, is in
   `0.1 × aggression × aggression weight × (1 − community × community weight)` - once per
   tick, however many it touches. A fully aggressive Evoly without community needs 10 ticks
   of contact, one with a quarter of the aggression 40. The urge is kept between contacts.
+- **Siblings are spared** [built]: those born of the same parent (a survivor of the generation
+  before) neither stir each other's urge nor attack each other. Founders - the first
+  generation and every recolonisation - have no parent and no siblings. Siblings still
+  help each other like anybody else.
 - **Attack**: at an urge of 1.0 it attacks the one it touches. Afterwards its urge is 0.
 - **Power** of the attacker = `vitality × vitality weight × (0.5 + 0.5 × energy)`.
 - **Defence** of the victim = its own strength (`vitality × vitality weight`) plus

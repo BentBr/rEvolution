@@ -43,6 +43,10 @@ pub struct Evoly {
     pub(crate) wary: u32,
     /// How many Evolies it has killed in this lifespan.
     pub(crate) kills: u32,
+    /// Which parent of the generation before it was born of; `None` for a founder.
+    /// Those of the same parent are siblings and do not attack each other.
+    #[serde(default)]
+    pub(crate) brood: Option<u32>,
 }
 
 impl Evoly {
@@ -59,7 +63,14 @@ impl Evoly {
             dazed: 0,
             wary: 0,
             kills: 0,
+            brood: None,
         }
+    }
+
+    /// Whether the two were born of the same parent. Founders have no siblings.
+    #[must_use]
+    pub fn is_sibling_of(&self, other: &Self) -> bool {
+        self.brood.is_some() && self.brood == other.brood
     }
 
     #[must_use]

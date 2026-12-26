@@ -53,8 +53,8 @@ pub(crate) fn perform(
                     shell.notice = Some(save_lab(&store.0, &name, lab));
                 }
             }
-            Effect::SaveHabitat(name, habitat) => {
-                shell.notice = Some(save_habitat(&store.0, &name, &habitat));
+            Effect::SaveHabitat { name, description, habitat } => {
+                shell.notice = Some(save_habitat(&store.0, &name, &description, &habitat));
                 // Read again at once: a habitat of one's own is an achievement.
                 shell.customs = store.0.habitats().unwrap_or_default();
             }

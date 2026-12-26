@@ -35,6 +35,8 @@ pub(crate) struct Card {
 pub(crate) enum Row {
     Title(String),
     Text(String),
+    /// A thin line between two things that do not belong together.
+    Rule,
     /// The heading of the rows that follow.
     Group(String),
     Button(String, UiAction),

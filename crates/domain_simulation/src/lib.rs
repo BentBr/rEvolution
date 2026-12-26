@@ -87,6 +87,17 @@ impl Generation {
         Self { evolies, lifecycle, tick: 0 }
     }
 
+    /// Says who was born of whom: `parents` names, for every Evoly in birth order, its
+    /// parent among the survivors before. Siblings spare each other. Whoever is not
+    /// named - every founder - has no parent and no siblings.
+    #[must_use]
+    pub fn related(mut self, parents: &[usize]) -> Self {
+        for (evoly, parent) in self.evolies.iter_mut().zip(parents) {
+            evoly.brood = u32::try_from(*parent).ok();
+        }
+        self
+    }
+
     #[must_use]
     pub fn evolies(&self) -> &[Evoly] {
         &self.evolies
@@ -494,5 +505,31 @@ mod tests {
         let (covered, halved) = (free.position().x - entry, half.position().x - entry);
         assert!(covered > 1.0, "at full pace it moves on: {covered}");
         assert!((halved - covered / 2.0).abs() < 1e-2, "at half pace half as far: {halved}");
+    }
+
+    #[test]
+    fn a_generation_knows_who_was_born_of_the_same_parent() {
+        let habitat = HabitatId::OpenPlain.build();
+        let mut prng = Prng::from_seed(3);
+        let genomes: Vec<Genome> = (0..4)
+            .map(|_| Genome::random(domain_genetics::LocusCount::new(2), &mut prng))
+            .collect();
+        let lifecycle = Lifecycle {
+            lifespan_ticks: 60,
+            stride: 6.0,
+            tar_ticks: 60,
+            refuge_pace: 1.0,
+            traits: TraitImpact::FULL,
+        };
+        let founders = Generation::spawn(genomes.clone(), &habitat, lifecycle, &mut prng);
+        let evolies = founders.evolies();
+        assert!(!evolies[0].is_sibling_of(&evolies[1]), "founders have no siblings");
+        assert!(!evolies[0].is_sibling_of(&evolies[0]), "not even themselves");
+        // The fourth is not named: it stays without a parent.
+        let born = Generation::spawn(genomes, &habitat, lifecycle, &mut prng).related(&[0, 0, 1]);
+        let children = born.evolies();
+        assert!(children[0].is_sibling_of(&children[1]), "two of the first parent");
+        assert!(!children[1].is_sibling_of(&children[2]), "the third has another parent");
+        assert!(!children[2].is_sibling_of(&children[3]), "and the fourth none");
     }
 }

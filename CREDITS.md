@@ -47,9 +47,9 @@ Designed by Bent Brüggemann with Claude Design. The vector sources of every pic
 
 The music is in `assets/music`. Every file was re-encoded from the author's file to Ogg
 Vorbis (44.1 kHz, quality 3) and is otherwise unchanged. The sounds of the buttons are in
-`assets/sounds`: five files of [Interface Sounds](https://opengameart.org/content/interface-sounds)
+`assets/sounds` - and the sound of an unlocked achievement with them -: six files of [Interface Sounds](https://opengameart.org/content/interface-sounds)
 by Kenney (kenney.nl), CC0 1.0, unchanged but for their names (`click_001`, `back_001`,
-`tick_001`, `toggle_001`, `confirmation_001`).
+`tick_001`, `toggle_001`, `confirmation_001`, `confirmation_002`).
 
 | Track | File | Plays | Author | Licence |
 |---|---|---|---|---|

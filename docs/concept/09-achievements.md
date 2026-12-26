@@ -20,6 +20,23 @@ capped frame time is used, so a sleeping computer adds nothing. The simulation n
 the timer, so every seed keeps its history. Names, texts and badges:
 [docs/design/achievements.md](../design/achievements.md).
 
+## Proven reachable [built]
+
+No achievement may be impossible. Each one signs a contract in two halves, and both are a
+`match` over every achievement without a catch-all arm, so a new achievement does not
+compile into the tests without them:
+
+- **Under the rules** (`crates/domain_achievements/src/witness.rs`): the shortest history
+  that earns it. The test holds it against the real rules - it earns the achievement, and
+  the same history one step shorter does not.
+- **In the simulation** (`crates/game_app/src/reachable.rs`): an experiment a player could
+  set up, run generation by generation until it earns the achievement - the 100 000
+  generations of *Eon* and the million deaths of *Megadeath* included (two Evolies that live
+  a second; a thousand that all die within a second). For *Supereon* and *The Great Dying*
+  the records of those two experiments are read ten times in a row - ten such experiments,
+  simulated once - so the test takes seconds instead of most of a minute. The achievements of the player are covered
+  by the first half alone.
+
 ## In the window [built]
 
 - Achievements belong to the player, not to one experiment: whatever any experiment earns is
@@ -27,7 +44,8 @@ the timer, so every seed keeps its history. Names, texts and badges:
 - Each one is stored with the local date and time it was unlocked.
 - The chronicle is checked after every finished generation, during fast-forward as well, and
   when a saved experiment is loaded - so an old save awards everything it earned.
-- Unlocking shows a **small window that slides in at the top**, names the achievement and
+- Unlocking shows a **small window that slides in at the top** with **a sound of its own**
+  (as loud as the effects level says), names the achievement and
   what it took, and slides out after a few seconds. Several unlocked at once (after a
   fast-forward, or when a save is loaded) are shown one after the other, each a little
   shorter.
@@ -85,6 +103,8 @@ fast-forward is announced when it ends.
 | **Carrying Capacity** | The population first fills the habitat completely. | — |
 | **Living Fossil** | 1 000 total-adaptation generations in a row. | — |
 | **Cosmopolitan** | Total adaptation (100 % survival) reached in every built-in habitat. | career across experiments |
+| **One per built-in habitat** | That habitat is mastered ([15](15-the-game.md)); what "mastered" means is open. | habitat in the career |
+| **Ontogeny** | The beginning is behind the player: every step of the opening is open ([15](15-the-game.md)). Placeholder badge until its picture is drawn. | the opening steps |
 | **The Big Five** | Five extinctions in one experiment — and total adaptation afterwards. | — |
 
 ### Survival against the odds

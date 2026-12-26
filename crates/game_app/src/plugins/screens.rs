@@ -41,6 +41,10 @@ pub(crate) fn plain(parent: &mut ChildSpawnerCommands, kit: &Kit, row: &Row, ton
         Row::Text(text) => {
             parent.spawn(words(text, kit.fonts.text(16.0), MIST));
         }
+        Row::Rule => {
+            let line = Node { width: Val::Percent(100.0), height: Val::Px(2.0), ..default() };
+            parent.spawn((line, BackgroundColor(super::theme::LIFT)));
+        }
         Row::Group(heading) => {
             let node = Node { margin: UiRect::top(Val::Px(10.0)), ..default() };
             parent.spawn(node).with_children(|node| {

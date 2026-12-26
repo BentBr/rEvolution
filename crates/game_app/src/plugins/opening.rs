@@ -166,13 +166,6 @@ pub(crate) fn setup(commands: &mut Commands, kit: &Kit, panel: &Panel) {
                     _ => plain(west, kit, row, Tone::Panel),
                 }
             }
-            if let Some(Row::Card(shown)) =
-                panel.rows.iter().find(|row| matches!(row, Row::Card(_)))
-            {
-                for text in &shown.lines {
-                    west.spawn(words(text, kit.fonts.text(16.0), SHELL));
-                }
-            }
             west.spawn(Node { flex_grow: 1.0, ..default() });
             // A notice of the shell is the last text of the panel.
             if let Some(Row::Text(notice)) = panel.rows.last() {

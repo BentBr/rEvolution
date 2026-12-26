@@ -44,6 +44,10 @@ pub type Unlocked = BTreeMap<AchievementId, Option<DateTime>>;
 pub struct SavedHabitat {
     pub format: u32,
     pub name: String,
+    /// What the player wrote about it; empty when nothing. Files from before the
+    /// description existed read as "nothing".
+    #[serde(default)]
+    pub description: String,
     pub habitat: Habitat,
 }
 
@@ -197,15 +201,21 @@ impl Library {
             .collect())
     }
 
-    /// Saves a custom habitat under `name`.
+    /// Saves a custom habitat under `name`, with what the player wrote about it.
     ///
     /// # Errors
     /// [`PersistenceError::Io`] when the folder or file cannot be written.
-    pub fn save_habitat(&self, name: &str, habitat: &Habitat) -> Result<PathBuf, PersistenceError> {
+    pub fn save_habitat(
+        &self,
+        name: &str,
+        description: &str,
+        habitat: &Habitat,
+    ) -> Result<PathBuf, PersistenceError> {
         let path = self.file(HABITATS, name, JSON)?;
         let saved = SavedHabitat {
             format: HABITAT_FORMAT,
             name: name.to_owned(),
+            description: description.trim().to_owned(),
             habitat: habitat.clone(),
         };
         write_json(&path, &saved)?;

@@ -81,9 +81,10 @@ meal, the cost of a repelled attack, the reach and share of help, and what movin
 
 ## Still open
 
-1. **Kin.** Offspring of one survivor are near-clones. Should Evolies spare their kin? The
-   ancestry note would allow it, and it makes community much easier to evolve.
-   *Current default: no kin recognition.*
+1. **Kin.** Decided 2026-12-26 and built: siblings (the children of one survivor) spare each
+   other ([04](04-generation.md)). Measured over 1 000 generations on three habitats and
+   three seeds each: about as many kills as before (the killing is between broods), total
+   adaptation reached in 7 of 9 runs instead of 4 of 9. Nine runs are few; the rule stays (confirmed 2026-12-26).
 2. **Hunger.** Should the urge grow faster as energy falls? *Current default: no.* The plan
    said to consider it if aggression dies out - which is what the first measurements show.
 3. **Random attack chances.** The plan's draw per contact was replaced by the urge. Is a
