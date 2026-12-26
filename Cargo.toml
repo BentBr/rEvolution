@@ -151,3 +151,43 @@ opt-level = 2
 
 [profile.test.package."*"]
 opt-level = 2
+
+# The crates every tick of a generation runs through are optimized in the unoptimized
+# profiles too: the tests simulate thousands of generations (the training proofs in
+# `crates/domain_experiment/tests/training.rs` alone about 3000). They are small and
+# change seldom, so rebuilds stay fast; overflow checks and debug assertions stay on.
+[profile.dev.package.domain_math]
+opt-level = 2
+
+[profile.dev.package.domain_prng]
+opt-level = 2
+
+[profile.dev.package.domain_genetics]
+opt-level = 2
+
+[profile.dev.package.domain_habitat]
+opt-level = 2
+
+[profile.dev.package.domain_simulation]
+opt-level = 2
+
+[profile.dev.package.domain_selection]
+opt-level = 2
+
+[profile.test.package.domain_math]
+opt-level = 2
+
+[profile.test.package.domain_prng]
+opt-level = 2
+
+[profile.test.package.domain_genetics]
+opt-level = 2
+
+[profile.test.package.domain_habitat]
+opt-level = 2
+
+[profile.test.package.domain_simulation]
+opt-level = 2
+
+[profile.test.package.domain_selection]
+opt-level = 2
