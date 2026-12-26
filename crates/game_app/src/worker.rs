@@ -410,14 +410,10 @@ mod tests {
         assert_eq!(finished.notice, Some(Notice::FastDone(12)), "it runs through");
         let taken: Vec<u32> =
             finished.lab.experiment().history().iter().map(|change| change.generation).collect();
-        assert_eq!(taken, [11, 12, 13], "after the tenth, eleventh and twelfth extinction");
-        let born: Vec<Genome> = finished
-            .lab
-            .generation()
-            .evolies()
-            .iter()
-            .map(|evoly| evoly.genome().clone())
-            .collect();
-        assert_eq!(born, founders, "and they are on screen at the end");
+        // Once they took over they are the founders: the later extinctions need no deed.
+        assert_eq!(taken, [11], "after the tenth extinction, once");
+        // What is born after the later extinctions are their children, mutated as always.
+        let kept = finished.lab.experiment().founders().map(|chosen| chosen.evolies.clone());
+        assert_eq!(kept, Some(founders), "and they stay the founders to the end");
     }
 }

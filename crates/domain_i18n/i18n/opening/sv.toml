@@ -34,7 +34,7 @@ callout_traits_text = "Fyra karaktärsdrag formar nu ett liv. Ställ in hur myck
 founders_label = "Grundarna är"
 founders_random = "Slumpmässiga"
 founders_saved = "Från ett sparat experiment"
-founders_hint = "Slumpmässiga grundare börjar från noll. Grundare från ett sparat experiment är dess Evolies så som de sparades: det de har lärt sig följer med."
+founders_hint = "Slumpmässiga grundare börjar från noll. Grundare från ett sparat experiment är dess Evolies så som de sparades: det de har lärt sig följer med. En gång valda förblir de grundarna: efter ett utdöende befolkar deras barn habitatet igen, muterade som alltid."
 founders_pick_title = "Grundare från ett sparat experiment"
 founders_none = "Det finns inget sparat experiment än."
 

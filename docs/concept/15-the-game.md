@@ -22,8 +22,8 @@ adds one thing to see or to set, and says why.
 |---|---|
 | **Founding from a save.** A new experiment can take its founders from a saved experiment instead of random genomes: the population of that save as it stands. Setup gets a line "Founders: random / from a saved experiment". | [built]: `Experiment::founded_by`; in the setup the line "Founders are" under Population opens the list of saved experiments; headless: `--from <FILE>` |
 | **Changing the habitat of a running experiment.** Between two generations the player can move the population to another unlocked habitat. The move happens at the next birth: the running generation finishes where it is. The chronicle goes on; a habitat counts as mastered only by a total adaptation reached after the move (`Experiment::adapted_here`). In the window: "Change habitat" in the pause menu, open from step 7. The move is noted in the history of the experiment. | [built] |
-| **Extinction** recolonises with random founders, as today - or the player loads a save and goes on from there. | [built] |
-| **Other founders for a running experiment.** The Evolies of a saved experiment take the place of the population, from the next birth on: "Founders from a saved experiment" in the pause menu and on the page "All settings", open from step 7. | [built]: `Experiment::resettle` |
+| **Extinction** recolonises with the founders of the experiment: random ones as today - or, once the player has chosen the Evolies of a saved experiment as founders (at the start, in the pause menu or by the question after an extinction), the children of those very Evolies, after every extinction: always of the founders as they were chosen, never of the generation that failed, and mutated by the rules of every birth (a founder with two children has one mutated child and its exact heir). So a player can start from what a lineage has reached and come closer to a hard habitat by chance and mutation, extinction after extinction, until one Evoly gets home. Only an experiment without chosen founders starts from random ones. | [built]: `Experiment::founders` |
+| **Other founders for a running experiment.** The Evolies of a saved experiment take the place of the population, from the next birth on, and stay the founders from then on: "Founders from a saved experiment" in the pause menu and on the page "All settings", open from step 7. | [built]: `Experiment::resettle` |
 | **Changing the settings of a running experiment.** Reproduction, lifespan, mutation, top speed, the limit and gain of genes and what the traits count for can be changed, from the next birth on. What an experiment is stays: seed, habitat (it has its own page), founders, motor genes at the start, ancestry. "Change settings" in the pause menu and on the page "All settings", open from step 7. | [built]: `Experiment::retune` |
 | **The history of an experiment.** Every such deed is kept with the number of the generation born under it - a move, changed settings (before and after), other founders (the name of the save), preserving and back to nature - stored in the save and listed on the page "All settings" under "Changes to this experiment". | [built]: `Experiment::history` |
 | **Same seed, same history** still holds: a history is seed + settings + founders + the list of moves (generation, habitat). A founding population is part of the save. | [built]: the moves and the preserve switch are deterministic and stored in the save (format 9); they are not part of the settings code, which describes a start |
@@ -78,7 +78,7 @@ gentle steps only**. A whole new wall, or a whole dead end, makes the first gene
 extinct; a new wall with a wide gap, then a narrower one, then its dead end growing bit by
 bit, is survived. `domain_habitat::lessons` holds the way that is known to work (22 grounds
 for the Catacombs); with it, up to twelve motor genes and far less mutation at the end, the
-proof masters the Warren after 483 and the Catacombs after 773 generations. A player finds
+proof masters the Warren after 507 and the Catacombs after 669 generations. A player finds
 their own way - and after an extinction lets the Evolies saved last take over.
 
 | Complexity | Habitat | What it asks for | Status |
@@ -231,7 +231,7 @@ enum **without a catch-all arm**, which does not compile when an achievement is 
   visible on the habitat cards and the achievements page.
 - **Something to own:** the lineage. Its family tree and chronicle span habitats.
 - **Decisions with consequences:** when to move on, which save to found from, which
-  settings to risk - a move too early ends in extinction and random founders.
+  settings to risk - a move too early ends in extinction and back at the founders.
 - **Findings stay findings:** a habitat nobody adapts to is still reported, not hidden.
 
 ## Decided (2026-12-26)
@@ -252,7 +252,8 @@ enum **without a catch-all arm**, which does not compile when an achievement is 
   open (step 7) and only while the experiment is watched: a fast-forward is never
   interrupted and recolonises with random founders. The random founders are there
   already; choosing the save replaces them with its Evolies (as many as the carrying
-  capacity holds), as founders of a new lineage. "The last save" is the file written
+  capacity holds), as founders of a new lineage - and of every lineage after it: an
+  experiment that has chosen founders is not asked again, they come back by themselves. "The last save" is the file written
   last. With the box ticked the answer is remembered (`settings.json`,
   `after_extinction`) and given without asking from the tenth extinction on; the
   settings page has a line to change it. A save that cannot be read says so and the

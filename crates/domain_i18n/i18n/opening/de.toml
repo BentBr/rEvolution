@@ -34,7 +34,7 @@ callout_traits_text = "Vier Wesenszüge prägen jetzt ein Leben. Lege fest, wie 
 founders_label = "Gründer sind"
 founders_random = "Zufällig"
 founders_saved = "Aus gespeichertem Experiment"
-founders_hint = "Zufällige Gründer beginnen bei null. Gründer aus einem gespeicherten Experiment sind dessen Evolies, so wie sie gespeichert wurden: Was sie gelernt haben, kommt mit."
+founders_hint = "Zufällige Gründer beginnen bei null. Gründer aus einem gespeicherten Experiment sind dessen Evolies, so wie sie gespeichert wurden: Was sie gelernt haben, kommt mit. Einmal gewählt bleiben sie die Gründer: Nach einem Aussterben besiedeln ihre Kinder das Habitat erneut, mutiert wie immer."
 founders_pick_title = "Gründer aus gespeichertem Experiment"
 founders_none = "Es gibt noch kein gespeichertes Experiment."
 

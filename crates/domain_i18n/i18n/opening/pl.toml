@@ -34,7 +34,7 @@ callout_traits_text = "Cztery cechy kształtują teraz życie. Ustaw, ile waży 
 founders_label = "Założyciele są"
 founders_random = "Losowi"
 founders_saved = "Z zapisanego eksperymentu"
-founders_hint = "Losowi założyciele zaczynają od zera. Założyciele z zapisanego eksperymentu to jego Evolies w takim stanie, w jakim je zapisano: to, czego się nauczyły, przechodzi razem z nimi."
+founders_hint = "Losowi założyciele zaczynają od zera. Założyciele z zapisanego eksperymentu to jego Evolies w takim stanie, w jakim je zapisano: to, czego się nauczyły, przechodzi razem z nimi. Raz wybrani pozostają założycielami: po wymarciu ich dzieci zasiedlają siedlisko ponownie, zmutowane jak zawsze."
 founders_pick_title = "Założyciele z zapisanego eksperymentu"
 founders_none = "Nie ma jeszcze zapisanego eksperymentu."
 

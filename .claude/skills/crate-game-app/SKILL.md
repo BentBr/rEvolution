@@ -150,7 +150,7 @@ drags cannot be scripted yet: the systems feeding them are checked by hand.
   `bevy_ui_render` must all be in the feature list (root `Cargo.toml`), or the window is black.
 - **Fonts**: the default font is ASCII only. Menus and panels use the design fonts
   (`theme::Fonts`, see the `game-graphics` skill). They have **no arrow characters**: a
-  direction is a rotated picture (`sidepanel::arrow_picture`, `UiTransform::from_rotation`).
+  direction is a rotated picture (`art::arrow_picture`, `UiTransform::from_rotation`).
   Check a new symbol in a screenshot.
 - UI nodes: `Node.border_radius` (`BorderRadius::px`), `BorderColor::all`, `ImageNode` with
   `NodeImageMode::Tiled`, `UiScale` scales every node; `ComputedNode::inverse_scale_factor`
@@ -209,7 +209,8 @@ Everything else is measured - which is another reason logic belongs there.
   `Effect::MoveTo` -> `Lab::move_to`. `session::note_progress` masters a habitat only by
   `Experiment::adapted_here`: the sticky `Progress::is_adapted` would credit the new habitat
   with what was reached in the old one.
-- After an extinction: `Lab::died_out` is set by a recorded extinction;
+- After an extinction: `Lab::died_out` is set by a recorded extinction - not for a preserved
+  generation and not where the experiment has chosen founders (they come back by themselves);
   `crates/game_app/src/plugins/extinct.rs` looks at it once (not during a tour; a
   fast-forward is told at its start what to do, `extinct::takeover` -> `worker::Takeover`:
   stop so that the window can ask, or let the saved Evolies take over) and `crates/game_app/src/shell/extinct.rs` decides: nothing before

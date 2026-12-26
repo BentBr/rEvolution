@@ -36,7 +36,8 @@ advance()                   = begin + run_to_end + conclude
   and the headless runner must stay interchangeable. The random stream is consumed in the
   order *begin (spawn points) -> conclude (offspring or founders)*; keep that order.
 - Call `conclude` exactly once per `begin`.
-- Extinction recolonises with `founders` fresh random genomes; the chronicle keeps the record.
+- Extinction recolonises with `founders` fresh random genomes - or with the chosen founders,
+  see below; the chronicle keeps the record.
   `lineage_generation()` then starts again at 1, `upcoming_generation()` keeps counting.
 - `ancestry(index)` and `pedigree()` say where the Evoly born at `index` of the current
   generation comes from (`crate-domain-ancestry` skill). They are kept in the order of the
@@ -75,9 +76,13 @@ working - that is the finding, do not loosen the test to get green.
 
 `Experiment::founded_by(config, founders)` starts with the given genomes instead of random
 ones (more than the habitat carries are left out; none at all is `Experiment::new`).
-`Experiment::genomes()` is the population waiting to be born. After an extinction the
-habitat is recolonised by random founders as always. No field was added: the save layout is
-unchanged. `tests/evolution.rs` founds The Maze with Evolies raised on the Chicane.
+`Experiment::genomes()` is the population waiting to be born. Chosen founders stay the
+founders (`crates/domain_experiment/src/founding.rs`, `Founders { from, evolies }`,
+`Experiment::founders()`): after every extinction their children found the habitat again -
+`offspring` of the founders as they were chosen (no more than the habitat carries by then),
+never of the generation that failed; children of one founder are siblings. The field
+`founding` is `#[serde(skip)]` - the layout of `Experiment` is unchanged; a save keeps the
+founders beside the experiment and gives them back with `Experiment::found_again_by`. `tests/evolution.rs` founds The Maze with Evolies raised on the Chicane.
 
 ## Preserving a generation
 
@@ -99,7 +104,8 @@ Both fields are stored.
 ## Settling anew
 
 `Experiment::resettle(from, founders)` lets the Evolies of a saved experiment (named `from`)
-take over at the next birth - after an extinction, or whenever the player wants. It waits in
+take over at the next birth - whenever the player wants - and makes them the founders of the
+experiment from then on. It waits in
 `settling` (and on while a generation is preserved). No random number is drawn; ancestry
 and family tree start afresh.
 
@@ -134,8 +140,8 @@ live in `crates/domain_experiment/src/moves.rs`, preserving in
 - `crates/domain_experiment/tests/training.rs`: the proof for the corridor mazes. Random
   founders bring nobody home in the Catacombs; a lineage trained along
   `domain_habitat::lessons` (moves, the saved Evolies after an extinction, calm mutation at
-  the end - only what a player can do) masters the Warren after 483 and the Catacombs after
-  773 generations, seed 7. The numbers are pinned: a change to the random stream, to
+  the end - only what a player can do) masters the Warren after 507 and the Catacombs after
+  669 generations, seed 7. The numbers are pinned: a change to the random stream, to
   movement or to the corridor moves them - then find the seed again, do not loosen the test.
   It takes about 40 s in the test build.
 

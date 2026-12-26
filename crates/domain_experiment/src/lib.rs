@@ -7,6 +7,7 @@
 //! which does all three at once. Both produce the identical chronicle.
 
 mod config;
+mod founding;
 mod history;
 mod moves;
 mod preserve;
@@ -23,6 +24,8 @@ use domain_math::count;
 use domain_prng::Prng;
 use domain_selection::{offspring, parent_ranks};
 use domain_simulation::Generation;
+pub use founding::Founders;
+use founding::{found, lines, tree};
 pub use history::{Change, Deed, Place};
 use preserve::Start;
 pub use seed::{SEED_LENGTH, SEED_SPAN, seed_from_text, seed_text};
@@ -82,27 +85,13 @@ pub struct Experiment {
     /// The saved experiment (by its name) whose Evolies found the habitat anew at the
     /// next birth, and those Evolies.
     settling: Option<(String, Vec<Genome>)>,
+    /// The Evolies this experiment was founded by, if they were not random ones, and
+    /// the saved experiment they came from: after an extinction they found the habitat
+    /// again. Not part of the stored layout - a save keeps them beside the experiment.
+    #[serde(skip)]
+    founding: Option<Founders>,
     /// What the player did to this experiment, in order.
     history: Vec<Change>,
-}
-
-fn found(config: &ExperimentConfig, prng: &mut Prng) -> Vec<Genome> {
-    (0..config.founders).map(|_| Genome::random(config.loci, prng)).collect()
-}
-
-/// The notes of a founding population: every member starts its own line.
-fn lines(config: &ExperimentConfig, founders: &[Genome]) -> Vec<Ancestry> {
-    match config.ancestry {
-        AncestryRecord::Off => Vec::new(),
-        AncestryRecord::Note | AncestryRecord::Tree => {
-            (1..=count(founders.len())).map(Ancestry::founder).collect()
-        }
-    }
-}
-
-/// The family tree of a founding population, when the experiment keeps one.
-fn tree(config: &ExperimentConfig, founders: &[Genome]) -> Option<Pedigree> {
-    (config.ancestry == AncestryRecord::Tree).then(|| Pedigree::founded(founders.len()))
 }
 
 impl Experiment {
@@ -110,68 +99,7 @@ impl Experiment {
     pub fn new(config: ExperimentConfig) -> Self {
         let mut prng = Prng::from_seed(config.seed);
         let population = found(&config, &mut prng);
-        let habitat = config.habitat.build();
-        let ancestry = lines(&config, &population);
-        let pedigree = tree(&config, &population);
-        Self {
-            config,
-            habitat,
-            prng,
-            population,
-            chronicle: Chronicle::new(),
-            survivors: None,
-            ancestry,
-            pedigree,
-            parents: Vec::new(),
-            born: None,
-            culled: None,
-            full: None,
-            kept: None,
-            replaying: false,
-            moving: None,
-            settled: 0,
-            retuning: None,
-            settling: None,
-            history: Vec::new(),
-        }
-    }
-
-    /// An experiment whose first generation is `founders` - the population of another
-    /// experiment, say - instead of random genomes. More than the habitat carries are
-    /// left out, from the end. Without founders this is [`Self::new`]. After an
-    /// extinction the habitat is recolonised by random founders, as always.
-    #[must_use]
-    pub fn founded_by(config: ExperimentConfig, founders: Vec<Genome>) -> Self {
-        if founders.is_empty() {
-            return Self::new(config);
-        }
-        let capacity = usize::try_from(config.reproduction.carrying_capacity).unwrap_or(usize::MAX);
-        let population: Vec<Genome> = founders.into_iter().take(capacity.max(1)).collect();
-        let prng = Prng::from_seed(config.seed);
-        let habitat = config.habitat.build();
-        let ancestry = lines(&config, &population);
-        let pedigree = tree(&config, &population);
-        Self {
-            config,
-            habitat,
-            prng,
-            population,
-            chronicle: Chronicle::new(),
-            survivors: None,
-            ancestry,
-            pedigree,
-            parents: Vec::new(),
-            born: None,
-            culled: None,
-            full: None,
-            kept: None,
-            replaying: false,
-            moving: None,
-            settled: 0,
-            retuning: None,
-            settling: None,
-            history: Vec::new(),
-        }
+        Self::begun(config, prng, population, None)
     }
 
     /// The genomes waiting to be born into the next generation.
@@ -259,7 +187,8 @@ impl Experiment {
 
     /// Culls a generation, records it and breeds the next population.
     ///
-    /// On extinction the habitat is *recolonised* by fresh random founders, so a
+    /// On extinction the habitat is *recolonised* - by the Evolies the experiment was
+    /// founded by, where it was, and by fresh random founders otherwise - so a
     /// long unattended run never just stops; the chronicle keeps the extinction.
     pub fn conclude(&mut self, generation: Generation) -> GenerationRecord {
         let population = count(generation.evolies().len());
@@ -295,10 +224,20 @@ impl Experiment {
         let (born_as, parents): (Vec<usize>, Vec<Genome>) =
             verdict.survivors.into_iter().map(|survivor| (survivor.index, survivor.genome)).unzip();
         if parents.is_empty() {
-            self.population = found(&self.config, &mut self.prng);
+            // The founders that were chosen stay the founders: what a lineage has learnt
+            // elsewhere is not lost with one bad generation. They found the habitat
+            // again as parents do - by their children, mutated as always.
+            let again = self.founding.as_ref().map(|founders| founders.settlers(&self.config));
+            self.population = match &again {
+                Some(founders) => offspring(founders, &self.config.reproduction, &mut self.prng),
+                None => found(&self.config, &mut self.prng),
+            };
             self.ancestry = lines(&self.config, &self.population);
             self.pedigree = tree(&self.config, &self.population);
-            self.parents = Vec::new();
+            // Children of the same founder are siblings, as everywhere.
+            self.parents = again.map_or_else(Vec::new, |founders| {
+                parent_ranks(count(founders.len()), &self.config.reproduction)
+            });
         } else {
             let ranks = parent_ranks(count(parents.len()), &self.config.reproduction);
             self.population = offspring(&parents, &self.config.reproduction, &mut self.prng);

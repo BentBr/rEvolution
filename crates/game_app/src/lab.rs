@@ -195,9 +195,11 @@ impl Lab {
         // random stream in the exact order the headless path uses (conclude, then begin).
         let before = self.experiment.chronicle().extinctions();
         let record = self.experiment.conclude(self.generation.clone());
-        // A preserved generation is born again whoever waits: there is nothing to ask.
-        self.died_out =
-            self.experiment.chronicle().extinctions() > before && !self.experiment.is_preserved();
+        // A preserved generation is born again whoever waits, and chosen founders
+        // found the habitat again by themselves: there is nothing to ask.
+        self.died_out = self.experiment.chronicle().extinctions() > before
+            && !self.experiment.is_preserved()
+            && self.experiment.founders().is_none();
         self.seen = Some(record);
         let next = self.experiment.begin();
         self.enter(next);
@@ -509,5 +511,18 @@ mod tests {
         lab.preserve(true);
         lab.skip(3);
         assert!(!lab.died_out(), "it is born again whoever waits");
+    }
+
+    #[test]
+    fn chosen_founders_come_back_after_an_extinction_without_a_question() {
+        let doomed = ExperimentConfig { lifespan_seconds: 0, ..ExperimentConfig::default() };
+        let trained = Experiment::new(ExperimentConfig { seed: 99, ..doomed.clone() });
+        let mut lab = Lab::new(1, doomed);
+        lab.resettle("Trained", trained.genomes().to_vec());
+        lab.skip(3);
+        assert!(!lab.died_out(), "who founds the habitat again is settled");
+        let founders = lab.experiment().founders().map(|chosen| chosen.evolies.as_slice());
+        assert_eq!(founders, Some(trained.genomes()), "the chosen founders are kept");
+        assert_eq!(lab.experiment().genomes().len(), 100, "and their children are born");
     }
 }

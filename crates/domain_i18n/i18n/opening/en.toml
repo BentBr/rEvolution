@@ -34,7 +34,7 @@ callout_traits_text = "Four traits now shape a life. Set how much each one count
 founders_label = "Founders are"
 founders_random = "Random"
 founders_saved = "From a saved experiment"
-founders_hint = "Random founders start from nothing. Founders from a saved experiment are its Evolies as they were saved: what they have learnt comes with them."
+founders_hint = "Random founders start from nothing. Founders from a saved experiment are its Evolies as they were saved: what they have learnt comes with them. Once chosen they stay the founders: after an extinction their children found the habitat again, mutated as always."
 founders_pick_title = "Founders from a saved experiment"
 founders_none = "There is no saved experiment yet."
 

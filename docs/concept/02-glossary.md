@@ -76,7 +76,7 @@ are used identically in code, UI and docs. The middle column maps the original w
 | Term | Meaning |
 |---|---|
 | **Extinction** | A generation with no survivor. |
-| **Recolonisation** | After an extinction, fresh random founders populate the habitat. |
+| **Recolonisation** | After an extinction, founders populate the habitat again: fresh random ones, or the children of the chosen Evolies of a saved experiment. |
 | **Bottleneck** | A generation where almost nobody survives (under 5 %) — the next population descends from very few. |
 | **Flawless generation** | Nobody died, whatever the population size. |
 | **Total adaptation** | A flawless generation at full carrying capacity: the goal state. |

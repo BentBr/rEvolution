@@ -120,14 +120,6 @@ mod tests {
         let mut shell = world.resource_mut::<Shell>();
         shell.screen = Screen::Lab;
         shell.settings.after_extinction = AfterExtinction::LastSave;
-        world.resource_mut::<Playback>().fast = true;
-        die(&mut world, 1);
-        assert!(world.resource::<Lab>().died_out(), "a fast-forward is not interrupted");
-        world.resource_mut::<Playback>().fast = false;
-        world.run_system_once(ask).expect("the system runs");
-        assert_eq!(on_screen(&world), founders, "always the save: its Evolies are on screen");
-        assert_eq!(world.resource::<Shell>().screen, Screen::Lab, "without a question");
-
         // A newer file that is no save: the load says so and the random founders stay.
         fs::write(folder.join("saves/zz-broken.revo"), b"not a save").expect("write");
         die(&mut world, 1);
@@ -138,6 +130,19 @@ mod tests {
         let plan = |watched: &World| takeover(watched.resource::<Shell>(), &Library::new(&folder));
         assert_eq!(plan(&world), Takeover::Never, "the newest save cannot be read");
         fs::remove_file(folder.join("saves/zz-broken.revo")).expect("remove");
+        world.resource_mut::<Playback>().fast = true;
+        die(&mut world, 1);
+        assert!(world.resource::<Lab>().died_out(), "a fast-forward is not interrupted");
+        world.resource_mut::<Playback>().fast = false;
+        world.run_system_once(ask).expect("the system runs");
+        assert_eq!(on_screen(&world), founders, "always the save: its Evolies are on screen");
+        assert_eq!(world.resource::<Shell>().screen, Screen::Lab, "without a question");
+        // From now on they are the founders: they come back by themselves.
+        die(&mut world, 2);
+        let lab = world.resource::<Lab>();
+        let kept = lab.experiment().founders().map(|chosen| chosen.evolies.clone());
+        assert_eq!(kept, Some(founders.clone()), "after every further extinction too");
+        assert!(!world.resource::<Lab>().died_out(), "and there is nothing left to ask");
         assert_eq!(
             plan(&world),
             Takeover::Always("Learnt".to_owned(), founders),

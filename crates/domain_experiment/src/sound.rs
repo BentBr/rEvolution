@@ -129,6 +129,9 @@ impl Experiment {
         if let Some((_, founders)) = &self.settling {
             population(founders)?;
         }
+        if let Some(founders) = &self.founding {
+            population(&founders.evolies)?;
+        }
         if self.history.len() > limits::HISTORY {
             return Err(Unsound::History);
         }

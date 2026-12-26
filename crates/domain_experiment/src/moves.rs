@@ -4,7 +4,7 @@
 use domain_chronicle::GenerationRecord;
 use domain_genetics::Genome;
 
-use crate::{Change, Deed, Experiment, ExperimentConfig, HabitatChoice, lines, tree};
+use crate::{Change, Deed, Experiment, ExperimentConfig, Founders, HabitatChoice, lines, tree};
 
 impl Experiment {
     /// Moves the population: from the next birth on it lives in `habitat`. The
@@ -60,8 +60,9 @@ impl Experiment {
     }
 
     /// At the next birth the Evolies of the saved experiment `from` found the habitat
-    /// anew, instead of the population that waits to be born - after an extinction
-    /// instead of the random founders, or whenever the player wants other Evolies.
+    /// anew, instead of the population that waits to be born - whenever the player
+    /// wants other Evolies. From then on they are the founders of this experiment:
+    /// after every extinction they found the habitat again.
     /// They are founders: no ancestors, no siblings. As many as the carrying capacity
     /// holds, the others are left out, from the end; without founders nothing changes.
     /// No random number is drawn. A preserved generation stays: they wait until it is
@@ -105,9 +106,9 @@ impl Experiment {
         if self.kept.is_none()
             && let Some((from, founders)) = self.settling.take()
         {
-            let capacity =
-                usize::try_from(self.config.reproduction.carrying_capacity).unwrap_or(usize::MAX);
-            self.population = founders.into_iter().take(capacity.max(1)).collect();
+            self.founding = Founders::of(&self.config, &from, founders);
+            self.population =
+                self.founding.as_ref().map_or_else(Vec::new, |chosen| chosen.evolies.clone());
             self.ancestry = lines(&self.config, &self.population);
             self.pedigree = tree(&self.config, &self.population);
             self.parents = Vec::new();
@@ -237,11 +238,70 @@ mod tests {
         let run = |experiment: &mut Experiment| {
             (0..3).map(|_| experiment.advance()).collect::<Vec<GenerationRecord>>()
         };
-        let mut untouched = Experiment::new(small(HabitatId::OpenPlain));
-        let mut settled = Experiment::new(small(HabitatId::OpenPlain));
+        // Long enough a life that nobody dies out: after an extinction the two differ,
+        // because chosen founders found the habitat again and random ones do not.
+        let lasting = || ExperimentConfig { lifespan_seconds: 30, ..small(HabitatId::OpenPlain) };
+        let mut untouched = Experiment::new(lasting());
+        let mut settled = Experiment::new(lasting());
         // The very population that waits anyway: only a drawn number could tell them apart.
         settled.resettle("Itself", settled.genomes().to_vec());
-        assert_eq!(run(&mut settled), run(&mut untouched), "the same history");
+        let history = run(&mut untouched);
+        assert!(history.iter().all(|record| record.survivors > 0), "nobody dies out: {history:?}");
+        assert_eq!(run(&mut settled), history, "the same history");
+    }
+
+    #[test]
+    fn chosen_founders_found_the_habitat_again_after_every_extinction() {
+        // A second is not enough to get home: every generation dies out.
+        let doomed = || ExperimentConfig { lifespan_seconds: 1, ..small(HabitatId::OpenPlain) };
+        let others = Experiment::new(ExperimentConfig { seed: 99, ..doomed() }).genomes().to_vec();
+        let mut random = Experiment::new(doomed());
+        assert_eq!(random.founders(), None, "random founders are nobody in particular");
+        let first = random.genomes().to_vec();
+        random.advance();
+        assert_ne!(random.genomes(), first.as_slice(), "random ones again, and others");
+
+        let mut settled = Experiment::new(doomed());
+        settled.resettle("Trained", others.clone());
+        assert_eq!(settled.founders(), None, "not before they are born");
+        let mut last = others.clone();
+        for round in 0..4 {
+            assert!(settled.advance().is_extinction(), "round {round}: nobody gets home");
+            let children = settled.genomes().to_vec();
+            assert_eq!(children.len(), 60, "round {round}: thirty founders, two children each");
+            // The first child of a founder is mutated, the second its exact copy.
+            let heirs: Vec<Genome> = children.iter().skip(1).step_by(2).cloned().collect();
+            assert_eq!(heirs, others, "round {round}: every founder has its heir");
+            assert_ne!(children, last, "round {round}: and other mutated children every time");
+            last = children;
+        }
+        let kept = Founders { from: "Trained".to_owned(), evolies: others.clone() };
+        assert_eq!(settled.founders(), Some(&kept), "the founders themselves never change");
+        let reborn = settled.begin();
+        let evolies = reborn.evolies();
+        assert!(evolies[0].is_sibling_of(&evolies[1]), "children of one founder are siblings");
+        assert!(!evolies[1].is_sibling_of(&evolies[2]), "those of two founders are not");
+
+        // Without mutation the children are the founders themselves.
+        let still = Reproduction {
+            mutation: domain_genetics::MutationConfig::NONE,
+            carrying_capacity: 30,
+            ..doomed().reproduction
+        };
+        let config = ExperimentConfig { reproduction: still, ..doomed() };
+        let mut founded = Experiment::founded_by(config, others.clone());
+        founded.advance();
+        assert_eq!(founded.genomes(), others.as_slice(), "also for an experiment founded by them");
+        // A habitat that carries fewer by now is founded by as many as it carries.
+        let before = founded.config().clone();
+        let fewer = Reproduction { carrying_capacity: 12, ..before.reproduction };
+        founded.retune(&ExperimentConfig { reproduction: fewer, ..before });
+        founded.advance();
+        founded.advance();
+        assert_eq!(founded.genomes(), &others[..12], "no more than the habitat carries now");
+        founded.found_again_by(None);
+        founded.advance();
+        assert_ne!(founded.genomes(), others.as_slice(), "without them: random ones again");
     }
 
     #[test]

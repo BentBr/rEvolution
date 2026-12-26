@@ -204,8 +204,11 @@ fn the_binary_layout_is_pinned_to_the_save_format() {
         ..SaveGame::new("Layout", experiment, in_progress, BTreeSet::new())
     };
     let saved = postcard::to_allocvec(&game).expect("encode");
+    // Founders were appended within format 9 (`tests/founders.rs`): the rest stays put.
+    let (founders, saved) = saved.split_last().expect("not empty");
+    assert_eq!(*founders, 0, "no founders: one byte at the end, after everything else");
     assert_eq!(
-        (SAVE_FORMAT, fingerprint(&saved)),
+        (SAVE_FORMAT, fingerprint(saved)),
         (9, EXPECTED_LAYOUT),
         "the stored layout changed: raise SAVE_FORMAT and update EXPECTED_LAYOUT"
     );

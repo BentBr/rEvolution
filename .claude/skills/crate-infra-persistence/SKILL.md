@@ -17,8 +17,8 @@ Depends on experiment, simulation, habitat, achievements, i18n, `serde`, `serde_
 |---|---|
 | `crates/infra_persistence/src/lib.rs` | `SaveGame`, `SaveSummary`, `Career`, `fingerprint`, `SAVE_FORMAT`, `ACHIEVEMENTS_FORMAT`, `CAREER_FORMAT`, `HABITAT_FORMAT`, `SETTINGS_FORMAT`, `GAME_VERSION`, `save`, `load`, `summary`, `PersistenceError`; JSON for habitats and settings. |
 | `crates/infra_persistence/src/binary.rs` | The binary layout: header (`rEvo`, format, packed flag) + postcard body; `encode`, `read`, `write`, `is_outdated` - each takes the format number of the kind of file. |
-| `crates/infra_persistence/src/library.rs` | `Library` (the data folder): `save_game`, `games`, `save_habitat`, `habitats`, `settings`, `save_settings`, `achievements`, `save_achievements`, `career`, `save_career`, `discard_outdated`; `Unlocked` (achievement -> moment); `file_stem`. |
-| `crates/infra_persistence/src/habitat_file.rs` | `HabitatFile`: a custom habitat as its JSON file holds it (game version, seal, mastered), `sealed` to write, `opened` to check and read. |
+| `crates/infra_persistence/src/library.rs` | `Library` (the data folder): `save_game`, `games`, `settings`, `save_settings`, `achievements`, `save_achievements`, `career`, `save_career`, `discard_outdated`; `Unlocked` (achievement -> moment); `file_stem`. |
+| `crates/infra_persistence/src/habitat_file.rs` | `HabitatFile`: a custom habitat as its JSON file holds it (game version, seal, mastered), `sealed` to write, `opened` to check and read; the habitats of a `Library`: `save_habitat`, `note_mastered`, `habitats`. |
 | `crates/infra_persistence/src/seal.rs` | `digest` (the checksum of every sealed file and of the settings code) and `replace`: write beside the file, read back, check, only then rename over it. |
 | `crates/infra_persistence/src/settings.rs` | `Settings`, `DisplayMode`, `Level`, `RESOLUTIONS`, `WINDOW_MIN`/`WINDOW_MAX`, `UI_SCALE_MIN`/`UI_SCALE_MAX`, `checked`. |
 | `crates/infra_persistence/tests/save_load.rs` | Integration tests against real files: saves, the pinned layout, habitats, removing other formats. |
@@ -26,7 +26,10 @@ Depends on experiment, simulation, habitat, achievements, i18n, `serde`, `serde_
 
 ## What a save holds
 
-`SaveGame { format, game_version, name, generations, experiment, in_progress, achievements }`.
+`SaveGame { format, game_version, name, generations, experiment, in_progress, achievements, founders }`.
+`founders` (the chosen founders of the experiment, which it does not store itself) was appended
+within format 9: `load` reads a file that ends before it as a save without founders, and hands
+founders it finds to `Experiment::found_again_by`.
 `experiment` is the whole `Experiment` (settings, habitat, random stream, waiting population,
 chronicle, survivor census); `in_progress` is the generation on screen at its tick. Loading
 both continues **exactly** as the unsaved experiment would have

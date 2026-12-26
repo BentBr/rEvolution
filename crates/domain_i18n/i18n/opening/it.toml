@@ -34,7 +34,7 @@ callout_traits_text = "Ora quattro tratti danno forma a una vita. Imposta quanto
 founders_label = "I fondatori sono"
 founders_random = "Casuali"
 founders_saved = "Da un esperimento salvato"
-founders_hint = "I fondatori casuali partono da zero. I fondatori da un esperimento salvato sono i suoi Evolies così come sono stati salvati: ciò che hanno imparato viene con loro."
+founders_hint = "I fondatori casuali partono da zero. I fondatori da un esperimento salvato sono i suoi Evolies così come sono stati salvati: ciò che hanno imparato viene con loro. Una volta scelti restano i fondatori: dopo un'estinzione i loro figli ripopolano l'habitat, mutati come sempre."
 founders_pick_title = "Fondatori da un esperimento salvato"
 founders_none = "Non c'è ancora nessun esperimento salvato."
 

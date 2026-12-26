@@ -34,7 +34,7 @@ callout_traits_text = "Quatre traits façonnent désormais une vie. Réglez le p
 founders_label = "Les fondateurs sont"
 founders_random = "Aléatoires"
 founders_saved = "D'une expérience enregistrée"
-founders_hint = "Des fondateurs aléatoires partent de rien. Les fondateurs d'une expérience enregistrée sont ses Evolies tels qu'ils ont été enregistrés : ce qu'ils ont appris les accompagne."
+founders_hint = "Des fondateurs aléatoires partent de rien. Les fondateurs d'une expérience enregistrée sont ses Evolies tels qu'ils ont été enregistrés : ce qu'ils ont appris les accompagne. Une fois choisis, ils restent les fondateurs : après une extinction, leurs enfants repeuplent l'habitat, mutés comme toujours."
 founders_pick_title = "Fondateurs d'une expérience enregistrée"
 founders_none = "Il n'y a pas encore d'expérience enregistrée."
 

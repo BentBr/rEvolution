@@ -117,8 +117,11 @@ complexity only where the habitat rewards it.
 
 ## Extinction [built]
 
-If nobody survives there is nobody to reproduce. The habitat is then **recolonised** by a
-fresh set of random founders, and the chronicle records the extinction. The recolonisers
+If nobody survives there is nobody to reproduce. The habitat is then **recolonised** - by a
+fresh set of random founders, or by the children of the Evolies of a saved experiment where
+the player chose those as founders (the same founders every time, their children mutated as
+always, see [15](15-the-game.md)) - and the chronicle
+records the extinction. The recolonisers
 start a new **lineage**: the generation count shown starts again at 1, and the **extinction
 counter** goes up by one. The count of generations overall keeps running next to it. Reason: an unattended
 run of 10 000 generations must not silently stop at generation 37.

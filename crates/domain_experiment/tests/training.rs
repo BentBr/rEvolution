@@ -100,10 +100,10 @@ fn nobody_gets_through_the_catacombs_untrained() {
 
 #[test]
 fn a_trained_lineage_masters_the_warren() {
-    assert_eq!(trained(7, 3, HabitatId::TheWarren), Some(483), "wall by wall, then calm");
+    assert_eq!(trained(7, 3, HabitatId::TheWarren), Some(507), "wall by wall, then calm");
 }
 
 #[test]
 fn a_trained_lineage_masters_the_catacombs() {
-    assert_eq!(trained(7, 4, HabitatId::TheCatacombs), Some(773), "wall by wall, then calm");
+    assert_eq!(trained(7, 4, HabitatId::TheCatacombs), Some(669), "wall by wall, then calm");
 }

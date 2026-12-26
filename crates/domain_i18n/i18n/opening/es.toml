@@ -34,7 +34,7 @@ callout_traits_text = "Cuatro rasgos dan forma ahora a una vida. Ajusta cuánto 
 founders_label = "Los fundadores son"
 founders_random = "Aleatorios"
 founders_saved = "De un experimento guardado"
-founders_hint = "Los fundadores aleatorios empiezan de cero. Los fundadores de un experimento guardado son sus Evolies tal como se guardaron: lo que han aprendido va con ellos."
+founders_hint = "Los fundadores aleatorios empiezan de cero. Los fundadores de un experimento guardado son sus Evolies tal como se guardaron: lo que han aprendido va con ellos. Una vez elegidos siguen siendo los fundadores: tras una extinción sus hijos vuelven a poblar el hábitat, mutados como siempre."
 founders_pick_title = "Fundadores de un experimento guardado"
 founders_none = "Aún no hay ningún experimento guardado."
 

@@ -34,7 +34,7 @@ callout_traits_text = "Vier karaktertrekken bepalen nu een leven. Stel in hoe zw
 founders_label = "Stichters zijn"
 founders_random = "Willekeurig"
 founders_saved = "Uit een opgeslagen experiment"
-founders_hint = "Willekeurige stichters beginnen bij nul. Stichters uit een opgeslagen experiment zijn de Evolies daarvan zoals ze zijn opgeslagen: wat ze hebben geleerd, komt mee."
+founders_hint = "Willekeurige stichters beginnen bij nul. Stichters uit een opgeslagen experiment zijn de Evolies daarvan zoals ze zijn opgeslagen: wat ze hebben geleerd, komt mee. Eenmaal gekozen blijven zij de stichters: na een uitsterving bevolken hun kinderen het habitat opnieuw, gemuteerd zoals altijd."
 founders_pick_title = "Stichters uit een opgeslagen experiment"
 founders_none = "Er is nog geen opgeslagen experiment."
 
