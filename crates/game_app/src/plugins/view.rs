@@ -20,9 +20,9 @@ use super::hud;
 use super::menu::MenuRoot;
 use super::playback::Forward;
 use super::stage::{Insets, Layer, bar_height, framing, stage, to_world};
-use super::turning::{facing, turn_in, turned};
 use crate::lab::{Lab, Playback};
 use crate::shell::{Screen, Shell};
+use crate::turning::{facing, turn_in, turned};
 
 const SELECTED_SCALE: f32 = 1.5;
 pub(crate) const Z_EVOLY: f32 = 0.0;

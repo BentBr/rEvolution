@@ -18,6 +18,7 @@ mod shell;
 mod sidebar;
 mod soundtrack;
 mod texts;
+mod turning;
 mod worker;
 
 use std::io::{self, Write};

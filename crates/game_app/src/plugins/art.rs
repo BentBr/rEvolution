@@ -15,7 +15,7 @@ use domain_math::Vec2 as Point;
 use super::form::{
     Build, FORMS, MOST_SPOTS, STATE_SLAIN, STATE_TAR, STATES, form, form_folder, mark_color, spots,
 };
-use super::turning::facing;
+use crate::turning::facing;
 
 /// Edge length of one cell in the Evoly sheets, in pixels.
 const CELL: u32 = 128;
