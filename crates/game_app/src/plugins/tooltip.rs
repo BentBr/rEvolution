@@ -6,9 +6,10 @@
 )]
 
 use bevy::prelude::*;
-use bevy::ui::{ComputedNode, UiGlobalTransform};
+use bevy::ui::{CalculatedClip, ComputedNode, UiGlobalTransform};
 use bevy::window::PrimaryWindow;
 
+use super::hit;
 use super::theme::{Fonts, INK, SHELL};
 use super::widgets::rounded;
 
@@ -53,14 +54,14 @@ pub(crate) fn setup(mut commands: Commands, fonts: Res<Fonts>) {
 pub(crate) fn follow(
     windows: Query<&Window, With<PrimaryWindow>>,
     scale: Res<UiScale>,
-    hints: Query<(&Hint, &ComputedNode, &UiGlobalTransform)>,
+    hints: Query<(&Hint, &ComputedNode, &UiGlobalTransform, Option<&CalculatedClip>)>,
     mut tips: Query<(&mut Node, &mut Visibility, &Children), With<Tooltip>>,
     mut texts: Query<&mut Text>,
 ) {
     let Ok(window) = windows.single() else { return };
     let physical = window.physical_cursor_position();
     let hovered = physical.and_then(|cursor| {
-        hints.iter().find(|(_, node, transform)| node.contains_point(**transform, cursor))
+        hints.iter().find(|(_, node, transform, clip)| hit::under(node, transform, *clip, cursor))
     });
     let shown = hovered.zip(window.cursor_position());
     for (mut node, mut visibility, children) in &mut tips {

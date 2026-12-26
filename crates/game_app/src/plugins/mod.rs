@@ -16,6 +16,7 @@ pub(crate) mod display;
 pub(crate) mod effects;
 pub(crate) mod extinct;
 pub(crate) mod form;
+pub(crate) mod hit;
 pub(crate) mod hud;
 pub(crate) mod icon;
 pub(crate) mod keep;

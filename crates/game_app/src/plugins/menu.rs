@@ -8,14 +8,14 @@
 use bevy::input::ButtonState;
 use bevy::input::keyboard::{Key, KeyboardInput};
 use bevy::prelude::*;
-use bevy::ui::{ComputedNode, UiGlobalTransform};
+use bevy::ui::{CalculatedClip, ComputedNode, UiGlobalTransform};
 use bevy::window::PrimaryWindow;
 
 use super::music::Cues;
 use super::pointer::Pointer;
-use super::screens;
 use super::theme::Fonts;
 use super::widgets::Kit;
+use super::{hit, screens};
 use crate::lab::Playback;
 use crate::shell::{Effect, Panel, Screen, Shell, UiAction};
 
@@ -73,20 +73,28 @@ pub(crate) fn render(
 pub(crate) fn clicks(
     mouse: Res<ButtonInput<MouseButton>>,
     windows: Query<&Window, With<PrimaryWindow>>,
-    mut buttons: Query<(&Clickable, &ComputedNode, &UiGlobalTransform, &mut BackgroundColor)>,
+    mut buttons: Query<(
+        &Clickable,
+        &ComputedNode,
+        &UiGlobalTransform,
+        Option<&CalculatedClip>,
+        &mut BackgroundColor,
+    )>,
     roots: Query<(&ComputedNode, &UiGlobalTransform), With<MenuRoot>>,
     mut shell: ResMut<Shell>,
     mut pending: ResMut<Pending>,
     (mut pointer, mut cues): (ResMut<Pointer>, ResMut<Cues>),
 ) {
     let cursor = windows.single().ok().and_then(Window::physical_cursor_position);
-    let under = |node: &ComputedNode, transform: &UiGlobalTransform| {
-        cursor.is_some_and(|cursor| node.contains_point(*transform, cursor))
-    };
-    pointer.over_ui = roots.iter().any(|(node, transform)| under(node, transform));
+    let under =
+        |node: &ComputedNode, transform: &UiGlobalTransform, clip: Option<&CalculatedClip>| {
+            cursor.is_some_and(|cursor| hit::under(node, transform, clip, cursor))
+        };
+    pointer.over_ui = roots.iter().any(|(node, transform)| under(node, transform, None));
     let mut hit = None;
-    for (clickable, node, transform, mut background) in &mut buttons {
-        let over = under(node, transform);
+    for (clickable, node, transform, clip, mut background) in &mut buttons {
+        // What a page has scrolled out of sight is not there to be clicked.
+        let over = under(node, transform, clip);
         let wanted = if over { clickable.hover } else { clickable.rest };
         if background.0 != wanted {
             background.0 = wanted;

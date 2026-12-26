@@ -7,11 +7,12 @@
 )]
 
 use bevy::prelude::*;
-use bevy::ui::{ComputedNode, UiGlobalTransform};
+use bevy::ui::{CalculatedClip, ComputedNode, UiGlobalTransform};
 use bevy::window::PrimaryWindow;
 
 use super::ask::AskPanel;
 use super::bars::RunPanel;
+use super::hit;
 use super::menu::Pending;
 use super::music::Cues;
 use super::playback::{after_keys, answers_at, speed_for};
@@ -103,6 +104,7 @@ type Buttons<'w, 's> = Query<
         &'static Press,
         &'static ComputedNode,
         &'static UiGlobalTransform,
+        Option<&'static CalculatedClip>,
         &'static InheritedVisibility,
         &'static mut BackgroundColor,
         &'static mut BorderColor,
@@ -115,10 +117,12 @@ type Panels<'w, 's> = Query<
     Or<(With<RunPanel>, With<AskPanel>)>,
 >;
 
-/// Whether a button answers the pointer: while the question for a number is open only
-/// its own two buttons do, not the buttons of the run that lie behind it.
-pub(crate) const fn answers(control: Control, asking: bool) -> bool {
-    !asking || matches!(control, Control::Key(KeyCode::Enter | KeyCode::Escape))
+/// Whether a button answers the pointer. Under a dialog (pause, save, the question
+/// after an extinction) the buttons of the run are still to be seen and answer nothing:
+/// only `live`, in the lab itself, they do. And while the question for a number is open
+/// only its own two buttons do, not the buttons of the run that lie behind it.
+pub(crate) const fn answers(control: Control, asking: bool, live: bool) -> bool {
+    live && (!asking || matches!(control, Control::Key(KeyCode::Enter | KeyCode::Escape)))
 }
 
 /// Colours the buttons, and presses the one under the pointer on a click. A click on a
@@ -133,17 +137,20 @@ pub(crate) fn press(
     (mut shell, mut pending, mut cues): (ResMut<Shell>, ResMut<Pending>, ResMut<Cues>),
 ) {
     let cursor = windows.single().ok().and_then(Window::physical_cursor_position);
-    let under =
-        |node: &ComputedNode, transform: &UiGlobalTransform, shown: &InheritedVisibility| {
-            shown.get() && cursor.is_some_and(|cursor| node.contains_point(*transform, cursor))
-        };
-    if panels.iter().any(|(node, transform, shown)| under(node, transform, shown)) {
+    let under = |node: &ComputedNode,
+                 transform: &UiGlobalTransform,
+                 clip: Option<&CalculatedClip>,
+                 shown: &InheritedVisibility| {
+        shown.get() && cursor.is_some_and(|cursor| hit::under(node, transform, clip, cursor))
+    };
+    let live = shell.screen == Screen::Lab;
+    if panels.iter().any(|(node, transform, shown)| under(node, transform, None, shown)) {
         pointer.over_ui = true;
     }
     let mut hit = None;
-    for (button, node, transform, shown, mut background, mut border) in &mut buttons {
-        let over =
-            under(node, transform, shown) && answers(button.control, playback.entry.is_some());
+    for (button, node, transform, clip, shown, mut background, mut border) in &mut buttons {
+        let over = under(node, transform, clip, shown)
+            && answers(button.control, playback.entry.is_some(), live);
         let wanted = if over { button.hover } else { button.rest };
         if background.0 != wanted {
             background.0 = wanted;
@@ -182,13 +189,19 @@ mod tests {
     #[test]
     fn behind_the_question_only_its_own_buttons_answer() {
         let speed = Control::Key(KeyCode::Digit3);
-        assert!(answers(speed, false), "a button of the run, normally");
-        assert!(!answers(speed, true), "but not behind the question: it would type a 3");
-        assert!(!answers(Control::Key(KeyCode::Space), true), "nor the pause button");
-        assert!(!answers(Control::Deselect, true), "nor the sidebar");
-        assert!(!answers(Control::Settings, true), "nor the settings of the experiment");
-        assert!(answers(Control::Key(KeyCode::Enter), true), "Start answers");
-        assert!(answers(Control::Key(KeyCode::Escape), true), "and so does Cancel");
+        assert!(answers(speed, false, true), "a button of the run, normally");
+        assert!(!answers(speed, true, true), "but not behind the question: it would type a 3");
+        assert!(!answers(Control::Key(KeyCode::Space), true, true), "nor the pause button");
+        assert!(!answers(Control::Deselect, true, true), "nor the sidebar");
+        assert!(!answers(Control::Settings, true, true), "nor the settings of the experiment");
+        assert!(answers(Control::Key(KeyCode::Enter), true, true), "Start answers");
+        assert!(answers(Control::Key(KeyCode::Escape), true, true), "and so does Cancel");
+        // Bug: under the pause, save and extinction dialogs the buttons of the run stayed
+        // clickable - a speed set there started the fast-forward behind the dialog.
+        for control in [speed, Control::Key(KeyCode::Space), Control::Settings, Control::Deselect] {
+            assert!(!answers(control, false, false), "{control:?} answers nothing under a dialog");
+        }
+        assert!(!answers(Control::Key(KeyCode::Enter), true, false), "nor does a question there");
     }
 
     #[test]

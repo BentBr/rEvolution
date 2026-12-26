@@ -8,10 +8,11 @@
 
 use bevy::ecs::hierarchy::ChildSpawnerCommands;
 use bevy::prelude::*;
-use bevy::ui::{ComputedNode, UiGlobalTransform};
+use bevy::ui::{CalculatedClip, ComputedNode, UiGlobalTransform};
 use bevy::window::PrimaryWindow;
 use domain_i18n::Locale;
 
+use super::hit;
 use super::menu::{Clickable, Pending};
 use super::theme::{EVOLY, EVOLY_BRIGHT, HULL, INK, Icon, KeepFont, LIFT, MIST, SHELL};
 use super::widgets::{Kit, Tone, icon_button, line, rounded, words};
@@ -252,7 +253,7 @@ pub(crate) fn along(local: f32, width: f32) -> Option<f32> {
 pub(crate) fn drag(
     mouse: Res<ButtonInput<MouseButton>>,
     windows: Query<&Window, With<PrimaryWindow>>,
-    tracks: Query<(&Slider, &ComputedNode, &UiGlobalTransform)>,
+    tracks: Query<(&Slider, &ComputedNode, &UiGlobalTransform, Option<&CalculatedClip>)>,
     mut shell: ResMut<Shell>,
     mut pending: ResMut<Pending>,
     mut held: Local<Option<Dial>>,
@@ -267,12 +268,12 @@ pub(crate) fn drag(
     if mouse.just_pressed(MouseButton::Left) {
         *held = tracks
             .iter()
-            .find(|(_, node, transform)| node.contains_point(**transform, cursor))
+            .find(|(_, node, transform, clip)| hit::under(node, transform, *clip, cursor))
             .map(|(slider, ..)| slider.0);
     }
     let Some(dial) = *held else { return };
     let place =
-        tracks.iter().find(|(slider, ..)| slider.0 == dial).and_then(|(_, node, transform)| {
+        tracks.iter().find(|(slider, ..)| slider.0 == dial).and_then(|(_, node, transform, _)| {
             let local = transform.try_inverse()?.transform_point2(cursor);
             along(local.x, node.size().x)
         });
