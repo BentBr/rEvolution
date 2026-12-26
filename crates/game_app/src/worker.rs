@@ -172,9 +172,12 @@ impl Worker {
                 if !due || !wanted.swap(false, Ordering::Relaxed) {
                     return;
                 }
-                // try_lock: never wait for the window; the next generation reports again.
+                // Worked out before the lock is taken - the chart covers the whole history
+                // and the window must never wait for it. try_lock: nor does the worker
+                // wait for the window; the next generation reports again.
+                let fresh = status(now, left, locale);
                 if let Ok(mut current) = board.try_lock() {
-                    *current = status(now, left, locale);
+                    *current = fresh;
                     unreported = 0;
                 } else {
                     wanted.store(true, Ordering::Relaxed);
