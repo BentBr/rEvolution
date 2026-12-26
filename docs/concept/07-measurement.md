@@ -34,6 +34,10 @@ From the records [built]: the **best generation** (most survivors, the earliest 
 the number of **extinctions**, and the generation count of the current **lineage** (since the
 last extinction) next to the count overall.
 
+The results beside an experiment - and the overview of a fast-forward - also say **how many
+motor genes the survivors of the last generation carry**: the average (one decimal) and the
+most [built]. After an extinction the line is left out.
+
 ## The census [built]
 
 A picture of a group of Evolies as a whole (`crates/domain_census/src/lib.rs`): for vitality,

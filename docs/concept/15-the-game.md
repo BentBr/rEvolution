@@ -40,7 +40,8 @@ the history (generation and state), so a seed still replays.
 
 ## 2. Habitats that build on each other
 
-Every built-in habitat gets a **complexity** - a value of an enum, shown as an icon on its
+Every built-in habitat gets a **complexity** - one of six fixed levels (Easy, Moderate,
+Medium, Hard, Very hard, Ultra), each with a translated name and an icon on the habitat's
 card - and, like custom habitats since this change, a short description.
 
 | Complexity | Habitat | What it asks for | Status |
@@ -64,8 +65,10 @@ card - and, like custom habitats since this change, a short description.
   generations and seeds, and a transplanted lineage has survivors. A habitat that fails
   this is easier than it looks and is filed lower. No hidden help: the cull stays binary.
 - **Evolies look their part.** The picture of an Evoly follows the number of its motor
-  genes (new designs by the author): a simple body with few genes, a more elaborate one
-  with many. Vitality keeps showing in the build. The thresholds are open.
+  genes (new designs by the author): ten forms, a new one every ten genes (1-10, 11-20, ...
+  91-100), each more elaborate than the one before, with slight changes within a form as
+  the genes are added. Beyond 100 genes nothing changes any more. Vitality keeps showing
+  in the build.
 
 ## 3. A beginning that opens up bit by bit
 
@@ -127,6 +130,7 @@ enum **without a catch-all arm**, which does not compile when an achievement is 
 
 - **Mastered means total adaptation:** every Evoly of a full population survives, once.
   Chance has a part in it; that is accepted.
+- **Ten forms of the Evoly**, a new one every ten motor genes up to 100.
 - **The temperament is a step of the opening.** Before that step every trait counts 0 %:
   the first habitats are adapted to within a few dozen generations.
 
@@ -136,8 +140,7 @@ enum **without a catch-all arm**, which does not compile when an achievement is 
    or start everybody at step 0?
 2. **How many new habitats now:** all five of the table, or two or three first and the rest
    once lineages exist to test them with?
-3. **Thresholds for the looks:** from how many motor genes on does an Evoly look different?
-4. **Habitats nobody has mastered yet.** With mastered = total adaptation, the Chicane has
+3. **Habitats nobody has mastered yet.** With mastered = total adaptation, the Chicane has
    no proven route (55-70 % after 3 000 generations): its achievement needs a setting or a
    lineage that gets everybody home, found by experiment, before it can exist.
 

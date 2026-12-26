@@ -69,6 +69,13 @@ impl Tally {
 }
 
 impl Census {
+    /// How many motor genes a genome of the group has on average.
+    #[must_use]
+    pub fn average_genes(&self) -> f32 {
+        let genes = self.loci.iter().fold(0_u32, |sum, locus| sum.saturating_add(locus.carriers));
+        ratio(genes, self.count.max(1))
+    }
+
     /// Summarises `genomes`. `None` for an empty group: there is nothing to describe.
     #[must_use]
     pub fn of<'a>(genomes: impl IntoIterator<Item = &'a Genome>) -> Option<Self> {
@@ -217,5 +224,17 @@ mod tests {
             );
             assert_eq!(rare.share.mean, long.span_share(3), "its share of life as well");
         }
+    }
+
+    #[test]
+    fn the_average_number_of_genes_counts_every_genome_with_its_own_length() {
+        let mut prng = Prng::from_seed(5);
+        let mut of_length = |genes: u8| Genome::random(LocusCount::new(genes), &mut prng);
+        let group = [of_length(2), of_length(2), of_length(4), of_length(8)];
+        let census = Census::of(&group).unwrap();
+        assert!((census.average_genes() - 4.0).abs() < 1e-6, "(2 + 2 + 4 + 8) / 4");
+        let alike = [of_length(3), of_length(3)];
+        let same = Census::of(&alike).unwrap().average_genes();
+        assert!((same - 3.0).abs() < 1e-6, "all the same length: that length");
     }
 }

@@ -101,7 +101,14 @@ pub(crate) fn results(lab: &Lab, locale: Locale) -> Vec<String> {
                 .with(locale, &[&reached.generation.to_string(), &reached.deaths.to_string()])
         },
     );
-    vec![last, best, adaptation]
+    let mut lines = vec![last, best, adaptation];
+    // What the survivors of the last generation carry; nothing to say after an extinction.
+    if let (Some(census), Some(record)) = (lab.experiment().survivor_census(), chronicle.latest()) {
+        let average =
+            format!("{:.1}", census.average_genes()).replace('.', Msg::DecimalPoint.text(locale));
+        lines.push(Msg::HudGenes.with(locale, &[&average, &record.longest_genome.to_string()]));
+    }
+    lines
 }
 
 /// One column of the survival chart: the generations it stands for, added up.
@@ -348,5 +355,37 @@ mod tests {
         assert_eq!(counted.chart.len(), 3, "the history so far");
         let open = summary(&lab, None, Locale::De);
         assert!(open.title.starts_with("Vorspulen: stoppt"), "until all survive: {}", open.title);
+    }
+
+    #[test]
+    fn the_results_say_how_many_motor_genes_the_survivors_carry() {
+        // A life long enough to cross the open plain.
+        let roomy = ExperimentConfig {
+            seed: 7,
+            habitat: HabitatId::OpenPlain.into(),
+            founders: 30,
+            ..ExperimentConfig::default()
+        };
+        let mut lab = Lab::new(1, roomy);
+        assert_eq!(results(&lab, Locale::En).len(), 3, "nobody survived anything yet");
+        let mut tries = 0_u8;
+        while lab.experiment().survivor_census().is_none() && tries < 60 {
+            lab.skip(1);
+            tries += 1;
+        }
+        let census = lab.experiment().survivor_census().cloned().unwrap();
+        let longest = lab.experiment().chronicle().latest().unwrap().longest_genome;
+        let average = format!("{:.1}", census.average_genes());
+        assert_eq!(
+            results(&lab, Locale::En).get(3),
+            Some(&format!("motor genes of the survivors: {average} on average, {longest} at most")),
+            "the fourth line, from the survivors of the last generation"
+        );
+        let german = results(&lab, Locale::De);
+        assert!(
+            german[3].contains(&average.replace('.', ",")),
+            "with a decimal comma in German: {}",
+            german[3]
+        );
     }
 }

@@ -30,11 +30,10 @@ Kept here so the reasoning is not lost; the rules themselves are in the files na
 
 ### 0. The game (M7)
 
-Decided on 2026-12-26: mastered means total adaptation, and the temperament is a step of the
-opening. Four decisions stand before [15 — From simulator to game](15-the-game.md) can be
+Decided on 2026-12-26: mastered means total adaptation, the temperament is a step of the
+opening, and the Evoly has ten forms, a new one every ten motor genes. Three decisions stand before [15 — From simulator to game](15-the-game.md) can be
 built completely: what happens to players who already have achievements, how many new
-habitats come first, from how many motor genes on an Evoly looks different, and what to do
-with a habitat nobody has mastered yet. They are spelled out at the end of that file.
+habitats come first, and what to do with a habitat nobody has mastered yet. They are spelled out at the end of that file.
 
 ### 1. Predation: the goal
 Decided on 2026-12-26: siblings are spared, hunger comes, crowding is dropped, and a

@@ -115,7 +115,7 @@ messages! {
     ];
     "hud" => [
         Paused, HudLast, HudLastNone, HudBest, HudBestNone,
-        HudAdaptation, HudAdaptationNone, TopSeed, TopGeneration, TopOverall, TopLife, TopRefuge,
+        HudAdaptation, HudAdaptationNone, HudGenes, TopSeed, TopGeneration, TopOverall, TopLife, TopRefuge,
         TopRefugeLabel, TopExtinctions, TopDeaths, ChartCaption, ChartLast, ControlUntil,
         ControlSkip, ControlStop, ControlSettings,
     ];
