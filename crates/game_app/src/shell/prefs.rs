@@ -103,6 +103,9 @@ pub(crate) fn changed(settings: Settings, action: UiAction) -> Option<Settings> 
             UiAction::Mute(dial) => {
                 with_level(settings, dial, |level| Level { muted: !level.muted, ..level })
             }
+            UiAction::OpenEverything => {
+                Settings { everything_open: !settings.everything_open, ..settings }
+            }
             _ => return None,
         }
         .checked(),
@@ -187,6 +190,13 @@ impl Shell {
             self.slider(Dial::Music),
             self.slider(Dial::Effects),
             Row::Text(self.label(Msg::SoundSilent)),
+            Row::Group(self.label(Msg::SettingsGame)),
+            Row::Check {
+                label: self.label(Msg::OpenEverything),
+                on: settings.everything_open,
+                action: UiAction::OpenEverything,
+                hint: self.label(Msg::OpenEverythingHint),
+            },
             self.button(Msg::Credits, UiAction::Open(Screen::Credits)),
             self.back(),
         ]
@@ -201,7 +211,7 @@ mod tests {
     use super::*;
 
     fn shell() -> Shell {
-        let mut shell = Shell::new(Locale::En, &ExperimentConfig::default());
+        let mut shell = Shell::unlocked(Locale::En, &ExperimentConfig::default());
         shell.screen = Screen::Settings;
         shell
     }

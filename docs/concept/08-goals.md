@@ -49,15 +49,18 @@ several seeds* [planned M5, with replicates].
 
 ## The habitat ladder
 
-Each habitat is a harder question. Finishing one (total adaptation) unlocks the next.
+Each habitat is a harder question. Finishing one (total adaptation) unlocks the level
+above it [built]: the levels, what opens them and the proof that each habitat can be
+mastered are in [15 — From simulator to game](15-the-game.md).
 
 | Step | Habitat | New demand |
 |---|---|---|
 | 1 | Open Plain | move at all, in the right direction [built] |
 | 2 | The Wall | a detour [built] |
 | 3 | Chicane | a sequence of turns [built] |
-| 4 | The Island | a free-standing refuge: stop in time [planned M5] |
-| 5 | The Maze | several turns and a dead end that looks promising [planned M5] |
+| 4 | The Island | a free-standing refuge: stop in time [built] |
+| 5 | The Maze | the Chicane and one more turn: made for Evolies that know the Chicane [built] |
+| 5 | Tar Fields | around two fields of tar [built] |
 | 6 | The Gauntlet | long and energy-poor: kill or hold together to make it [planned M5] |
 | 7 | Shifting Ground | the habitat changes every N generations: can a population re-adapt? [planned M6] |
 

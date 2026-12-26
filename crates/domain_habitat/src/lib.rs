@@ -13,7 +13,7 @@ use domain_prng::Prng;
 pub use draft::{
     HabitatDraft, MIN_PIECE_SIDE, PieceId, PieceKind, STANDARD_HEIGHT, STANDARD_WIDTH,
 };
-pub use presets::HabitatId;
+pub use presets::{HabitatId, Level};
 use serde::{Deserialize, Serialize};
 
 /// Share of its pace an Evoly keeps while crossing an impediment.

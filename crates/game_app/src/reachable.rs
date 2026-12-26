@@ -9,10 +9,11 @@
 #![cfg(test)]
 
 use domain_achievements::{AchievementId, Progress};
-use domain_experiment::{Experiment, ExperimentConfig, HabitatChoice};
+use domain_experiment::{Experiment, ExperimentConfig, HabitatChoice, seed_from_text};
 use domain_genetics::{Burst, Growth, LocusCount, MutationConfig, TraitImpact};
 use domain_habitat::HabitatId;
 use domain_math::{Rect, Vec2};
+use domain_opening::FIRST_SEED;
 use domain_selection::Reproduction;
 
 /// How a player gets an achievement.
@@ -23,8 +24,53 @@ enum Route {
     /// times over: ten such experiments in a row, simulated once. For the two
     /// achievements whose numbers would otherwise cost most of a minute per test run.
     TenTimes(Box<ExperimentConfig>, u32),
+    /// Master a built-in habitat: these experiments one after the other, each until
+    /// every Evoly of a full population survives, each founded by the Evolies of the
+    /// one before it. The last one runs in the habitat that is asked for.
+    Master(Vec<(ExperimentConfig, u32)>),
     /// Earned outside an experiment; `domain_achievements` holds its witness.
     Player,
+}
+
+/// A built-in habitat with the temperament at rest, as it is before the last step of
+/// the opening, with a seed that is known to work and this mutation in percent.
+fn proof(habitat: HabitatId, seed: &str, (rate, step): (f32, f32)) -> ExperimentConfig {
+    let seed = seed_from_text(seed).unwrap_or_default();
+    let mutation = MutationConfig { rate: rate / 100.0, step: step / 100.0 };
+    let reproduction = Reproduction { mutation, ..plain(seed).reproduction };
+    ExperimentConfig { habitat: habitat.into(), reproduction, ..plain(seed) }
+}
+
+/// What every player starts with: a child differs in every tenth allele, by 5 %.
+const USUAL: (f32, f32) = (10.0, 5.0);
+
+/// How a player masters `habitat`: the seeds are chosen, the rules are not bent. No
+/// catch-all arm: a new built-in habitat needs its proof.
+fn mastery(habitat: HabitatId) -> Vec<(ExperimentConfig, u32)> {
+    let chicane = (proof(HabitatId::Chicane, "B2", USUAL), 80);
+    match habitat {
+        // The first experiment of every player.
+        HabitatId::OpenPlain => vec![(proof(habitat, FIRST_SEED, USUAL), 40)],
+        HabitatId::TheMire | HabitatId::TheWall => vec![(proof(habitat, "C3", USUAL), 25)],
+        HabitatId::Chicane => vec![chicane],
+        // From here on children have to differ less, or what was learnt does not last.
+        HabitatId::TheIsland => vec![(proof(habitat, "A1", (3.0, 1.0)), 10)],
+        HabitatId::TarFields => vec![(proof(habitat, "A1", (2.0, 2.0)), 60)],
+        // Random founders practically never find the way: Evolies raised on the Chicane do.
+        HabitatId::TheMaze => vec![chicane, (proof(habitat, "A1", (3.0, 1.0)), 150)],
+    }
+}
+
+/// Whether the experiments of `stages`, each founded by the Evolies of the one
+/// before, all reach total adaptation within their limits.
+fn mastered(stages: Vec<(ExperimentConfig, u32)>) -> bool {
+    let mut founders = Vec::new();
+    stages.into_iter().all(|(config, limit)| {
+        let mut experiment = Experiment::founded_by(config, std::mem::take(&mut founders));
+        let adapted = (0..limit).any(|_| experiment.advance().is_total_adaptation());
+        founders = experiment.genomes().to_vec();
+        adapted
+    })
 }
 
 /// The Open Plain with the temperament at rest: the quickest habitat to adapt to.
@@ -106,7 +152,11 @@ fn route(id: AchievementId) -> Route {
         | AchievementId::AdaptiveRadiation
         | AchievementId::CambrianExplosion
         | AchievementId::LongTermExperiment
-        | AchievementId::TreeOfLife => Route::Player,
+        | AchievementId::TreeOfLife
+        // Every habitat has its own route; the opening is proven in `domain_opening`.
+        | AchievementId::Cosmopolitan
+        | AchievementId::Ontogeny => Route::Player,
+        AchievementId::Mastered(habitat) => Route::Master(mastery(habitat)),
     }
 }
 
@@ -156,6 +206,8 @@ fn every_achievement_of_an_experiment_is_earned_by_a_real_one() {
                     Route::Run(config, limit) => earned_in(*config, limit, id)
                         .is_none()
                         .then(|| format!("{}: not within {limit} generations", id.title())),
+                    Route::Master(stages) => (!id.is_of_the_player() || !mastered(stages))
+                        .then(|| format!("{}: the habitat is not mastered", id.title())),
                     Route::Player => (!id.is_of_the_player())
                         .then(|| format!("{}: only an experiment earns it", id.title())),
                 })

@@ -5,7 +5,7 @@ use std::path::Path;
 
 use domain_achievements::{AchievementId, earned};
 use domain_experiment::{Experiment, ExperimentConfig, seed_text};
-use infra_persistence::{SaveGame, save};
+use infra_persistence::{SaveGame, load, save};
 
 /// About how many progress lines a run prints, however long it is.
 const PROGRESS_LINES: u32 = 20;
@@ -65,15 +65,28 @@ pub(crate) struct Limit {
 
 /// Simulates generations up to `limit`, reporting progress and a summary to `out`.
 ///
+/// With `founders_from`, the first generation is the population of that saved experiment.
 /// With `save_to`, the experiment is written there afterwards as a save the game can load.
 pub(crate) fn run(
     config: &ExperimentConfig,
     limit: Limit,
-    save_to: Option<&Path>,
+    (founders_from, save_to): (Option<&Path>, Option<&Path>),
     out: &mut impl Write,
 ) -> io::Result<()> {
     let Limit { generations, until_adapted } = limit;
-    let mut experiment = Experiment::new(config.clone());
+    let founders = match founders_from {
+        None => Vec::new(),
+        Some(path) => load(path)
+            .map_err(io::Error::other)?
+            .ok_or_else(|| io::Error::other(format!("{}: not a saved experiment", path.display())))?
+            .experiment
+            .genomes()
+            .to_vec(),
+    };
+    if let Some(path) = founders_from {
+        writeln!(out, "founders: {} from {}", founders.len(), path.display())?;
+    }
+    let mut experiment = Experiment::founded_by(config.clone(), founders);
     let every = generations.checked_div(PROGRESS_LINES).unwrap_or(0).max(1);
     writeln!(
         out,
@@ -126,7 +139,6 @@ pub(crate) fn run(
 mod tests {
     use domain_habitat::HabitatId;
     use domain_selection::Reproduction;
-    use infra_persistence::load;
 
     use super::*;
 
@@ -143,7 +155,8 @@ mod tests {
 
     fn output(generations: u32) -> String {
         let mut buffer = Vec::new();
-        run(&config(), Limit { generations, until_adapted: false }, None, &mut buffer).unwrap();
+        run(&config(), Limit { generations, until_adapted: false }, (None, None), &mut buffer)
+            .unwrap();
         String::from_utf8(buffer).unwrap()
     }
 
@@ -191,8 +204,13 @@ mod tests {
         let path =
             std::env::temp_dir().join(format!("revolution-headless-{}.json", std::process::id()));
         let mut buffer = Vec::new();
-        run(&config(), Limit { generations: 4, until_adapted: false }, Some(&path), &mut buffer)
-            .unwrap();
+        run(
+            &config(),
+            Limit { generations: 4, until_adapted: false },
+            (None, Some(&path)),
+            &mut buffer,
+        )
+        .unwrap();
         let loaded = load(&path).unwrap().unwrap();
         drop(std::fs::remove_file(&path));
         let chronicle = loaded.experiment.chronicle();
@@ -211,7 +229,7 @@ mod tests {
             run(
                 &config(),
                 Limit { generations: 1, until_adapted: false },
-                Some(&path),
+                (None, Some(&path)),
                 &mut Vec::new()
             )
             .is_err(),
@@ -230,7 +248,8 @@ mod tests {
             ..ExperimentConfig::default()
         };
         let mut buffer = Vec::new();
-        run(&config, Limit { generations: 500, until_adapted: true }, None, &mut buffer).unwrap();
+        run(&config, Limit { generations: 500, until_adapted: true }, (None, None), &mut buffer)
+            .unwrap();
         let text = String::from_utf8(buffer).unwrap();
         assert!(
             text.starts_with(
@@ -258,9 +277,41 @@ mod tests {
     #[test]
     fn a_run_until_adapted_gives_up_at_its_limit() {
         let mut buffer = Vec::new();
-        run(&config(), Limit { generations: 2, until_adapted: true }, None, &mut buffer).unwrap();
+        run(&config(), Limit { generations: 2, until_adapted: true }, (None, None), &mut buffer)
+            .unwrap();
         let text = String::from_utf8(buffer).unwrap();
         assert!(!text.contains("stopped:"), "two generations are not enough:\n{text}");
         assert!(text.contains("generation      2:"), "it ran to the limit:\n{text}");
+    }
+
+    #[test]
+    fn a_run_can_be_founded_by_the_population_of_a_save() {
+        let path =
+            std::env::temp_dir().join(format!("revolution-founders-{}.revo", std::process::id()));
+        let limit = Limit { generations: 6, until_adapted: false };
+        run(&config(), limit, (None, Some(&path)), &mut Vec::new()).unwrap();
+        let saved = load(&path).unwrap().unwrap();
+        let founders = saved.experiment.genomes().len();
+        assert!(founders > 0, "the open plain leaves somebody to found with");
+
+        let mut buffer = Vec::new();
+        let outcome = run(&config(), limit, (Some(&path), None), &mut buffer);
+        drop(std::fs::remove_file(&path));
+        outcome.unwrap();
+        let text = String::from_utf8(buffer).unwrap();
+        assert!(
+            text.contains(&format!("founders: {founders} from ")),
+            "the run says where its founders come from:\n{text}"
+        );
+        let first = text.lines().find(|line| line.starts_with("generation      1:")).unwrap();
+        assert!(
+            first.contains(&format!("of {founders:>5} survived")),
+            "generation 1 is the saved population, not {} random founders: {first}",
+            config().founders
+        );
+
+        let missing = std::env::temp_dir().join("revolution-no-such-save.revo");
+        let error = run(&config(), limit, (Some(&missing), None), &mut Vec::new()).unwrap_err();
+        assert!(error.to_string().contains("not a saved experiment"), "no save: {error}");
     }
 }

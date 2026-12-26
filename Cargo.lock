@@ -2114,6 +2114,7 @@ name = "domain_achievements"
 version = "0.1.0"
 dependencies = [
  "domain_chronicle",
+ "domain_habitat",
  "serde",
 ]
 
@@ -2196,6 +2197,13 @@ name = "domain_math"
 version = "0.1.0"
 dependencies = [
  "serde",
+]
+
+[[package]]
+name = "domain_opening"
+version = "0.1.0"
+dependencies = [
+ "domain_habitat",
 ]
 
 [[package]]
@@ -2531,6 +2539,7 @@ dependencies = [
  "domain_habitat",
  "domain_i18n",
  "domain_math",
+ "domain_opening",
  "domain_prng",
  "domain_selection",
  "domain_simulation",

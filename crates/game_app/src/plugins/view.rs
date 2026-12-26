@@ -180,6 +180,11 @@ impl OnScreen<'_> {
     pub(crate) fn locale(&self) -> Locale {
         self.shell.locale
     }
+
+    /// How far the game has opened for this player.
+    pub(crate) fn step(&self) -> domain_opening::Step {
+        self.shell.step()
+    }
 }
 
 /// Keeps one sprite per Evoly: respawns them when a new generation starts, moves them otherwise.

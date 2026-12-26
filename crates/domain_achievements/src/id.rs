@@ -1,5 +1,6 @@
 //! The achievements there are, by name.
 
+use domain_habitat::HabitatId;
 use serde::{Deserialize, Serialize};
 
 /// Identifies one achievement. The stored form is the *position* of the variant: append
@@ -52,11 +53,17 @@ pub enum AchievementId {
     LongTermExperiment,
     /// Every other achievement is unlocked.
     TreeOfLife,
+    /// This built-in habitat is mastered: a full population got home completely.
+    Mastered(HabitatId),
+    /// Every built-in habitat is mastered.
+    Cosmopolitan,
+    /// The opening is behind the player: every step of it is open.
+    Ontogeny,
 }
 
 impl AchievementId {
     /// Every achievement, in the order the game shows them.
-    pub const ALL: [Self; 23] = [
+    pub const ALL: [Self; 32] = [
         Self::Abiogenesis,
         Self::FirstRefuge,
         Self::MassExtinction,
@@ -79,6 +86,15 @@ impl AchievementId {
         Self::AdaptiveRadiation,
         Self::CambrianExplosion,
         Self::LongTermExperiment,
+        Self::Mastered(HabitatId::OpenPlain),
+        Self::Mastered(HabitatId::TheMire),
+        Self::Mastered(HabitatId::TheWall),
+        Self::Mastered(HabitatId::Chicane),
+        Self::Mastered(HabitatId::TheIsland),
+        Self::Mastered(HabitatId::TheMaze),
+        Self::Mastered(HabitatId::TarFields),
+        Self::Cosmopolitan,
+        Self::Ontogeny,
         Self::TreeOfLife,
     ];
 
@@ -108,6 +124,9 @@ impl AchievementId {
             Self::CambrianExplosion => "Cambrian Explosion",
             Self::LongTermExperiment => "Long-Term Experiment",
             Self::TreeOfLife => "Tree of Life",
+            Self::Mastered(habitat) => habitat.name(),
+            Self::Cosmopolitan => "Cosmopolitan",
+            Self::Ontogeny => "Ontogeny",
         }
     }
 
@@ -122,6 +141,9 @@ impl AchievementId {
                 | Self::CambrianExplosion
                 | Self::LongTermExperiment
                 | Self::TreeOfLife
+                | Self::Mastered(_)
+                | Self::Cosmopolitan
+                | Self::Ontogeny
         )
     }
 }

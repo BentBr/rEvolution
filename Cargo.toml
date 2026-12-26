@@ -11,6 +11,7 @@ members = [
     "crates/domain_achievements",
     "crates/domain_ancestry",
     "crates/domain_census",
+    "crates/domain_opening",
     "crates/domain_i18n",
     "crates/domain_experiment",
     "crates/infra_persistence",
@@ -38,6 +39,7 @@ domain_chronicle = { path = "crates/domain_chronicle" }
 domain_achievements = { path = "crates/domain_achievements" }
 domain_ancestry = { path = "crates/domain_ancestry" }
 domain_census = { path = "crates/domain_census" }
+domain_opening = { path = "crates/domain_opening" }
 domain_experiment = { path = "crates/domain_experiment" }
 domain_i18n = { path = "crates/domain_i18n" }
 infra_persistence = { path = "crates/infra_persistence" }

@@ -14,7 +14,7 @@ use super::ask::AskPanel;
 use super::bars::RunPanel;
 use super::menu::Pending;
 use super::music::Cues;
-use super::playback::{after_keys, speed_for};
+use super::playback::{after_keys, answers_at, speed_for};
 use super::pointer::Pointer;
 use super::theme::EVOLY;
 use crate::lab::{Lab, Playback};
@@ -64,6 +64,22 @@ pub(crate) fn pressed(control: Control, playback: Playback, lab: Option<&mut Lab
         }
         // The settings are a screen of the shell: `press` opens it.
         (Control::Deselect | Control::Ancestor { .. }, None) | (Control::Settings, _) => playback,
+    }
+}
+
+/// Shows the buttons of the run that are open at this step of the opening, and takes
+/// the others out of the layout.
+pub(crate) fn stage(shell: Res<Shell>, mut buttons: Query<(&Press, &mut Node)>) {
+    let step = shell.step();
+    for (button, mut node) in &mut buttons {
+        let open = match button.control {
+            Control::Key(key) => answers_at(step, key, false),
+            Control::Deselect | Control::Ancestor { .. } | Control::Settings => true,
+        };
+        let wanted = if open { Display::Flex } else { Display::None };
+        if node.display != wanted {
+            node.display = wanted;
+        }
     }
 }
 

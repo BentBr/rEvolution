@@ -3,7 +3,7 @@
 use std::path::PathBuf;
 
 use domain_experiment::{ExperimentConfig, seed_from_text};
-use domain_genetics::{LocusCount, TraitImpact};
+use domain_genetics::{LocusCount, MutationConfig, TraitImpact};
 use domain_habitat::HabitatId;
 use domain_i18n::Locale;
 
@@ -19,11 +19,15 @@ New experiment form there, and define the experiment for --headless.
 
   --seed <SEED>      up to 10 letters and digits (default 0000000001); the same seed
                      replays the same evolution
-  --habitat <NAME>   open-plain | the-mire | the-wall | chicane (default the-wall)
+  --habitat <NAME>   open-plain | the-mire | the-wall | chicane | the-island | the-maze |
+                     tar-fields (default the-wall)
   --loci <N>         motor genes per Evoly, 1-100: the degrees of freedom (default 4)
   --lifespan <SECS>  length of one generation in seconds (default 20)
   --capacity <N>     carrying capacity: the largest population (default 100)
   --founders <N>     size of the founder population (default 100)
+  --unlocked         (window) everything is open for this start, whatever was reached so
+                     far: the game otherwise opens step by step (not stored)
+  --mutation <R,S>   mutation rate and mutation step in percent (default 10,5)
   --traits <V,E,C,A> how much vitality, erraticism, community and aggression count, each
                      0-100 percent (default 100,100,100,100); 0,0,0,0 switches them off
 
@@ -31,6 +35,8 @@ New experiment form there, and define the experiment for --headless.
   --until-adapted    (headless) stop as soon as every Evoly of a full population survives;
                      N is then the most generations to try
   --save <FILE>      (headless) write the experiment to FILE; it can be loaded in the game
+  --from <FILE>      (headless) found the experiment with the population of the saved
+                     experiment FILE instead of random genomes
   --locale <CODE>    (window) en | de | fr | es | it | pt | nl | sv | pl | uk; default: the
                      language chosen in the settings
   --data-dir <DIR>   (window) folder for saves, habitats and settings
@@ -62,6 +68,10 @@ pub(crate) struct Options {
     pub(crate) until_adapted: bool,
     /// Where a headless run writes its save file, if anywhere.
     pub(crate) save: Option<PathBuf>,
+    /// Whether everything is open in the window, whatever the player has done.
+    pub(crate) unlocked: bool,
+    /// The saved experiment whose population founds a headless run, if any.
+    pub(crate) from: Option<PathBuf>,
     /// Where the windowed app writes one screenshot before exiting, if anywhere.
     pub(crate) screenshot: Option<PathBuf>,
     /// The language to show, overriding the stored setting.
@@ -95,11 +105,15 @@ fn number<T: std::str::FromStr>(flag: &str, value: Option<String>) -> Result<T, 
 
 /// Four percentages from 0 to 100, separated by commas: how much vitality,
 /// erraticism, community and aggression count.
-fn trait_impact(text: &str) -> Option<TraitImpact> {
-    let shares = text
-        .split(',')
+/// Percentages from 0 to 100, separated by commas.
+fn shares(text: &str) -> Option<Vec<f32>> {
+    text.split(',')
         .map(|part| part.trim().parse::<f32>().ok().filter(|share| (0.0..=100.0).contains(share)))
-        .collect::<Option<Vec<f32>>>()?;
+        .collect()
+}
+
+fn trait_impact(text: &str) -> Option<TraitImpact> {
+    let shares = shares(text)?;
     let [vitality, erraticism, community, aggression] = <[f32; 4]>::try_from(shares).ok()?;
     Some(TraitImpact {
         vitality: vitality / 100.0,
@@ -116,6 +130,8 @@ pub(crate) fn parse(mut args: impl Iterator<Item = String>) -> Result<Options, S
         config: ExperimentConfig::default(),
         seed_given: false,
         save: None,
+        from: None,
+        unlocked: false,
         until_adapted: false,
         screenshot: None,
         locale: None,
@@ -129,8 +145,12 @@ pub(crate) fn parse(mut args: impl Iterator<Item = String>) -> Result<Options, S
                 options.mode = Mode::Headless { generations: number(&flag, args.next())? }
             }
             "--until-adapted" => options.until_adapted = true,
+            "--unlocked" => options.unlocked = true,
             "--save" => {
                 options.save = Some(PathBuf::from(args.next().ok_or("--save needs a value")?));
+            }
+            "--from" => {
+                options.from = Some(PathBuf::from(args.next().ok_or("--from needs a value")?));
             }
             "--screenshot" => {
                 options.screenshot =
@@ -158,6 +178,16 @@ pub(crate) fn parse(mut args: impl Iterator<Item = String>) -> Result<Options, S
                 })?;
                 options.config.traits = traits;
                 options.config.reproduction.erraticism = traits.erraticism;
+            }
+            "--mutation" => {
+                let text = args.next().ok_or("--mutation needs a value")?;
+                let [rate, step] = shares(&text)
+                    .and_then(|both| <[f32; 2]>::try_from(both).ok())
+                    .ok_or_else(|| {
+                    format!("--mutation: '{text}' is not two numbers from 0 to 100, like 10,5")
+                })?;
+                options.config.reproduction.mutation =
+                    MutationConfig { rate: rate / 100.0, step: step / 100.0 };
             }
             "--habitat" => {
                 let slug = args.next().ok_or("--habitat needs a value")?;
@@ -408,5 +438,30 @@ mod tests {
         );
         assert!(USAGE.contains("7 fast-forward a number of generations"), "key 7 is explained");
         assert!(USAGE.contains("--until-adapted"), "and so is the headless option");
+    }
+
+    #[test]
+    fn mutation_takes_a_rate_and_a_step_in_percent() {
+        let mutation = parse_str(&["--mutation", "3, 1.5"]).unwrap().config.reproduction.mutation;
+        assert!((mutation.rate - 0.03).abs() < 1e-6, "the rate: {}", mutation.rate);
+        assert!((mutation.step - 0.015).abs() < 1e-6, "the step: {}", mutation.step);
+        for wrong in ["3", "3,1,2", "3,x", "101,1", "-1,1"] {
+            let error = parse_str(&["--mutation", wrong]).unwrap_err();
+            assert!(error.contains("--mutation"), "'{wrong}' is refused by name: {error}");
+        }
+        assert!(parse_str(&["--mutation"]).is_err(), "it needs a value");
+    }
+
+    #[test]
+    fn founders_from_a_save_and_the_open_game_are_asked_for_by_flag() {
+        let plain = parse_str(&[]).unwrap();
+        assert_eq!((plain.from, plain.unlocked), (None, false), "neither unless asked");
+        let options = parse_str(&["--from", "old.revo", "--unlocked"]).unwrap();
+        assert_eq!(options.from, Some(PathBuf::from("old.revo")), "the save to found from");
+        assert!(options.unlocked, "everything open for this start");
+        assert!(parse_str(&["--from"]).is_err(), "--from needs a file");
+        for flag in ["--from", "--mutation", "--unlocked", "the-island", "tar-fields"] {
+            assert!(USAGE.contains(flag), "the help names {flag}");
+        }
     }
 }

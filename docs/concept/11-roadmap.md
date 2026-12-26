@@ -117,12 +117,16 @@ The plan is [15 — From simulator to game](15-the-game.md); its build order in 
 
 - ✅ Every achievement proves that it can be earned (a witness under the rules, a real
   experiment in the simulation). Custom habitats carry a description.
-- Complexity per built-in habitat, with its icon; "mastered" per habitat in the career.
-- A beginning that opens up step by step, as a pure function of what the player earned.
-- Lineages: founders from a saved experiment; changing the habitat of a running one;
-  preserving a population (no mutation, identical start) with a switch.
-- New habitats (The Island, The Maze, Tar Fields, The Gauntlet, The Labyrinth), each filed
-  by test; an achievement per built-in habitat; *Cosmopolitan* and *Ontogeny*.
+- ✅ Complexity per built-in habitat, with its icon; "mastered" per habitat in the career.
+- ✅ A beginning that opens up step by step, as a pure function of what the player earned
+  (`domain_opening`): menu, setup, habitat picker, the controls of a running experiment.
+  Still to come: what the game says at each step (the callouts).
+- Lineages: ✅ founders from another experiment (headless `--from`). Still to come: the
+  line in the setup, changing the habitat of a running experiment, the question after an
+  extinction, preserving a population (no mutation, identical start) with a switch.
+- ✅ New habitats The Island, The Maze, Tar Fields, each proven masterable by a test; an
+  achievement per built-in habitat; *Cosmopolitan* and *Ontogeny*. Still to come: The
+  Gauntlet and The Labyrinth (after hunger).
 - Evolies that look different with the number of their motor genes.
 
 ## Cross-cutting, any time

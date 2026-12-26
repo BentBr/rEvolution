@@ -1,5 +1,6 @@
 //! Typing a value into the setup form instead of stepping to it.
 
+use domain_habitat::HabitatId;
 use domain_i18n::Msg;
 
 use super::code::BadCode;
@@ -85,7 +86,14 @@ impl Shell {
     pub(super) fn setup_action(&mut self, action: UiAction) -> Vec<Effect> {
         match action {
             UiAction::Adjust(field, step) => {
-                self.form.adjust(field, step, self.customs.len());
+                // The habitats that are still locked are passed over.
+                let choices = HabitatId::ALL.len().saturating_add(self.customs.len());
+                for _ in 0..choices.max(1) {
+                    self.form.adjust(field, step, self.customs.len());
+                    if field != Field::Habitat || self.habitat_open(self.form.habitat_index()) {
+                        break;
+                    }
+                }
                 Vec::new()
             }
             UiAction::Edit(field) => {
@@ -116,12 +124,14 @@ impl Shell {
             }),
             UiAction::Start => {
                 self.screen = Screen::Lab;
-                let config = self.form.config(&self.customs);
+                let config = self.staged(self.form.config(&self.customs));
                 self.running = Some(config.clone());
                 vec![Effect::Start(config)]
             }
             UiAction::PickHabitat(index) => {
-                self.form.pick_habitat(index, self.customs.len());
+                if self.habitat_open(index) {
+                    self.form.pick_habitat(index, self.customs.len());
+                }
                 self.screen = Screen::Setup;
                 Vec::new()
             }
@@ -233,7 +243,7 @@ mod tests {
     use super::*;
 
     fn setup() -> Shell {
-        let mut shell = Shell::new(Locale::En, &ExperimentConfig::default());
+        let mut shell = Shell::unlocked(Locale::En, &ExperimentConfig::default());
         shell.screen = Screen::Setup;
         shell
     }
@@ -371,7 +381,7 @@ mod tests {
 
     #[test]
     fn a_new_experiment_gets_a_seed_of_its_own_unless_one_was_asked_for() {
-        let mut shell = Shell::new(Locale::En, &ExperimentConfig::default());
+        let mut shell = Shell::unlocked(Locale::En, &ExperimentConfig::default());
         let effects = shell.apply(UiAction::Open(Screen::Setup));
         assert!(effects.contains(&Effect::NewSeed), "a fresh form asks for a seed: {effects:?}");
         shell.form.reseed(u64::MAX);
@@ -380,8 +390,8 @@ mod tests {
         shell.apply(UiAction::Open(Screen::HabitatPicker));
         let back = shell.apply(UiAction::Cancel);
         assert!(!back.contains(&Effect::NewSeed), "coming back from the habitats keeps it");
-        let mut fixed = Shell::new(Locale::En, &ExperimentConfig::default());
-        fixed.seed_fixed = true;
+        let mut fixed = Shell::unlocked(Locale::En, &ExperimentConfig::default());
+        fixed.asked.seed = true;
         let kept = fixed.apply(UiAction::Open(Screen::Setup));
         assert!(!kept.contains(&Effect::NewSeed), "a seed from the command line stays");
     }

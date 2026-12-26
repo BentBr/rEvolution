@@ -70,3 +70,11 @@ They assert properties, not exact numbers: survival rises on the open plain, cap
 exceeded, every Evoly has exactly one fate (survived, perished, eaten or mired), every built-in habitat can be adapted to by at
 least one of five seeds. If a change to *any* domain crate breaks them, evolution stopped
 working - that is the finding, do not loosen the test to get green.
+
+## Founders from another experiment
+
+`Experiment::founded_by(config, founders)` starts with the given genomes instead of random
+ones (more than the habitat carries are left out; none at all is `Experiment::new`).
+`Experiment::genomes()` is the population waiting to be born. After an extinction the
+habitat is recolonised by random founders as always. No field was added: the save layout is
+unchanged. `tests/evolution.rs` founds The Maze with Evolies raised on the Chicane.

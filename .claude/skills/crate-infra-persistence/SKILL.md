@@ -112,3 +112,10 @@ dash - so a typed name can never leave the folder. Same stem = same file = repla
 
 Each test uses its own folder under the system temp dir, named with the process id, removed
 by a drop guard. Keep that pattern: tests run in parallel.
+
+## Career format 2, settings
+
+- `Career` holds `adapted`, `mastered` (built-in habitats), `patience` and `half_home`:
+  `CAREER_FORMAT = 2`. A career file of format 1 counts as none, like any unreadable one.
+- `Settings::everything_open` (JSON, default `false`): the switch that shows the whole game
+  at once. Older settings files get the default; the settings format did not change.

@@ -1,6 +1,6 @@
 //! The lines of the new-experiment form: what each is called and what it means.
 
-use domain_habitat::HabitatId;
+use domain_habitat::{HabitatId, Level};
 use domain_i18n::Msg;
 
 /// One line of the form.
@@ -150,6 +150,18 @@ pub(crate) enum Step {
     Up,
 }
 
+/// The translated name of a level.
+pub(crate) const fn level_name(level: Level) -> Msg {
+    match level {
+        Level::Easy => Msg::LevelEasy,
+        Level::Moderate => Msg::LevelModerate,
+        Level::Medium => Msg::LevelMedium,
+        Level::Hard => Msg::LevelHard,
+        Level::VeryHard => Msg::LevelVeryHard,
+        Level::Ultra => Msg::LevelUltra,
+    }
+}
+
 /// The translated name of a built-in habitat.
 pub(crate) const fn preset_name(id: HabitatId) -> Msg {
     match id {
@@ -157,5 +169,8 @@ pub(crate) const fn preset_name(id: HabitatId) -> Msg {
         HabitatId::TheMire => Msg::HabitatTheMire,
         HabitatId::TheWall => Msg::HabitatTheWall,
         HabitatId::Chicane => Msg::HabitatChicane,
+        HabitatId::TheIsland => Msg::HabitatTheIsland,
+        HabitatId::TheMaze => Msg::HabitatTheMaze,
+        HabitatId::TarFields => Msg::HabitatTarFields,
     }
 }

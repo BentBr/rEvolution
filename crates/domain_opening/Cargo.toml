@@ -1,0 +1,13 @@
+[package]
+name = "domain_opening"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "rEvolution opening: what of the game is open to a player, step by step"
+
+[lints]
+workspace = true
+
+[dependencies]
+domain_habitat.workspace = true

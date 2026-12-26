@@ -69,3 +69,16 @@ data goes into `crate-domain-chronicle` first. Do not add side channels.
 4. Its title and text in `domain_i18n`, its badge in `assets/badges` and its card in
    `crates/game_app/src/shell/awards.rs`.
 5. Move its row from *Planned* to *Built* in `docs/concept/09-achievements.md`.
+
+## Habitats, Cosmopolitan, Ontogeny
+
+- `AchievementId::Mastered(HabitatId)`: one per built-in habitat, stored as its position
+  (23) followed by the habitat's. `Cosmopolitan` (24), `Ontogeny` (25). 32 in all.
+- All three are of the player: `Player::mastered` (`Mastered::of(habitats)`) and
+  `Player::opened`. The crate depends on `domain_habitat` for this - a deliberate rule in
+  `crates/arch_tests/src/rules.rs`.
+- `Progress::generations()` and `Progress::half_home()` (half of a full population survived
+  a generation) feed the opening, not an achievement.
+- The route of a habitat achievement is `Route::Master` in
+  `crates/game_app/src/reachable.rs`: experiments one after the other, each founded by the
+  Evolies of the one before, each run until total adaptation.

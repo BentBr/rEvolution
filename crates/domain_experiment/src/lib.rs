@@ -91,6 +91,40 @@ impl Experiment {
         }
     }
 
+    /// An experiment whose first generation is `founders` - the population of another
+    /// experiment, say - instead of random genomes. More than the habitat carries are
+    /// left out, from the end. Without founders this is [`Self::new`]. After an
+    /// extinction the habitat is recolonised by random founders, as always.
+    #[must_use]
+    pub fn founded_by(config: ExperimentConfig, founders: Vec<Genome>) -> Self {
+        if founders.is_empty() {
+            return Self::new(config);
+        }
+        let capacity = usize::try_from(config.reproduction.carrying_capacity).unwrap_or(usize::MAX);
+        let population: Vec<Genome> = founders.into_iter().take(capacity.max(1)).collect();
+        let prng = Prng::from_seed(config.seed);
+        let habitat = config.habitat.build();
+        let ancestry = lines(&config, &population);
+        let pedigree = tree(&config, &population);
+        Self {
+            config,
+            habitat,
+            prng,
+            population,
+            chronicle: Chronicle::new(),
+            survivors: None,
+            ancestry,
+            pedigree,
+            parents: Vec::new(),
+        }
+    }
+
+    /// The genomes waiting to be born into the next generation.
+    #[must_use]
+    pub fn genomes(&self) -> &[Genome] {
+        &self.population
+    }
+
     #[must_use]
     pub const fn config(&self) -> &ExperimentConfig {
         &self.config
@@ -547,6 +581,52 @@ mod tests {
         assert!(
             evolies.iter().all(|evoly| !evoly.is_sibling_of(&evolies[0])),
             "random founders again"
+        );
+    }
+
+    #[test]
+    fn an_experiment_can_be_founded_by_the_evolies_of_another() {
+        let mut raised = Experiment::new(small(HabitatId::OpenPlain));
+        for _ in 0..8 {
+            raised.advance();
+        }
+        let founders = raised.genomes().to_vec();
+        assert!(!founders.is_empty(), "the open plain leaves somebody to found with");
+        let config = ExperimentConfig { seed: 5, ..small(HabitatId::TheWall) };
+        let moved = Experiment::founded_by(config.clone(), founders.clone());
+        assert_eq!(moved.genomes(), founders.as_slice(), "generation 1 is exactly the founders");
+        assert_eq!(moved.upcoming_generation(), 1, "and it is a new experiment");
+        assert_eq!(moved.chronicle().generations(), 0, "with a chronicle of its own");
+
+        // The same seed, settings and founders: the same history.
+        let history = |mut experiment: Experiment| -> Vec<GenerationRecord> {
+            (0..6).map(|_| experiment.advance()).collect()
+        };
+        assert_eq!(
+            history(Experiment::founded_by(config.clone(), founders.clone())),
+            history(moved),
+            "founders are part of what defines a history"
+        );
+        assert_ne!(
+            history(Experiment::founded_by(config.clone(), founders)),
+            history(Experiment::new(config)),
+            "and they make a difference to random ones"
+        );
+    }
+
+    #[test]
+    fn founders_never_exceed_what_the_habitat_carries_and_none_means_random_ones() {
+        let config = small(HabitatId::OpenPlain);
+        let many = Experiment::new(ExperimentConfig { founders: 60, ..config.clone() });
+        let crowd: Vec<Genome> = many.genomes().iter().chain(many.genomes()).cloned().collect();
+        assert_eq!(crowd.len(), 120, "twice what the habitat carries");
+        let founded = Experiment::founded_by(config.clone(), crowd.clone());
+        assert_eq!(founded.population(), 60, "the carrying capacity is the limit");
+        assert_eq!(founded.genomes(), crowd.get(..60).unwrap_or_default(), "the first ones stay");
+        assert_eq!(
+            Experiment::founded_by(config.clone(), Vec::new()),
+            Experiment::new(config),
+            "no founders given: random ones, as in every new experiment"
         );
     }
 }

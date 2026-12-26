@@ -33,7 +33,7 @@ use crate::lab::Playback;
 use crate::plugins::effects::Store;
 use crate::plugins::menu::Pending;
 use crate::plugins::pointer::Pointer;
-use crate::shell::{Screen, Shell, UiAction};
+use crate::shell::{Asked, Screen, Shell, UiAction};
 
 /// Where files go when the platform offers no data folder.
 const FALLBACK_DATA_DIR: &str = "savegame";
@@ -44,7 +44,7 @@ fn opening(options: &Options, library: &Library) -> (Shell, Pending) {
     let locale = options.locale.unwrap_or(settings.locale);
     let mut shell = Shell::new(locale, &options.config);
     shell.settings = settings;
-    shell.seed_fixed = options.seed_given;
+    shell.asked = Asked { seed: options.seed_given, everything: options.unlocked };
     shell.achievements = library.achievements();
     shell.career = library.career();
     shell.customs = library.habitats().unwrap_or_default();
@@ -96,7 +96,7 @@ fn main() -> ExitCode {
             Mode::Headless { generations } => headless::run(
                 &options.config,
                 Limit { generations, until_adapted: options.until_adapted },
-                options.save.as_deref(),
+                (options.from.as_deref(), options.save.as_deref()),
                 &mut io::stdout().lock(),
             ),
             Mode::Window => {

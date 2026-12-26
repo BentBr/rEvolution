@@ -6,9 +6,10 @@ use std::path::Path;
 
 use domain_achievements::{AchievementId, Player, Progress, earned, earned_by_player};
 use domain_chronicle::Chronicle;
-use domain_experiment::Experiment;
+use domain_experiment::{Experiment, HabitatChoice};
 use domain_habitat::Habitat;
 use domain_i18n::DateTime;
+use domain_opening::PATIENCE;
 use infra_persistence::{Career, Library, SaveGame, Unlocked, fingerprint, load};
 
 use crate::lab::Lab;
@@ -74,14 +75,26 @@ impl Watch {
     }
 }
 
-/// Notes in `career` that `experiment` reached total adaptation, and stores the career.
-/// Returns whether that was news: each seed with its settings counts once.
-pub(crate) fn note_adapted(
+/// Notes in `career` what the experiment on screen has shown (`progress`) that the game
+/// remembers beyond it: total adaptation, the built-in habitat it was reached in, ten
+/// generations, half of a full population at home. Stores the career if any of it is
+/// news, and says so.
+pub(crate) fn note_progress(
     library: &Library,
     career: &mut Career,
     experiment: &Experiment,
+    progress: &Progress,
 ) -> bool {
-    let news = career.adapted.insert(fingerprint(experiment.config()));
+    let before = career.clone();
+    if progress.is_adapted() {
+        career.adapted.insert(fingerprint(experiment.config()));
+        if let HabitatChoice::Preset(habitat) = experiment.config().habitat {
+            career.mastered.insert(habitat);
+        }
+    }
+    career.patience |= progress.generations() >= PATIENCE;
+    career.half_home |= progress.half_home();
+    let news = *career != before;
     if news {
         // Best effort, like the achievements themselves.
         drop(library.save_career(career));
@@ -138,8 +151,10 @@ mod tests {
 
     use domain_experiment::ExperimentConfig;
     use domain_habitat::HabitatId;
+    use domain_i18n::Locale;
 
     use super::*;
+    use crate::shell::Shell;
 
     /// A unique scratch folder per test, removed when the guard drops.
     struct Scratch(PathBuf);
@@ -329,18 +344,51 @@ mod tests {
     }
 
     #[test]
-    fn an_adapted_experiment_counts_once_for_the_career() {
+    fn the_first_experiment_goes_as_the_game_explains_it_and_the_career_remembers() {
+        // The seed every player starts with, as the shell stages it for a new player.
+        let shell = Shell::new(Locale::En, &ExperimentConfig::default());
+        let first = shell.staged(ExperimentConfig::default());
+        let mut lab = Lab::new(1, first.clone());
+        lab.skip(32);
+        let records = lab.experiment().chronicle().records();
+        let outcome = |generation: usize| {
+            records.get(generation - 1).map(|record| (record.survivors, record.population))
+        };
+        assert_eq!(outcome(1), Some((1, 100)), "generation 1: one finds the refuge");
+        assert_eq!(outcome(10), Some((74, 100)), "generation 10: most of them do");
+        assert_eq!(outcome(32), Some((100, 100)), "generation 32: the Open Plain is mastered");
+        assert!(
+            records.iter().take(31).all(|record| !record.is_total_adaptation()),
+            "and not before"
+        );
+
         let scratch = Scratch::new("career");
         let library = Library::new(&scratch.0);
         let mut career = Career::default();
-        let (first, same) = (lab(), lab());
-        assert!(note_adapted(&library, &mut career, first.experiment()), "the first time is news");
-        assert!(!note_adapted(&library, &mut career, same.experiment()), "the same again is not");
-        let other_seed = ExperimentConfig { seed: 99, ..first.experiment().config().clone() };
-        let other = Lab::new(3, other_seed);
-        assert!(note_adapted(&library, &mut career, other.experiment()), "another seed is");
-        assert_eq!(career.adapted.len(), 2, "two experiments");
+        let mut watch = Watch::default();
+        let early = Progress::of(&{
+            let mut early = Lab::new(2, first.clone());
+            early.skip(9);
+            early.experiment().chronicle().clone()
+        });
+        assert!(!note_progress(&library, &mut career, lab.experiment(), &early), "nine: no news");
+        let progress = watch.follow(1, lab.experiment().chronicle());
+        assert!(note_progress(&library, &mut career, lab.experiment(), &progress), "news");
+        assert!(career.patience && career.half_home, "ten generations, half of them home");
+        assert_eq!(career.mastered, BTreeSet::from([HabitatId::OpenPlain]), "the habitat");
+        assert_eq!(career.adapted.len(), 1, "one adapted experiment");
+        assert!(!note_progress(&library, &mut career, lab.experiment(), &progress), "once");
         assert_eq!(library.career(), career, "stored for the next session");
+
+        // Another seed counts as another experiment; a habitat of one's own masters nothing.
+        let custom = HabitatChoice::Custom {
+            name: "Mine".to_owned(),
+            habitat: lab.experiment().habitat().clone(),
+        };
+        let other = Lab::new(3, ExperimentConfig { seed: 99, habitat: custom, ..first });
+        assert!(note_progress(&library, &mut career, other.experiment(), &progress), "another");
+        assert_eq!(career.adapted.len(), 2, "two experiments");
+        assert_eq!(career.mastered.len(), 1, "still one built-in habitat");
     }
 
     #[test]

@@ -19,6 +19,7 @@ mod witness;
 use std::collections::BTreeSet;
 
 use domain_chronicle::{Chronicle, GenerationRecord};
+use domain_habitat::HabitatId;
 pub use id::AchievementId;
 
 /// Cumulative deaths needed for [`AchievementId::Hecatomb`] and its larger siblings.
@@ -75,6 +76,7 @@ pub struct Progress {
     first_genome: Option<u32>,
     longest_genome: u32,
     tar_pit: bool,
+    half_home: bool,
 }
 
 impl Progress {
@@ -111,6 +113,9 @@ impl Progress {
         self.stasis = if adapted { self.stasis.saturating_add(1) } else { 0 };
         self.longest_stasis = self.longest_stasis.max(self.stasis);
         self.longest_genome = self.longest_genome.max(record.longest_genome);
+        self.half_home |= record.population >= record.capacity
+            && record.survivors.saturating_mul(2) >= record.population
+            && record.population > 0;
         self.tar_pit |= record.mired >= TAR_PIT_DEATHS
             && record.mired > record.perished
             && record.mired > record.eaten;
@@ -151,8 +156,23 @@ impl Progress {
             | AchievementId::AdaptiveRadiation
             | AchievementId::CambrianExplosion
             | AchievementId::LongTermExperiment
-            | AchievementId::TreeOfLife => false,
+            | AchievementId::TreeOfLife
+            | AchievementId::Mastered(_)
+            | AchievementId::Cosmopolitan
+            | AchievementId::Ontogeny => false,
         }
+    }
+
+    /// How many generations were read.
+    #[must_use]
+    pub const fn generations(&self) -> u32 {
+        self.generations
+    }
+
+    /// Whether at least half of a full population survived a generation.
+    #[must_use]
+    pub const fn half_home(&self) -> bool {
+        self.half_home
     }
 
     /// Every achievement the experiment has earned so far.
@@ -168,9 +188,44 @@ pub fn earned(chronicle: &Chronicle) -> BTreeSet<AchievementId> {
     Progress::of(chronicle).earned()
 }
 
+/// The built-in habitats a player has mastered.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Mastered(u32);
+
+impl Mastered {
+    fn bit(habitat: HabitatId) -> u32 {
+        HabitatId::ALL
+            .iter()
+            .position(|known| *known == habitat)
+            .and_then(|place| u32::try_from(place).ok())
+            .and_then(|place| 1_u32.checked_shl(place))
+            .unwrap_or(0)
+    }
+
+    #[must_use]
+    pub fn of(habitats: impl IntoIterator<Item = HabitatId>) -> Self {
+        Self(habitats.into_iter().fold(0, |bits, habitat| bits | Self::bit(habitat)))
+    }
+
+    #[must_use]
+    pub fn has(self, habitat: HabitatId) -> bool {
+        self.0 & Self::bit(habitat) != 0
+    }
+
+    /// Whether every built-in habitat is among them.
+    #[must_use]
+    pub fn is_complete(self) -> bool {
+        HabitatId::ALL.into_iter().all(|habitat| self.has(habitat))
+    }
+}
+
 /// What the game knows about the player beyond one experiment.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Player {
+    /// The built-in habitats in which a full population got home completely.
+    pub mastered: Mastered,
+    /// Whether every step of the opening is open, earned and not switched on.
+    pub opened: bool,
     /// Habitats the player has built and saved.
     pub habitats: usize,
     /// Different experiments (seed and settings) that reached total adaptation.
@@ -191,8 +246,15 @@ pub fn earned_by_player(
         (AchievementId::AdaptiveRadiation, player.adapted >= RADIATION_EXPERIMENTS),
         (AchievementId::CambrianExplosion, player.adapted >= EXPLOSION_EXPERIMENTS),
         (AchievementId::LongTermExperiment, player.unpaused_seconds >= LONG_TERM_SECONDS),
+        (AchievementId::Cosmopolitan, player.mastered.is_complete()),
+        (AchievementId::Ontogeny, player.opened),
     ]
     .into_iter()
+    .chain(
+        HabitatId::ALL
+            .into_iter()
+            .map(|habitat| (AchievementId::Mastered(habitat), player.mastered.has(habitat))),
+    )
     .filter_map(|(id, reached)| reached.then_some(id))
     .collect();
     let complete = AchievementId::ALL
@@ -478,5 +540,41 @@ mod tests {
                 && together.contains(&AchievementId::TreeOfLife),
             "the last one brings the tree with it"
         );
+    }
+
+    #[test]
+    fn half_of_a_full_population_at_home_is_noticed_and_a_small_one_is_not() {
+        let seen = |outcomes: &[(u32, u32)]| {
+            let mut records = chronicle(outcomes).records().to_vec();
+            // The habitat carries a hundred, whatever was born.
+            for record in &mut records {
+                record.capacity = 100;
+            }
+            records.iter().fold(Progress::default(), |mut progress, record| {
+                progress.observe(record);
+                progress
+            })
+        };
+        assert!(!seen(&[(100, 49)]).half_home(), "49 of 100 are not half");
+        assert!(seen(&[(100, 50)]).half_home(), "50 of 100 are");
+        assert!(!seen(&[(4, 3)]).half_home(), "3 of 4 while the habitat carries 100 do not count");
+        assert!(seen(&[(100, 10), (100, 70), (100, 0)]).half_home(), "once is enough");
+        assert_eq!(seen(&[(100, 1), (4, 1), (4, 2)]).generations(), 3, "generations are counted");
+    }
+
+    #[test]
+    fn mastered_habitats_earn_their_achievements_and_all_of_them_one_more() {
+        let nothing = BTreeSet::new();
+        let one = Player { mastered: Mastered::of([HabitatId::TheWall]), ..Player::default() };
+        let earned = earned_by_player(&one, &nothing);
+        assert!(earned.contains(&AchievementId::Mastered(HabitatId::TheWall)), "the wall");
+        assert!(!earned.contains(&AchievementId::Mastered(HabitatId::Chicane)), "nothing else");
+        assert!(!earned.contains(&AchievementId::Cosmopolitan), "one is not all");
+        let all = Player { mastered: Mastered::of(HabitatId::ALL), ..Player::default() };
+        assert!(earned_by_player(&all, &nothing).contains(&AchievementId::Cosmopolitan), "all");
+        let led = Player { opened: true, ..Player::default() };
+        assert!(earned_by_player(&led, &nothing).contains(&AchievementId::Ontogeny), "the opening");
+        assert!(!earned.contains(&AchievementId::Ontogeny), "not without it");
+        assert_eq!(AchievementId::Mastered(HabitatId::TheMire).title(), "The Mire", "its name");
     }
 }

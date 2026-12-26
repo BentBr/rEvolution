@@ -37,3 +37,6 @@ credits_licence_text = "Business Source License 1.1: free for personal, non-comm
 credits_file = "Every credit with its link and licence is in the file CREDITS.md."
 settings_language = "Language"
 credits_music = "Music and sound"
+settings_game = "Game"
+open_everything = "Everything open from the start"
+open_everything_hint = "The game opens step by step, as you get further. Switch this on to have every habitat and every setting right away. The achievement for the opening is still earned step by step."

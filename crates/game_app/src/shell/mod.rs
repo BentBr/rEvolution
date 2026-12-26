@@ -14,12 +14,14 @@ mod credits;
 mod entry;
 mod field;
 mod form;
+mod habitats;
 mod moves;
 mod notice;
 mod overview;
 mod panel;
 mod prefs;
 mod rows;
+mod steps;
 mod typing;
 
 use std::path::PathBuf;
@@ -34,7 +36,7 @@ pub(crate) use field::{Field, Step, Switch, preset_name};
 pub(crate) use form::SetupForm;
 use infra_persistence::{Career, SaveSummary, SavedHabitat, Settings, Unlocked};
 pub(crate) use notice::{Notice, flaw_text};
-pub(crate) use panel::{Card, Layout, Panel, Picture, Row};
+pub(crate) use panel::{Access, Card, Layout, Panel, Picture, Row};
 pub(crate) use prefs::Dial;
 pub(crate) use typing::Editing;
 
@@ -42,6 +44,15 @@ pub(crate) use typing::Editing;
 const MAX_NAME_LENGTH: usize = 32;
 /// The longest description of a habitat: a sentence or two under its picture.
 const MAX_DESCRIPTION_LENGTH: usize = 120;
+
+/// What the command line asked for, for this session only.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub(crate) struct Asked {
+    /// A seed: the form keeps it.
+    pub(crate) seed: bool,
+    /// Everything open, whatever the player has done. Never stored.
+    pub(crate) everything: bool,
+}
 
 #[derive(Debug, Clone, PartialEq, Resource)]
 pub(crate) struct Shell {
@@ -75,8 +86,8 @@ pub(crate) struct Shell {
     pub(crate) running: Option<ExperimentConfig>,
     /// Whether the list of languages is open.
     pub(crate) languages_open: bool,
-    /// The seed was asked for on the command line: the form keeps it.
-    pub(crate) seed_fixed: bool,
+    /// What the command line asked for.
+    pub(crate) asked: Asked,
 }
 
 impl Shell {
@@ -99,8 +110,14 @@ impl Shell {
             describing: false,
             running: None,
             languages_open: false,
-            seed_fixed: false,
+            asked: Asked::default(),
         }
+    }
+
+    /// A shell with everything open, as for a player who has been through the opening.
+    #[cfg(test)]
+    pub(crate) fn unlocked(locale: Locale, config: &ExperimentConfig) -> Self {
+        Self { asked: Asked { seed: false, everything: true }, ..Self::new(locale, config) }
     }
 
     /// Whether key presses are text right now: for a name, or for a value of the form.
@@ -163,7 +180,8 @@ impl Shell {
             | UiAction::Resolution(_)
             | UiAction::Sized(..)
             | UiAction::Dial(..)
-            | UiAction::Mute(_) => self.adjust_settings(action),
+            | UiAction::Mute(_)
+            | UiAction::OpenEverything => self.adjust_settings(action),
             UiAction::Quit => vec![Effect::Quit],
             UiAction::OpenLink(link) => vec![Effect::OpenLink(link.address())],
             UiAction::Cancel => self.cancel(),
@@ -196,7 +214,7 @@ mod tests {
     use super::*;
 
     fn shell() -> Shell {
-        Shell::new(Locale::En, &ExperimentConfig::default())
+        Shell::unlocked(Locale::En, &ExperimentConfig::default())
     }
 
     fn type_name(shell: &mut Shell, name: &str) {

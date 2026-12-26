@@ -6,6 +6,9 @@ use super::{Effect, MAX_DESCRIPTION_LENGTH, MAX_NAME_LENGTH, Notice, Screen, She
 
 impl Shell {
     pub(super) fn open(&mut self, screen: Screen) -> Vec<Effect> {
+        if !self.reaches(screen) {
+            return Vec::new();
+        }
         let leaving_lab = matches!(self.screen, Screen::Pause) && screen == Screen::MainMenu;
         self.languages_open = false;
         let effects = match screen {
@@ -14,7 +17,7 @@ impl Shell {
                 vec![Effect::LeaveLab]
             }
             // A new experiment starts from a seed of its own.
-            Screen::Setup if self.screen == Screen::MainMenu && !self.seed_fixed => {
+            Screen::Setup if self.screen == Screen::MainMenu && !self.asked.seed => {
                 vec![Effect::RefreshLibrary, Effect::NewSeed]
             }
             Screen::Setup | Screen::Load | Screen::HabitatList | Screen::HabitatPicker => {
@@ -33,6 +36,9 @@ impl Shell {
             _ => Vec::new(),
         };
         self.screen = screen;
+        if screen == Screen::Setup {
+            self.settle_habitat();
+        }
         effects
     }
 

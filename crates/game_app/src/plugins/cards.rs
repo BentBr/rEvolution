@@ -4,17 +4,18 @@ use bevy::ecs::hierarchy::ChildSpawnerCommands;
 use bevy::prelude::*;
 use bevy::ui::widget::NodeImageMode;
 use domain_achievements::AchievementId;
-use domain_habitat::Habitat;
+use domain_habitat::{Habitat, HabitatId, Level};
 
 use super::menu::Clickable;
 use super::stage::miniature;
-use super::theme::{ABYSS, EVOLY, HULL, Icon, LIFT, MIST, RADIUS_CARD, SHELL};
+use super::theme::{ABYSS, EVOLY, HULL, Icon, KELP, LIFT, MIST, RADIUS_CARD, SHELL};
 use super::widgets::{Kit, column, icon, line, rounded, words};
-use crate::shell::{Card, Picture};
+use crate::shell::{Access, Card, Picture};
 
 /// The habitat pictures have two pixels per habitat unit.
 const UNITS_PER_PIXEL: f32 = 0.5;
 const BADGE_SIZE: f32 = 40.0;
+const LEVEL_SIZE: f32 = 34.0;
 
 /// `habitat` drawn small with the textures of the real one, `width` pixels wide.
 pub(crate) fn habitat_picture(
@@ -88,7 +89,46 @@ pub(crate) const fn badge_path(id: Option<AchievementId>) -> &'static str {
         Some(AchievementId::CambrianExplosion) => "badges/cambrian_explosion.png",
         Some(AchievementId::LongTermExperiment) => "badges/long_term_experiment.png",
         Some(AchievementId::TreeOfLife) => "badges/tree_of_life.png",
+        Some(AchievementId::Mastered(HabitatId::OpenPlain)) => "badges/open_plain.png",
+        Some(AchievementId::Mastered(HabitatId::TheMire)) => "badges/the_mire.png",
+        Some(AchievementId::Mastered(HabitatId::TheWall)) => "badges/the_wall.png",
+        Some(AchievementId::Mastered(HabitatId::Chicane)) => "badges/chicane.png",
+        Some(AchievementId::Mastered(HabitatId::TheIsland)) => "badges/the_island.png",
+        Some(AchievementId::Mastered(HabitatId::TheMaze)) => "badges/the_maze.png",
+        Some(AchievementId::Mastered(HabitatId::TarFields)) => "badges/tar_fields.png",
+        Some(AchievementId::Cosmopolitan) => "badges/cosmopolitan.png",
+        Some(AchievementId::Ontogeny) => "badges/ontogeny.png",
     }
+}
+
+/// Where the picture of a level is, below `assets/`.
+pub(crate) const fn level_path(level: Level) -> &'static str {
+    match level {
+        Level::Easy => "levels/easy.png",
+        Level::Moderate => "levels/moderate.png",
+        Level::Medium => "levels/medium.png",
+        Level::Hard => "levels/hard.png",
+        Level::VeryHard => "levels/very_hard.png",
+        Level::Ultra => "levels/ultra.png",
+    }
+}
+
+/// A padlock where the picture of `habitat` would be: what a locked one looks like is
+/// found out by opening it.
+fn padlock(parent: &mut ChildSpawnerCommands, kit: &Kit, habitat: &Habitat, width: f32) {
+    let (_, height) = miniature(habitat, width);
+    let canvas = Node {
+        width: Val::Px(width),
+        height: Val::Px(height),
+        flex_shrink: 0.0,
+        justify_content: JustifyContent::Center,
+        align_items: AlignItems::Center,
+        border_radius: rounded(9.0),
+        ..default()
+    };
+    parent.spawn((canvas, BackgroundColor(ABYSS))).with_children(|canvas| {
+        canvas.spawn(icon(kit, Icon::Locked, 56.0, MIST));
+    });
 }
 
 /// The texts of a badge, below it and centred: its name, what it took, and when.
@@ -138,10 +178,30 @@ pub(crate) fn card(parent: &mut ChildSpawnerCommands, kit: &Kit, card: &Card, wi
     entity.with_children(|inside| match &card.picture {
         Picture::Habitat(habitat) => {
             inside.spawn(column(0.0)).with_children(|stack| {
-                habitat_picture(stack, kit, habitat, width - 6.0);
-                let below =
-                    Node { padding: UiRect::axes(Val::Px(12.0), Val::Px(8.0)), ..default() };
-                stack.spawn(below).with_children(|below| card_texts(below, kit, card, 18.0));
+                if card.standing.is_some_and(|(_, access)| access == Access::Locked) {
+                    padlock(stack, kit, habitat, width - 6.0);
+                } else {
+                    habitat_picture(stack, kit, habitat, width - 6.0);
+                }
+                let below = Node {
+                    padding: UiRect::axes(Val::Px(12.0), Val::Px(8.0)),
+                    column_gap: Val::Px(10.0),
+                    align_items: AlignItems::Center,
+                    ..default()
+                };
+                stack.spawn(below).with_children(|below| {
+                    // How hard it is comes first, the medal of a mastered one last.
+                    if let Some((level, _)) = card.standing {
+                        let size = Val::Px(LEVEL_SIZE);
+                        let spot =
+                            Node { width: size, height: size, flex_shrink: 0.0, ..default() };
+                        below.spawn((spot, ImageNode::new(kit.server.load(level_path(level)))));
+                    }
+                    card_texts(below, kit, card, 18.0);
+                    if card.standing.is_some_and(|(_, access)| access == Access::Mastered) {
+                        below.spawn(icon(kit, Icon::Mastered, 28.0, KELP));
+                    }
+                });
             });
         }
         Picture::Badge(id) => {

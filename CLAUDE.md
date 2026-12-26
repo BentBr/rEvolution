@@ -12,6 +12,7 @@ cargo run -p game_app                                # the game (window, opens o
 cargo run -p game_app -- --help                      # all flags
 cargo run -p game_app --release -- --headless 1000   # no window: fast-forward, print the chronicle
 cargo run -p game_app -- --start lab --screenshot /tmp/shot.png  # render ~5 s, save a PNG, exit
+cargo run -p game_app -- --unlocked --start picker               # everything open, whatever was reached
 cargo test -p <crate>                                # one crate
 ./scripts/gate.sh                                    # the full gate (rdt gate)
 ./scripts/gate.sh quick                              # fmt + clippy only (rdt lint)
@@ -56,6 +57,7 @@ cargo test -p <crate>                                # one crate
 | `domain_chronicle` | per-generation records, long-run measurements (pure) |
 | `domain_achievements` | achievement ids and unlock rules (pure) |
 | `domain_census` | average and range of traits in a group of genomes (pure) |
+| `domain_opening` | what of the game is open to a player, step by step (pure) |
 | `domain_ancestry` | where an Evoly comes from: a note per Evoly, an optional family tree (pure) |
 | `domain_i18n` | every text of the window, in ten languages (pure) |
 | `domain_experiment` | settings and the generation loop (pure) |
@@ -111,6 +113,11 @@ commit. `[open]` items (`docs/concept/12-open-questions.md`) have to be decided,
 do not pick silently. Build order: `docs/concept/11-roadmap.md`.
 
 ## Known traps
+
+- The game opens step by step (`domain_opening`). A fresh data folder shows a new player's
+  game: `--start creator`, `picker`, `load` or `achievements` then stay on the main menu, and
+  `--start lab` runs the Open Plain with the seed `TIDEPOOL74`. Add `--unlocked` to see
+  everything.
 
 - Bevy 0.20 splits rendering from types: `bevy_sprite_render` and `bevy_ui_render` must be in
   the feature list next to `bevy_sprite` and `bevy_ui`, or the window stays black.

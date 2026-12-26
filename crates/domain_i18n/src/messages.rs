@@ -72,6 +72,7 @@ messages! {
         Version, Quit, Back, Settings, SettingsGraphics, SettingsDisplay, DisplayWindow,
         DisplayBorderless, DisplayFullScreen, SettingsResolution, ResolutionValue, SettingsScale,
         PercentValue, SettingsScaleHint, SettingsSound, SoundOverall, SoundMusic, SoundEffects,
+        SettingsGame, OpenEverything, OpenEverythingHint,
         SoundSilent, Credits, CreditsMadeBy, CreditsBuiltWith, CreditsGraphics,
         CreditsFonts, CreditsMusic, CreditsLicence, CreditsLicenceText, CreditsFile, SettingsLanguage,
     ];
@@ -80,18 +81,21 @@ messages! {
         FieldBrood, FieldLoci, FieldLociLimit, FieldGrowthChance, FieldGrowthBurst, GrowthRandom,
         FieldLifespan, FieldMutationRate, FieldMutationStep, FieldAncestry,
         AncestryOff, AncestryNote, AncestryTree,
-        HabitatOpenPlain, HabitatTheMire, HabitatTheWall, HabitatChicane,
+        HabitatOpenPlain, HabitatTheMire, HabitatTheWall, HabitatChicane, HabitatTheIsland,
+        HabitatTheMaze, HabitatTarFields,
         HabitatPickTitle, HintHabitat, HintSeed, HintFounders, HintCapacity, HintBrood, HintLoci,
         HintLociLimit, HintGrowthChance, HintGrowthBurst, HintLifespan, HintMutationRate,
         HintMutationStep, HintAncestry, GroupPopulation, GroupLife, GroupGenome, GroupMutation,
         SeeAllHabitats, HabitatOpenPlainTake, HabitatTheMireTake, HabitatTheWallTake,
-        HabitatChicaneTake, HabitatOwn, SetupTypeHint, FieldOutOfRange, SeedInvalid,
+        HabitatChicaneTake, HabitatTheIslandTake, HabitatTheMazeTake, HabitatTarFieldsTake,
+        LevelEasy, LevelModerate, LevelMedium, LevelHard, LevelVeryHard, LevelUltra, HabitatOwn, SetupTypeHint, FieldOutOfRange, SeedInvalid,
         FieldDeletionChance, HintDeletionChance, CheckDeletion, FieldTopSpeed, HintTopSpeed,
         CheckRefugeSlow, FieldRefugeSlow, HintRefugeSlow, GroupMotion,
         FieldImpactVitality, FieldImpactErraticism, FieldImpactCommunity,
         FieldImpactAggression, HintImpactVitality, HintImpactErraticism, HintImpactCommunity,
         HintImpactAggression, GroupTraits,
         SettingsCode, SettingsCodeHint, CodeInvalid, CodeHabitat,
+        HabitatLevel, HabitatMastered, HabitatLocked,
     ];
     "saves" => [
         NoSaves, SaveGenerations, SaveFile, PausedTitle, Resume, SaveExperiment, MainMenu, NameLabel, NameHint, DescriptionLabel, DescriptionHint,
@@ -112,6 +116,8 @@ messages! {
         AdaptiveRadiationTitle, AdaptiveRadiationText, CambrianExplosionTitle,
         CambrianExplosionText, LongTermExperimentTitle, LongTermExperimentText,
         TreeOfLifeTitle, TreeOfLifeText,
+        AchievementsHabitats, AchievementsMilestones, MasteredText,
+        CosmopolitanTitle, CosmopolitanText, OntogenyTitle, OntogenyText,
     ];
     "hud" => [
         Paused, HudLast, HudLastNone, HudBest, HudBestNone,

@@ -89,6 +89,9 @@ compile into the tests without them:
 | **Adaptive Radiation** | *player:* total adaptation in 10 different experiments. |
 | **Cambrian Explosion** | *player:* total adaptation in 100 different experiments. |
 | **Long-Term Experiment** | *player:* the simulation has run for one hour of real time without a pause. |
+| **Open Plain**, **The Mire**, **The Wall**, **Chicane**, **The Island**, **The Maze**, **Tar Fields** | *player:* that built-in habitat is mastered - total adaptation reached in it once, in any experiment. One achievement per built-in habitat; its badge shows the habitat. |
+| **Cosmopolitan** | *player:* every built-in habitat is mastered. |
+| **Ontogeny** | *player:* the beginning is behind the player - every step of the opening is open, earned and not switched on ([15](15-the-game.md)). |
 | **Tree of Life** | *player:* every other achievement this build can award is unlocked. Once unlocked it stays, also when an update adds achievements. |
 
 Achievements of the player are checked while an experiment is on screen; one earned during a
@@ -102,9 +105,6 @@ fast-forward is announced when it ends.
 |---|---|---|
 | **Carrying Capacity** | The population first fills the habitat completely. | — |
 | **Living Fossil** | 1 000 total-adaptation generations in a row. | — |
-| **Cosmopolitan** | Total adaptation (100 % survival) reached in every built-in habitat. | career across experiments |
-| **One per built-in habitat** | That habitat is mastered ([15](15-the-game.md)); what "mastered" means is open. | habitat in the career |
-| **Ontogeny** | The beginning is behind the player: every step of the opening is open ([15](15-the-game.md)). Placeholder badge until its picture is drawn. | the opening steps |
 | **The Big Five** | Five extinctions in one experiment — and total adaptation afterwards. | — |
 
 ### Survival against the odds

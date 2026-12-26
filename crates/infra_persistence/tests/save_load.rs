@@ -214,10 +214,15 @@ fn the_binary_layout_is_pinned_to_the_save_format() {
         (2, [&[2, 0, 1, 19][..], b"2026-12-23T18:04:11", &[8, 0]].concat()),
         "the achievements layout changed: raise ACHIEVEMENTS_FORMAT and update these bytes"
     );
-    let career = Career { adapted: BTreeSet::from([1, 300]) };
+    let career = Career {
+        adapted: BTreeSet::from([1, 300]),
+        mastered: BTreeSet::from([HabitatId::TheWall]),
+        patience: true,
+        half_home: false,
+    };
     assert_eq!(
         (CAREER_FORMAT, postcard::to_allocvec(&career).expect("encode")),
-        (1, vec![2, 1, 172, 2]),
+        (2, vec![2, 1, 172, 2, 1, 2, 1, 0]),
         "the career layout changed: raise CAREER_FORMAT and update these bytes"
     );
 }

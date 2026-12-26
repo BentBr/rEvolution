@@ -79,8 +79,8 @@ fn card_width(cards: &[&Card]) -> f32 {
     let per_line: f32 = match cards.first().map(|card| &card.picture) {
         Some(Picture::None) => 2.0,
         Some(Picture::Habitat(_)) if cards.len() > 6 => 4.0,
-        // 25 badges in five lines of five fill a page without scrolling.
-        Some(Picture::Badge(_)) => 5.0,
+        // Six badges abreast: the seven habitats and the milestones, on a page that scrolls.
+        Some(Picture::Badge(_)) => 6.0,
         _ => 3.0,
     };
     GAP.mul_add(-(per_line - 1.0), PAGE_WIDTH) / per_line - 0.5
@@ -272,16 +272,23 @@ mod tests {
     use super::*;
 
     fn card(picture: Picture) -> Card {
-        Card { picture, title: String::new(), lines: Vec::new(), action: None, chosen: false }
+        Card {
+            standing: None,
+            picture,
+            title: String::new(),
+            lines: Vec::new(),
+            action: None,
+            chosen: false,
+        }
     }
 
     #[test]
-    fn cards_fill_their_lines_five_three_four_or_two_abreast() {
+    fn cards_fill_their_lines_six_three_four_or_two_abreast() {
         let badge = card(Picture::Badge(None));
-        let badges = vec![&badge; 23];
-        let five = card_width(&badges);
-        assert!(five.mul_add(5.0, GAP * 4.0) <= PAGE_WIDTH, "five badges fit a line: {five}");
-        assert!(five.mul_add(6.0, GAP * 5.0) > PAGE_WIDTH, "a sixth does not: {five}");
+        let badges = vec![&badge; 25];
+        let six = card_width(&badges);
+        assert!(six.mul_add(6.0, GAP * 5.0) <= PAGE_WIDTH, "six badges fit a line: {six}");
+        assert!(six.mul_add(7.0, GAP * 6.0) > PAGE_WIDTH, "a seventh does not: {six}");
         let three = GAP.mul_add(-2.0, PAGE_WIDTH) / 3.0 - 0.5;
         let save = card(Picture::None);
         let two = card_width(&[&save, &save, &save]);

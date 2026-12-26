@@ -194,6 +194,8 @@ pub(crate) enum Icon {
     Sound,
     Muted,
     Dice,
+    Locked,
+    Mastered,
 }
 
 impl Icon {
@@ -205,7 +207,7 @@ impl Icon {
             Self::Check => "icons/check.png",
             Self::Erase => "icons/erase.png",
             Self::Impediment => "icons/impediment.png",
-            Self::TarPit => "icons/warning.png",
+            Self::TarPit => "icons/tar_pit.png",
             Self::Language => "icons/language.png",
             Self::Move => "icons/move.png",
             Self::Nursery => "icons/nursery.png",
@@ -229,6 +231,8 @@ impl Icon {
             Self::Sound => "icons/sound.png",
             Self::Muted => "icons/muted.png",
             Self::Dice => "icons/dice.png",
+            Self::Locked => "icons/habitat_locked.png",
+            Self::Mastered => "icons/mastered.png",
         }
     }
 }

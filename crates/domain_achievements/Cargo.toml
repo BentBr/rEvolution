@@ -11,4 +11,5 @@ workspace = true
 
 [dependencies]
 domain_chronicle.workspace = true
+domain_habitat.workspace = true
 serde.workspace = true

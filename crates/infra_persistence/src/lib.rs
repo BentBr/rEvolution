@@ -24,6 +24,7 @@ use std::path::Path;
 pub use binary::BINARY;
 use domain_achievements::AchievementId;
 use domain_experiment::{Experiment, ExperimentConfig};
+use domain_habitat::HabitatId;
 use domain_simulation::Generation;
 pub use library::{Library, SavedHabitat, Unlocked, file_stem};
 use serde::{Deserialize, Serialize};
@@ -45,7 +46,7 @@ pub const SAVE_FORMAT: u32 = 6;
 /// appending one changes nothing here.
 pub const ACHIEVEMENTS_FORMAT: u32 = 2;
 /// Layout version of the career file: what the player did over all experiments.
-pub const CAREER_FORMAT: u32 = 1;
+pub const CAREER_FORMAT: u32 = 2;
 /// Layout version of the custom habitat files (JSON).
 pub const HABITAT_FORMAT: u32 = 1;
 /// Layout version of the settings file (JSON).
@@ -97,6 +98,12 @@ impl SaveGame {
 pub struct Career {
     /// The [`fingerprint`] of every experiment that reached total adaptation.
     pub adapted: BTreeSet<u64>,
+    /// The built-in habitats in which a full population got home completely.
+    pub mastered: BTreeSet<HabitatId>,
+    /// Whether an experiment of the player reached ten generations.
+    pub patience: bool,
+    /// Whether at least half of a full population survived a generation.
+    pub half_home: bool,
 }
 
 /// A number that stands for an experiment's seed and settings.

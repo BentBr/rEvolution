@@ -27,8 +27,10 @@ pub const RULES: &[Rule] = &[
     pure("domain_simulation", &["domain_math", "domain_prng", "domain_genetics", "domain_habitat"]),
     pure("domain_selection", &["domain_prng", "domain_genetics"]),
     pure("domain_chronicle", &["domain_math"]),
-    pure("domain_achievements", &["domain_chronicle"]),
+    // An achievement per built-in habitat: the achievements have to know the habitats.
+    pure("domain_achievements", &["domain_chronicle", "domain_habitat"]),
     pure("domain_census", &["domain_math", "domain_genetics"]),
+    pure("domain_opening", &["domain_habitat"]),
     pure("domain_ancestry", &["domain_genetics"]),
     pure("domain_i18n", &[]),
     pure(
@@ -66,6 +68,7 @@ pub const RULES: &[Rule] = &[
             "domain_chronicle",
             "domain_achievements",
             "domain_census",
+            "domain_opening",
             "domain_ancestry",
             "domain_experiment",
             "domain_i18n",

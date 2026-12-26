@@ -394,13 +394,22 @@ mod tests {
         let customs = [custom("My Bog")];
         let mut form = form();
         let mut seen = Vec::new();
-        for _ in 0..5 {
+        for _ in 0..8 {
             seen.push(form.value(Field::Habitat, Locale::En, &customs));
             form.adjust(Field::Habitat, Step::Up, customs.len());
         }
         assert_eq!(
             seen,
-            ["The Wall", "Chicane", "My Bog", "Open Plain", "The Mire"],
+            [
+                "The Wall",
+                "Chicane",
+                "The Island",
+                "The Maze",
+                "Tar Fields",
+                "My Bog",
+                "Open Plain",
+                "The Mire"
+            ],
             "presets, then custom, wrapping"
         );
         form.adjust(Field::Habitat, Step::Down, customs.len());
@@ -422,8 +431,7 @@ mod tests {
     fn a_custom_habitat_that_disappeared_falls_back_to_the_open_plain() {
         let customs = [custom("My Bog")];
         let mut form = form();
-        form.adjust(Field::Habitat, Step::Up, 1);
-        form.adjust(Field::Habitat, Step::Up, 1);
+        form.pick_habitat(HabitatId::ALL.len(), 1);
         assert_eq!(
             form.config(&[]).habitat,
             HabitatChoice::Preset(HabitatId::OpenPlain),

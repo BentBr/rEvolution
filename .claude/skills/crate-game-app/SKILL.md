@@ -182,3 +182,21 @@ docs - do not trust examples written for older versions.
 
 `scripts/coverage.sh` ignores `main.rs` and `plugins/` (system bodies cannot run headless).
 Everything else is measured - which is another reason logic belongs there.
+
+## The opening
+
+- `crates/game_app/src/shell/steps.rs`: `Shell::feats`, `step`, `shows(feature)`,
+  `reaches(screen)`, `habitat_open(index)`, `staged(config)` (what a started experiment
+  really is: seed `TIDEPOOL74` before the seed line opens, traits at 0 % before their step,
+  an open habitat) and `standing()` for the achievements.
+- `Shell::new` is a new player's shell; tests that are not about the opening use
+  `Shell::unlocked`. On the command line: `--unlocked`.
+- Rows are filtered where they are built (`rows.rs`: main menu, setup groups, pause menu,
+  `standing_card` for the picker); screens are refused in `moves.rs` (`open`).
+- The run: `playback::answers_at` (keys), `press::stage` (buttons hidden with
+  `Display::None`), `selection::select` (the inspector), `sidebar::opened` (genes, traits).
+- `session::note_progress` writes mastered habitats, ten generations and half-home into the
+  career; its test pins the first experiment's table.
+- Headless: `--from <FILE>` (founders of a save), `--mutation <R,S>`.
+- Not built yet: the callouts, the founders line in the setup, changing the habitat, the
+  question after an extinction, the preserve switch, the ten forms of the Evoly.

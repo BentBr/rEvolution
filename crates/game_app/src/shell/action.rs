@@ -69,6 +69,8 @@ pub(crate) enum UiAction {
     Sized(u32, u32),
     Dial(Dial, u8),
     Mute(Dial),
+    /// Switch the step-by-step opening of the game off, or on again.
+    OpenEverything,
     Quit,
     /// Show one of the addresses of the credits page in the browser.
     OpenLink(Link),

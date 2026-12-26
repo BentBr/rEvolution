@@ -65,7 +65,7 @@ pub(crate) fn plugin(app: &mut App) {
                 (theme::scale, theme::follow_language, display::apply, display::follow).chain(),
                 icon::set,
                 pointer::track,
-                (menu::clicks, press::press, controls::drag).chain(),
+                (press::stage, menu::clicks, press::press, controls::drag).chain(),
                 menu::keys,
                 creator::input,
                 (playback::controls, selection::select, selection::trace)

@@ -58,6 +58,7 @@ Full glossary with reasons: `docs/concept/02-glossary.md`.
 | `domain_chronicle` | records and measurements | `crate-domain-chronicle` |
 | `domain_achievements` | milestones | `crate-domain-achievements` |
 | `domain_census` | average and range of traits in a group | `crate-domain-census` |
+| `domain_opening` | what of the game is open, step by step | `crate-domain-opening` |
 | `domain_ancestry` | where an Evoly comes from: note, family tree | `crate-domain-ancestry` |
 | `domain_i18n` | every text, in ten languages | `crate-domain-i18n` |
 | `domain_experiment` | settings, the generation loop | `crate-domain-experiment` |

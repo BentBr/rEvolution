@@ -37,3 +37,6 @@ credits_licence_text = "Business Source License 1.1: gratuito para uso pessoal e
 credits_file = "Todos os créditos, com ligação e licença, estão no ficheiro CREDITS.md."
 settings_language = "Idioma"
 credits_music = "Música e sons"
+settings_game = "Jogo"
+open_everything = "Tudo aberto desde o início"
+open_everything_hint = "O jogo abre-se passo a passo, à medida que avanças. Liga isto para teres logo todos os habitats e todas as definições. A conquista da introdução continua a ganhar-se passo a passo."

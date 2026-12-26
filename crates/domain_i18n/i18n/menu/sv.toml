@@ -37,3 +37,6 @@ credits_licence_text = "Business Source License 1.1: fritt för personligt, icke
 credits_file = "Alla omnämnanden med länk och licens finns i filen CREDITS.md."
 settings_language = "Språk"
 credits_music = "Musik och ljud"
+settings_game = "Spel"
+open_everything = "Allt öppet från början"
+open_everything_hint = "Spelet öppnas steg för steg, allteftersom du kommer vidare. Slå på detta för att genast ha varje habitat och varje inställning. Prestationen för inledningen förtjänas ändå steg för steg."

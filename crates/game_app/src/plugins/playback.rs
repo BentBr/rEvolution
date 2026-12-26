@@ -6,6 +6,7 @@
 )]
 
 use bevy::prelude::*;
+use domain_opening::{Feature, Step as Opened};
 
 use crate::lab::{Lab, Playback, Speed};
 use crate::readout::Summary;
@@ -129,8 +130,32 @@ pub(crate) fn advance(lab: Option<ResMut<Lab>>, playback: Res<Playback>) {
     }
 }
 
-pub(crate) fn controls(keys: Res<ButtonInput<KeyCode>>, mut playback: ResMut<Playback>) {
-    let pressed: Vec<KeyCode> = keys.get_just_pressed().copied().collect();
+/// The part of the game a key of the run belongs to, if it is not there from the start.
+pub(crate) const fn opened_by(key: KeyCode) -> Option<Feature> {
+    match key {
+        KeyCode::Digit4 | KeyCode::Digit5 | KeyCode::Digit8 | KeyCode::Digit9 => {
+            Some(Feature::FastSpeeds)
+        }
+        KeyCode::Digit6 => Some(Feature::UntilAdapted),
+        KeyCode::Digit7 => Some(Feature::SkipGenerations),
+        _ => None,
+    }
+}
+
+/// Whether a key does anything at this `step` of the opening. While a number is being
+/// typed every key belongs to that number.
+pub(crate) fn answers_at(step: Opened, key: KeyCode, typing: bool) -> bool {
+    typing || opened_by(key).is_none_or(|feature| step.opens(feature))
+}
+
+pub(crate) fn controls(
+    keys: Res<ButtonInput<KeyCode>>,
+    shell: Res<Shell>,
+    mut playback: ResMut<Playback>,
+) {
+    let (step, typing) = (shell.step(), playback.entry.is_some());
+    let pressed: Vec<KeyCode> =
+        keys.get_just_pressed().copied().filter(|key| answers_at(step, *key, typing)).collect();
     let next = after_keys(*playback, &pressed);
     if next != *playback {
         *playback = next;
@@ -328,7 +353,7 @@ mod tests {
             habitat: domain_habitat::HabitatId::OpenPlain.into(),
             ..domain_experiment::ExperimentConfig::default()
         };
-        let mut shell = Shell::new(domain_i18n::Locale::En, &config);
+        let mut shell = Shell::unlocked(domain_i18n::Locale::En, &config);
         shell.screen = Screen::Lab;
         let mut world = World::new();
         world.insert_resource(shell);
@@ -401,5 +426,22 @@ mod tests {
             Playback::default(),
             "ignored"
         );
+    }
+
+    #[test]
+    fn a_key_answers_once_its_step_is_reached_and_always_while_a_number_is_typed() {
+        let at = |step: Opened, key: KeyCode| answers_at(step, key, false);
+        for key in [KeyCode::Space, KeyCode::Digit1, KeyCode::Digit2, KeyCode::Digit3] {
+            assert!(at(Opened::Start, key), "{key:?} is there from the start");
+        }
+        for key in [KeyCode::Digit4, KeyCode::Digit5, KeyCode::Digit8, KeyCode::Digit9] {
+            assert!(!at(Opened::Genes, key), "{key:?}: no faster than 5x before its step");
+            assert!(at(Opened::Time, key), "{key:?}: from then on");
+        }
+        assert!(!at(Opened::Genes, KeyCode::Digit7), "no skipping yet");
+        assert!(at(Opened::Time, KeyCode::Digit7), "skipping comes with the speeds");
+        assert!(!at(Opened::Saves, KeyCode::Digit6), "until all survive: not yet");
+        assert!(at(Opened::Habitats, KeyCode::Digit6), "with the other habitats");
+        assert!(answers_at(Opened::Time, KeyCode::Digit6, true), "a 6 typed into a number");
     }
 }

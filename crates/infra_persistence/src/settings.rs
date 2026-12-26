@@ -61,6 +61,8 @@ pub struct Settings {
     pub overall: Level,
     pub music: Level,
     pub effects: Level,
+    /// The player does not want the game to open step by step: everything is there.
+    pub everything_open: bool,
 }
 
 impl Default for Settings {
@@ -73,6 +75,7 @@ impl Default for Settings {
             overall: Level::of(80),
             music: Level::of(60),
             effects: Level::of(70),
+            everything_open: false,
         }
     }
 }

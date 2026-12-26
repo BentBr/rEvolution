@@ -6,6 +6,7 @@ use domain_experiment::TICKS_PER_SECOND;
 use domain_genetics::Genome;
 use domain_i18n::{Locale, Msg};
 use domain_math::{Vec2, ratio};
+use domain_opening::{Feature, Step};
 
 use crate::lab::Lab;
 use crate::lineage;
@@ -267,6 +268,21 @@ pub(crate) fn sidebar(lab: &Lab, locale: Locale) -> Sidebar {
     }
 }
 
+/// `sidebar` as far as the game has opened at `step`: before an Evoly can be looked
+/// into there are no genes and no word about clicking one, and before the temperament
+/// counts there are no traits. What is left is how the generations went.
+pub(crate) fn opened(sidebar: Sidebar, step: Step) -> Sidebar {
+    let inspector = step.opens(Feature::Inspector);
+    let temperament = step.opens(Feature::Traits);
+    Sidebar {
+        genes: if inspector { sidebar.genes } else { Vec::new() },
+        family: if inspector { sidebar.family } else { Vec::new() },
+        legend: sidebar.legend.filter(|_| inspector),
+        traits: if temperament { sidebar.traits } else { Vec::new() },
+        ..sidebar
+    }
+}
+
 /// A value from 0 to 1 with two decimals, as the trait rows show it.
 pub(crate) fn shown(value: f32) -> String {
     number(value)
@@ -464,5 +480,21 @@ mod tests {
         assert!(ancestor.family[0].starts_with("ancestor 1 of "), "which: {:?}", ancestor.family);
         assert!(!ancestor.genes.is_empty(), "its genome is shown");
         assert!(ancestor.genes.iter().all(|gene| !gene.active), "none of its genes steers");
+    }
+
+    #[test]
+    fn the_sidebar_grows_with_the_opening() {
+        let lab = Lab::new(1, ExperimentConfig::default());
+        let full = sidebar(&lab, Locale::En);
+        assert!(!full.genes.is_empty() && !full.traits.is_empty(), "the whole sidebar has both");
+        let first = opened(full.clone(), Step::Start);
+        assert!(first.genes.is_empty() && first.traits.is_empty(), "neither at the start");
+        assert!(first.family.is_empty(), "and no word about clicking an Evoly");
+        assert_eq!(first.lines, full.lines, "how the generations went is always there");
+        let looking = opened(full.clone(), Step::Genes);
+        assert_eq!(looking.genes, full.genes, "genes with the inspector");
+        assert_eq!(looking.family, full.family, "and how to use it");
+        assert!(looking.traits.is_empty(), "the temperament waits for the last step");
+        assert_eq!(opened(full.clone(), Step::LAST), full, "in the end everything");
     }
 }

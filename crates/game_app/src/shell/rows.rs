@@ -1,12 +1,12 @@
 //! What each screen shows: a list of rows the UI draws without knowing what they mean.
 
 use domain_achievements::AchievementId;
-use domain_habitat::{Habitat, HabitatId};
 use domain_i18n::{Msg, size};
+use domain_opening::Feature;
 use infra_persistence::GAME_VERSION;
 
-use super::field::preset_name;
 use super::panel::{Card, Layout, Panel, Picture, Row};
+use super::steps::feature_of;
 use super::{Field, Screen, Shell, Step, Tool, UiAction, flaw_text};
 
 /// How many saved experiments the load screen lists.
@@ -31,16 +31,6 @@ pub(crate) const GROUPS: [(Msg, &[Field]); 6] = [
     (Msg::GroupTraits, &Field::IMPACTS),
 ];
 
-/// What a built-in habitat asks of its Evolies, in one line.
-const fn preset_take(id: HabitatId) -> Msg {
-    match id {
-        HabitatId::OpenPlain => Msg::HabitatOpenPlainTake,
-        HabitatId::TheMire => Msg::HabitatTheMireTake,
-        HabitatId::TheWall => Msg::HabitatTheWallTake,
-        HabitatId::Chicane => Msg::HabitatChicaneTake,
-    }
-}
-
 impl Shell {
     pub(super) fn label(&self, msg: Msg) -> String {
         msg.text(self.locale).to_owned()
@@ -55,26 +45,32 @@ impl Shell {
     }
 
     fn main_menu(&self) -> Vec<Row> {
-        vec![
-            Row::Title(self.label(Msg::Title)),
-            Row::Text(self.label(Msg::Tagline)),
-            self.button(Msg::NewExperiment, UiAction::Open(Screen::Setup)),
-            self.button(Msg::LoadExperiment, UiAction::Open(Screen::Load)),
-            self.button(Msg::HabitatCreator, UiAction::Open(Screen::Creator)),
-            Row::Button(
-                // How many are unlocked, of how many there are.
-                format!(
-                    "{}  {}/{}",
-                    self.label(Msg::Achievements),
-                    self.achievements.len(),
-                    AchievementId::ALL.len()
-                ),
-                UiAction::Open(Screen::Achievements),
-            ),
-            self.button(Msg::Settings, UiAction::Open(Screen::Settings)),
-            self.button(Msg::Quit, UiAction::Quit),
-            Row::Text(Msg::Version.with(self.locale, &[GAME_VERSION])),
-        ]
+        // How many achievements are unlocked, of how many there are.
+        let achievements = format!(
+            "{}  {}/{}",
+            self.label(Msg::Achievements),
+            self.achievements.len(),
+            AchievementId::ALL.len()
+        );
+        // An entry is there once the player has got as far as what it leads to.
+        let entries = [
+            (Screen::Setup, self.label(Msg::NewExperiment)),
+            (Screen::Load, self.label(Msg::LoadExperiment)),
+            (Screen::Creator, self.label(Msg::HabitatCreator)),
+            (Screen::Achievements, achievements),
+            (Screen::Settings, self.label(Msg::Settings)),
+        ];
+        let mut rows =
+            vec![Row::Title(self.label(Msg::Title)), Row::Text(self.label(Msg::Tagline))];
+        rows.extend(
+            entries
+                .into_iter()
+                .filter(|(screen, _)| self.reaches(*screen))
+                .map(|(screen, label)| Row::Button(label, UiAction::Open(screen))),
+        );
+        rows.push(self.button(Msg::Quit, UiAction::Quit));
+        rows.push(Row::Text(Msg::Version.with(self.locale, &[GAME_VERSION])));
+        rows
     }
 
     fn stepper(&self, field: Field) -> Row {
@@ -99,49 +95,46 @@ impl Shell {
         }
     }
 
-    /// Every habitat an experiment can run in: the built-in ones, then the saved ones,
-    /// each with its name, what it asks of the Evolies, and the habitat itself.
-    fn habitats(&self) -> Vec<(String, String, Habitat)> {
-        let presets = HabitatId::ALL
-            .into_iter()
-            .map(|id| (self.label(preset_name(id)), self.label(preset_take(id)), id.build()));
-        let customs = self.customs.iter().take(MAX_LISTED_SAVES).map(|saved| {
-            // What its maker wrote about it, or that it is the player's own.
-            let about = if saved.description.is_empty() {
-                self.label(Msg::HabitatOwn)
-            } else {
-                saved.description.clone()
-            };
-            (saved.name.clone(), about, saved.habitat.clone())
-        });
-        presets.chain(customs).collect()
-    }
-
     /// The chosen habitat as a picture (a click shows them all), then every setting
     /// under its heading.
     fn setup(&self) -> Vec<Row> {
         let mut rows = vec![Row::Title(self.label(Msg::SetupTitle))];
-        if let Some((_, take, habitat)) = self.habitats().into_iter().nth(self.form.habitat_index())
+        if let Some((name, take, habitat)) =
+            self.habitats().into_iter().nth(self.form.habitat_index())
         {
+            // While there is one habitat only, its picture leads nowhere and says its name.
+            let choice = self.shows(Feature::HabitatChoice);
             rows.push(Row::Card(Card {
                 picture: Picture::Habitat(Box::new(habitat)),
-                title: self.label(Msg::SeeAllHabitats),
+                title: if choice { self.label(Msg::SeeAllHabitats) } else { name },
                 lines: Vec::new(),
-                action: Some(UiAction::Open(Screen::HabitatPicker)),
+                action: choice.then_some(UiAction::Open(Screen::HabitatPicker)),
                 chosen: false,
+                standing: None,
             }));
             // The habitat, its name, what it asks for - and only then how to set things.
-            rows.push(self.stepper(Field::Habitat));
+            if choice {
+                rows.push(self.stepper(Field::Habitat));
+            }
             rows.push(Row::Text(take));
         }
+        let shown = |field: &&Field| self.shows(feature_of(**field));
         // What the habitat is, how values are set, a code for all of them: three things.
-        rows.push(Row::Rule);
-        rows.push(Row::Text(self.label(Msg::SetupTypeHint)));
-        rows.push(Row::Rule);
-        rows.push(self.code_entry());
+        if GROUPS.iter().any(|(_, fields)| fields.iter().any(|field| shown(&field))) {
+            rows.push(Row::Rule);
+            rows.push(Row::Text(self.label(Msg::SetupTypeHint)));
+        }
+        if self.shows(Feature::SettingsCode) {
+            rows.push(Row::Rule);
+            rows.push(self.code_entry());
+        }
         for (heading, fields) in GROUPS {
+            // A group is there with the first of its lines that is open.
+            if !fields.iter().any(|field| shown(&field)) {
+                continue;
+            }
             rows.push(Row::Group(self.label(heading)));
-            for field in fields {
+            for field in fields.iter().filter(shown) {
                 // A line with a switch shows the switch, and itself while that is on.
                 let on = field.switch().is_none_or(|switch| {
                     let on = self.form.is_on(switch);
@@ -180,6 +173,7 @@ impl Shell {
                     ],
                     action: Some(UiAction::Load(index)),
                     chosen: false,
+                    standing: None,
                 })
             },
         ));
@@ -188,54 +182,20 @@ impl Shell {
         rows
     }
 
-    /// Every habitat as a picture; `chosen` is marked, a click does `action(index)`.
-    fn habitat_cards(&self, chosen: Option<usize>, action: fn(usize) -> UiAction) -> Vec<Row> {
-        self.habitats()
-            .into_iter()
-            .enumerate()
-            .map(|(index, (name, take, habitat))| {
-                Row::Card(Card {
-                    picture: Picture::Habitat(Box::new(habitat)),
-                    title: name,
-                    lines: vec![take],
-                    action: Some(action(index)),
-                    chosen: chosen == Some(index),
-                })
-            })
-            .collect()
-    }
-
-    /// Every habitat an experiment can run in. The one chosen in the form is marked.
-    fn habitat_picker(&self) -> Vec<Row> {
-        let mut rows = vec![Row::Title(self.label(Msg::HabitatPickTitle))];
-        rows.extend(self.habitat_cards(Some(self.form.habitat_index()), UiAction::PickHabitat));
-        rows.push(self.back());
-        rows
-    }
-
-    /// Everything the creator can open: the built-in habitats, then the saved ones.
-    fn habitat_list(&self) -> Vec<Row> {
-        let mut rows = vec![Row::Title(self.label(Msg::CreatorLoad))];
-        let cards = self.habitat_cards(None, UiAction::LoadHabitat);
-        rows.extend(cards.into_iter().enumerate().map(|(index, row)| match row {
-            // Built-in habitats cannot be overwritten: the list says which they are.
-            Row::Card(card) if index < HabitatId::ALL.len() => {
-                Row::Card(Card { title: Msg::BuiltIn.with(self.locale, &[&card.title]), ..card })
-            }
-            other => other,
-        }));
-        rows.push(self.back());
-        rows
-    }
-
     fn pause(&self) -> Vec<Row> {
-        vec![
+        [
             Row::Title(self.label(Msg::PausedTitle)),
             self.button(Msg::Resume, UiAction::Open(Screen::Lab)),
             self.button(Msg::SaveExperiment, UiAction::Open(Screen::SaveDialog)),
             self.button(Msg::ExperimentSettings, UiAction::Open(Screen::ExperimentSettings)),
             self.button(Msg::MainMenu, UiAction::Open(Screen::MainMenu)),
         ]
+        .into_iter()
+        .filter(|row| match row {
+            Row::Button(_, UiAction::Open(screen)) => self.reaches(*screen),
+            _ => true,
+        })
+        .collect()
     }
 
     fn creator(&self) -> Vec<Row> {
@@ -296,6 +256,7 @@ mod tests {
     use std::path::PathBuf;
 
     use domain_experiment::ExperimentConfig;
+    use domain_habitat::HabitatId;
     use domain_i18n::Locale;
     use infra_persistence::SaveSummary;
 
@@ -303,7 +264,7 @@ mod tests {
     use super::*;
 
     fn shell(screen: Screen) -> Shell {
-        let mut shell = Shell::new(Locale::En, &ExperimentConfig::default());
+        let mut shell = Shell::unlocked(Locale::En, &ExperimentConfig::default());
         shell.screen = screen;
         shell
     }
@@ -335,7 +296,7 @@ mod tests {
                 "New experiment",
                 "Load experiment",
                 "Habitat creator",
-                "Achievements  0/23",
+                "Achievements  0/32",
                 "Settings",
                 "Quit"
             ],
@@ -354,7 +315,7 @@ mod tests {
                 "Neues Experiment",
                 "Experiment laden",
                 "Habitat-Editor",
-                "Erfolge  0/23",
+                "Erfolge  0/32",
                 "Einstellungen",
                 "Beenden"
             ],
@@ -476,6 +437,7 @@ mod tests {
                 lines: vec!["42 generations".to_owned(), "v0.1.0, 18.6 kB".to_owned()],
                 action: Some(UiAction::Load(0)),
                 chosen: false,
+                standing: None,
             })),
             "name, progress, version, size on disk; a click loads entry 0: {:?}",
             panel.rows
@@ -552,18 +514,21 @@ mod tests {
                 "The Mire (built-in)",
                 "The Wall (built-in)",
                 "Chicane (built-in)",
+                "The Island (built-in)",
+                "The Maze (built-in)",
+                "Tar Fields (built-in)",
                 "Bog",
             ],
             "built-in habitats are marked, saved ones carry their name"
         );
         assert_eq!(buttons(&panel), ["Back"], "and a way back");
         assert_eq!(
-            cards[4].action,
-            Some(UiAction::LoadHabitat(4)),
-            "the saved habitat follows the four built-in ones"
+            cards[7].action,
+            Some(UiAction::LoadHabitat(7)),
+            "the saved habitat follows the seven built-in ones"
         );
         assert_eq!(
-            cards[4].picture,
+            cards[7].picture,
             Picture::Habitat(Box::new(HabitatId::TheMire.build())),
             "each is shown as a picture of itself"
         );
@@ -682,7 +647,7 @@ mod tests {
             description: String::new(),
             habitat: HabitatId::TheMire.build(),
         }];
-        shell.form.pick_habitat(4, 1);
+        shell.form.pick_habitat(7, 1);
         let pictures: Vec<Card> = shell
             .panel()
             .rows
@@ -692,11 +657,24 @@ mod tests {
         let captions: Vec<&str> = pictures.iter().map(|card| card.title.as_str()).collect();
         assert_eq!(
             captions,
-            ["Open Plain", "The Mire", "The Wall", "Chicane", "Bog"],
+            [
+                "Open Plain",
+                "The Mire",
+                "The Wall",
+                "Chicane",
+                "The Island",
+                "The Maze",
+                "Tar Fields",
+                "Bog"
+            ],
             "the built-in habitats, then the saved ones"
         );
         let chosen: Vec<bool> = pictures.iter().map(|card| card.chosen).collect();
-        assert_eq!(chosen, [false, false, false, false, true], "the chosen one is marked");
+        assert_eq!(
+            chosen,
+            [false, false, false, false, false, false, false, true],
+            "the chosen one"
+        );
         for (index, card) in pictures.iter().enumerate() {
             assert_eq!(
                 card.action,
@@ -708,9 +686,11 @@ mod tests {
         let wall = Picture::Habitat(Box::new(HabitatId::TheWall.build()));
         assert_eq!(pictures[2].picture, wall, "the picture is of that habitat");
         let bog = Picture::Habitat(Box::new(HabitatId::TheMire.build()));
-        assert_eq!(pictures[4].picture, bog, "also for a saved one");
-        assert_eq!(pictures[4].lines, ["Your own habitat"], "a saved one is marked as yours");
-        assert!(pictures[2].lines[0].contains("two motor genes"), "what the Wall asks for");
+        assert_eq!(pictures[7].picture, bog, "also for a saved one");
+        assert_eq!(pictures[7].lines, ["Your own habitat"], "a saved one is marked as yours");
+        assert_eq!(pictures[2].lines[0], "Level: Moderate", "how hard the Wall is");
+        assert!(pictures[2].lines[1].contains("two motor genes"), "what the Wall asks for");
+        assert_eq!(pictures[7].standing, None, "a habitat of one's own has no level");
         assert_eq!(buttons(&shell.panel()), ["Back"], "and a way back");
     }
 
@@ -730,9 +710,9 @@ mod tests {
             .into_iter()
             .filter_map(|row| if let Row::Card(card) = row { Some(card.lines) } else { None })
             .collect();
-        assert_eq!(lines[4], ["Wade or walk around."], "what its maker wrote");
-        assert_eq!(lines[5], ["Your own habitat"], "or, without a text, that it is the player's");
-        shell.form.pick_habitat(4, 2);
+        assert_eq!(lines[7], ["Wade or walk around."], "what its maker wrote");
+        assert_eq!(lines[8], ["Your own habitat"], "or, without a text, that it is the player's");
+        shell.form.pick_habitat(7, 2);
         shell.screen = Screen::Setup;
         assert!(
             shell.panel().rows.contains(&Row::Text("Wade or walk around.".to_owned())),

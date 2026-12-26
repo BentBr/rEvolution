@@ -8,11 +8,12 @@
 use std::collections::BTreeSet;
 
 use domain_chronicle::{Chronicle, GenerationRecord};
+use domain_habitat::HabitatId;
 
 use crate::{
     AchievementId, EXPLOSION_EXPERIMENTS, GREAT_DYING_DEATHS, HECATOMB_DEATHS, LONG_TERM_SECONDS,
-    LONGEST_GENOME, MEGADEATH_DEATHS, Player, RADIATION_EXPERIMENTS, STASIS_GENERATIONS, earned,
-    earned_by_player,
+    LONGEST_GENOME, MEGADEATH_DEATHS, Mastered, Player, RADIATION_EXPERIMENTS, STASIS_GENERATIONS,
+    earned, earned_by_player,
 };
 
 /// The shortest way to an achievement.
@@ -36,7 +37,7 @@ const HALF: (u32, u32, u32, u32) = (100, 50, 0, GENOME);
 /// How `id` is earned. No catch-all arm: every achievement signs this.
 pub(crate) fn witness(id: AchievementId) -> Witness {
     let player = |habitats, adapted, unpaused_seconds| {
-        Witness::Player(Player { habitats, adapted, unpaused_seconds })
+        Witness::Player(Player { habitats, adapted, unpaused_seconds, ..Player::default() })
     };
     let deaths = |wanted: u64| {
         // A thousand die in each generation, and somebody lives: no other rule is met.
@@ -78,6 +79,13 @@ pub(crate) fn witness(id: AchievementId) -> Witness {
         AchievementId::CambrianExplosion => player(0, EXPLOSION_EXPERIMENTS, 0),
         AchievementId::LongTermExperiment => player(0, 0, LONG_TERM_SECONDS),
         AchievementId::TreeOfLife => Witness::AllOthers,
+        AchievementId::Mastered(habitat) => {
+            Witness::Player(Player { mastered: Mastered::of([habitat]), ..Player::default() })
+        }
+        AchievementId::Cosmopolitan => {
+            Witness::Player(Player { mastered: Mastered::of(HabitatId::ALL), ..Player::default() })
+        }
+        AchievementId::Ontogeny => Witness::Player(Player { opened: true, ..Player::default() }),
     }
 }
 
@@ -123,10 +131,15 @@ fn holds(id: AchievementId) -> (bool, bool) {
             (run(times), run(times.saturating_sub(1)))
         }
         Witness::Player(player) => {
+            // One habitat fewer, one experiment fewer, one second less, the opening not done.
             let less = Player {
                 habitats: player.habitats.saturating_sub(1),
                 adapted: player.adapted.saturating_sub(1),
                 unpaused_seconds: player.unpaused_seconds.saturating_sub(1),
+                mastered: Mastered::of(
+                    HabitatId::ALL.into_iter().filter(|known| player.mastered.has(*known)).skip(1),
+                ),
+                opened: false,
             };
             (
                 earned_by_player(&player, &nothing).contains(&id),

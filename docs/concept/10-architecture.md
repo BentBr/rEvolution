@@ -14,6 +14,7 @@ domain_experiment   consecutive generations of one population         ┐
 domain_simulation   one generation, tick by tick                      │
 domain_selection    survivors → next generation                       │ pure:
 domain_census       average and range of traits in a group            │
+domain_opening      what of the game is open, step by step            │
 domain_ancestry     where an Evoly comes from: note, family tree      │
 domain_i18n         every text, in ten languages                      │
 domain_achievements unlock rules                                      │ no engine,
@@ -131,6 +132,7 @@ Windows runners — Windows especially, since that build is otherwise only check
 | who reproduces and how much | `domain_selection` |
 | something to record or measure | `domain_chronicle` |
 | a summary of a group of genomes | `domain_census` |
+| a part of the game that opens later | `domain_opening` |
 | something to remember about descent | `domain_ancestry` |
 | a text the player reads | `domain_i18n` |
 | a milestone | `domain_achievements` |

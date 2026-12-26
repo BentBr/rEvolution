@@ -226,7 +226,7 @@ mod tests {
     }
 
     fn setup() -> Shell {
-        let mut shell = Shell::new(Locale::En, &ExperimentConfig::default());
+        let mut shell = Shell::unlocked(Locale::En, &ExperimentConfig::default());
         shell.screen = Screen::Setup;
         shell
     }
@@ -360,7 +360,7 @@ mod tests {
 
     #[test]
     fn a_switch_only_answers_on_the_setup_form() {
-        let mut shell = Shell::new(Locale::En, &ExperimentConfig::default());
+        let mut shell = Shell::unlocked(Locale::En, &ExperimentConfig::default());
         shell.apply(UiAction::Toggle(Switch::Deletion));
         assert!(!shell.form.is_on(Switch::Deletion), "not from the main menu");
     }

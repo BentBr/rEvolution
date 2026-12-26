@@ -1,7 +1,7 @@
 //! What a screen is made of: rows the UI draws without knowing what they mean.
 
 use domain_achievements::AchievementId;
-use domain_habitat::Habitat;
+use domain_habitat::{Habitat, Level};
 use domain_i18n::Locale;
 
 use super::UiAction;
@@ -17,6 +17,16 @@ pub(crate) enum Picture {
     Badge(Option<AchievementId>),
 }
 
+/// Whether a built-in habitat can be chosen by this player.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Access {
+    /// A habitat of the level below has to be mastered first.
+    Locked,
+    Open,
+    /// A full population got home completely here.
+    Mastered,
+}
+
 /// A picture with a title and a few lines. Cards that follow each other are laid out
 /// side by side.
 #[derive(Debug, Clone, PartialEq)]
@@ -28,6 +38,8 @@ pub(crate) struct Card {
     pub(crate) action: Option<UiAction>,
     /// Whether this is the one currently chosen.
     pub(crate) chosen: bool,
+    /// For a built-in habitat in the picker: how hard it is and how the player stands.
+    pub(crate) standing: Option<(Level, Access)>,
 }
 
 /// One line of a menu.

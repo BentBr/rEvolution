@@ -59,3 +59,20 @@ Concept: `docs/concept/04-generation.md`.
 3. `every_built_in_habitat_can_be_adapted_to` in `crates/domain_experiment/tests/evolution.rs`
    must still pass - a habitat nothing can adapt to is a bug, not a challenge.
 4. Document it in `docs/concept/04-generation.md` and the ladder in `docs/concept/08-goals.md`.
+
+## Levels and the built-in habitats
+
+`crates/domain_habitat/src/presets.rs`: `HabitatId` has seven variants (Open Plain, The Mire,
+The Wall, Chicane, The Island, The Maze, Tar Fields) and `HabitatId::level()` files each
+under a `Level` (Easy to Ultra; `Level::below()`). A level opens when a habitat of the level
+below is mastered (`domain_opening`).
+
+- `HabitatId` is stored by position in saves, the career and the achievements: append new
+  variants at the end, never reorder.
+- A new built-in habitat needs: its level, name and slug here; its name and one-line text in
+  `domain_i18n` (ten languages); the arms in `crates/game_app/src/shell/field.rs` and
+  `crates/game_app/src/shell/rows.rs`; a badge and the arm in
+  `crates/game_app/src/plugins/cards.rs`; and its proof in
+  `crates/game_app/src/reachable.rs` (`mastery`): a real experiment that masters it.
+- A habitat without a first survivor cannot be learnt: the cull has nothing to select. The
+  Maze is the Chicane plus one wall for that reason. Measure before filing a habitat.

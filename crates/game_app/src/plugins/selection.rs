@@ -6,11 +6,13 @@
 )]
 
 use bevy::prelude::*;
+use domain_opening::Feature;
 
 use super::pointer::Pointer;
 use super::stage::to_world;
 use super::view::{OnScreen, SelectionRing, Z_EVOLY};
 use crate::lab::Lab;
+use crate::shell::Shell;
 
 /// How close to an Evoly a click has to be to select it, in habitat units.
 const PICK_REACH: f32 = 16.0;
@@ -35,9 +37,11 @@ pub(crate) fn mark_selected(
 pub(crate) fn select(
     mouse: Res<ButtonInput<MouseButton>>,
     pointer: Res<Pointer>,
+    shell: Res<Shell>,
     lab: Option<ResMut<Lab>>,
 ) {
     if let Some(mut lab) = lab
+        && shell.shows(Feature::Inspector)
         && mouse.just_pressed(MouseButton::Left)
         && !pointer.over_ui
         && let Some(point) = pointer.habitat

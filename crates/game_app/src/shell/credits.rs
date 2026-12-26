@@ -109,7 +109,7 @@ mod tests {
 
     #[test]
     fn the_credits_screen_names_every_section_and_goes_back_to_the_settings() {
-        let mut shell = Shell::new(Locale::En, &ExperimentConfig::default());
+        let mut shell = Shell::unlocked(Locale::En, &ExperimentConfig::default());
         shell.screen = Screen::Credits;
         let rows = shell.panel().rows;
         for (section, names) in CREDITS {
@@ -200,7 +200,7 @@ mod tests {
 
     #[test]
     fn the_credits_link_to_the_repository_both_files_and_the_maker() {
-        let mut shell = Shell::new(Locale::En, &ExperimentConfig::default());
+        let mut shell = Shell::unlocked(Locale::En, &ExperimentConfig::default());
         shell.screen = Screen::Credits;
         let rows = shell.panel().rows;
         for (text, link, address) in [

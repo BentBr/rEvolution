@@ -53,7 +53,7 @@ define headless runs:
 
 | Flag | Meaning | Default |
 |---|---|---|
-| `--habitat <name>` | `open-plain`, `the-mire`, `the-wall`, `chicane` | `the-wall` |
+| `--habitat <name>` | `open-plain`, `the-mire`, `the-wall`, `chicane`, `the-island`, `the-maze`, `tar-fields` | `the-wall` |
 | `--seed <seed>` | up to 10 letters and digits; the same seed replays the same evolution | `0000000001` |
 | `--loci <n>` | motor genes per Evoly (degrees of freedom), 1–100 | `4` |
 | `--lifespan <secs>` | length of one generation | `20` |
@@ -63,6 +63,9 @@ define headless runs:
 | `--headless <n>` | simulate *n* generations without a window and print the chronicle | — |
 | `--until-adapted` | with `--headless`: stop as soon as every Evoly survives; *n* is the limit | off |
 | `--save <file>` | with `--headless`: write the experiment as a save the game can load | — |
+| `--from <file>` | with `--headless`: found the experiment with the population of that save instead of random genomes | — |
+| `--mutation <r,s>` | mutation rate and mutation step, each 0–100 % | `10,5` |
+| `--unlocked` | in the window: everything is open for this start (the game otherwise opens step by step) | off |
 | `--locale <code>` | `en`, `de`, `fr`, `es`, `it`, `pt`, `nl`, `sv`, `pl` or `uk` | as chosen in the menu |
 | `--data-dir <dir>` | folder for saves, habitats, settings and achievements | see below |
 | `--start <screen>` | open on `menu`, `setup`, `load`, `lab`, `creator`, `habitats` or `achievements` | `menu` |
@@ -130,7 +133,7 @@ crates/
   domain_math  domain_prng  domain_genetics  domain_habitat      pure rules of the game:
   domain_simulation  domain_selection  domain_chronicle          no engine, no I/O,
   domain_achievements  domain_census  domain_experiment          deterministic
-  domain_ancestry
+  domain_ancestry  domain_opening
   domain_i18n                                                    texts, ten languages   
   infra_persistence                                              saves, habitats, settings
   game_app                                                       Bevy window, menus, HUD, CLI

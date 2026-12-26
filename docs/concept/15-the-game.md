@@ -20,7 +20,7 @@ adds one thing to see or to set, and says why.
 
 | Rule | Status |
 |---|---|
-| **Founding from a save.** A new experiment can take its founders from a saved experiment instead of random genomes: the population of that save as it stands. Setup gets a line "Founders: random / from a saved experiment". | [planned M7] |
+| **Founding from a save.** A new experiment can take its founders from a saved experiment instead of random genomes: the population of that save as it stands. Setup gets a line "Founders: random / from a saved experiment". | the founders [built] (`Experiment::founded_by`; headless: `--from <FILE>`), the line in the setup [planned M7] |
 | **Changing the habitat of a running experiment.** Between two generations the player can move the population to another unlocked habitat. The chronicle goes on and notes the move; survival is measured per stay. | [planned M7] |
 | **Extinction** recolonises with random founders, as today - or the player loads a save and goes on from there. | recolonise [built], the offer to load [planned M7] |
 | **Same seed, same history** still holds: a history is seed + settings + founders + the list of moves (generation, habitat). A founding population is part of the save. | [planned M7] |
@@ -50,14 +50,40 @@ card - and, like custom habitats since this change, a short description.
 | Easy | The Mire | take the fast lane, or be patient | [built] |
 | Moderate | The Wall | one detour: two motor genes in the right order | [built] |
 | Medium | Chicane | a weave: north, then south | [built] |
-| Medium | The Island | a free-standing refuge: stop in time | [planned M7] |
-| Hard | The Maze | several turns and a dead end that looks promising | [planned M7] |
-| Hard | Tar Fields | a path between tar pits: precision, and vitality | [planned M7] |
+| Medium | The Island | a free-standing refuge: stop in time | [built] |
+| Hard | The Maze | the Chicane with a third wall before the refuge: made for Evolies that know the Chicane | [built] |
+| Hard | Tar Fields | around two fields of tar, south and then north: precision | [built] |
 | Very hard | The Gauntlet | long and narrow: energy runs out unless the Evolies rest or feed | [planned M7] |
 | Ultra | The Labyrinth | more turns than random founders ever find | [planned M7] |
 
-- **Unlocking.** A complexity opens when one habitat of the complexity below is *mastered*:
-  total adaptation reached there once.
+- **Levels [built].** `domain_habitat::Level`; a habitat's card in the picker shows the
+  level's picture and name, a medal once it is mastered, and a padlock with what opens it
+  while it is locked.
+- **Unlocking [built].** A complexity opens when one habitat of the complexity below is
+  *mastered*: total adaptation reached there once. The career remembers the mastered
+  habitats (`career.revo`, format 2).
+- **Every built-in habitat is proven masterable [built].** A test runs a real experiment
+  per habitat until every Evoly of a full population survives (`crates/game_app/src/reachable.rs`,
+  `mastery`; no catch-all arm, so a new habitat needs its proof). The seeds are chosen, the
+  rules are not bent. Temperament at 0 % throughout, as it is before step 8:
+
+  | Habitat | Seed | Mutation (rate, step) | Founders | Mastered within |
+  |---|---|---|---|---|
+  | Open Plain | `TIDEPOOL74` | 10 %, 5 % | random | 40 generations |
+  | The Mire, The Wall | `C3` | 10 %, 5 % | random | 25 |
+  | Chicane | `B2` | 10 %, 5 % | random | 80 |
+  | The Island | `A1` | 3 %, 1 % | random | 10 |
+  | Tar Fields | `A1` | 2 %, 2 % | random | 60 |
+  | The Maze | `A1` | 3 %, 1 % | the Evolies of the Chicane run above | 150 |
+
+- **Findings from filing them (2026-12-26).** With the usual mutation (10 %, 5 %) The
+  Island and Tar Fields stay at 55 to 90 % for thousands of generations: what was learnt
+  does not last. They are mastered once children differ less - which is what step 6 hands
+  the player. The first Maze (three walls of its own and a dead end) had no survivor at
+  all in 400 generations, whatever the genome length: without a first survivor the cull
+  has nothing to select. It was redrawn as the Chicane plus one wall, so that a lineage
+  from the Chicane gets as far as the last turn; random founders still practically never
+  master it.
 - **The hardest ones need an ancestry.** For Very hard and Ultra the claim is that random
   founders practically never get anybody home, while a lineage raised on an easier habitat
   does. That is a claim about the simulation, so it is **to be shown by tests** before a
@@ -72,6 +98,13 @@ card - and, like custom habitats since this change, a short description.
 
 ## 3. A beginning that opens up bit by bit
 
+**[built]** the steps as a pure function (`domain_opening`), and what follows them: the
+main menu, the setup, the habitat picker, the speeds and buttons of a running experiment,
+the sidebar, the click on an Evoly, saving, the switch "Everything open from the start" in
+the settings (and `--unlocked` on the command line). **[planned M7]** what the game says
+at each step (the callouts of `docs/design/the-game.md`), founding from a save in the
+setup, changing the habitat.
+
 Nothing of this is stored on its own: what is open is a pure function of what the player
 has earned (achievements and career), like the achievements themselves. A player who
 already has achievements finds everything open that they have earned the right to; a switch
@@ -85,7 +118,7 @@ in the settings opens everything at once for those who do not want to be led.
 | 3 | ten generations | 10x to 100x, "Skip generations" | evolution needs time |
 | 4 | half of a full population survives | Save and Load; the seed and its die | the same seed replays the same history |
 | 5 | the Open Plain is mastered | the choice of habitat (Easy and Moderate), "Until all survive" | a harder question |
-| 6 | a Moderate habitat is mastered | the settings group Mutation, the population sizes | how much children differ |
+| 6 | a Moderate habitat is mastered | the settings groups Mutation and Life and record (lifespan, ancestry), the population sizes | how much children differ |
 | 7 | a Medium habitat is mastered | the groups Genome and Movement; founding from a save; changing the habitat | take your Evolies further |
 | 8 | a Hard habitat is mastered | the group Traits (until here every trait counts 0 %); the habitat creator; the settings code | build your own question |
 | 9 | everything above | the achievement **Ontogeny** (placeholder badge) | - |
@@ -94,11 +127,13 @@ Until a step is reached, what it opens is not shown at all (not greyed out): the
 beginner stays small. The settings a beginner cannot see stand at fixed beginner's values
 - the temperament counts 0 % until its step.
 
-**The first experiment is always the same [planned M7].** As long as the player has no
-achievement, "New experiment" uses a fixed seed, `TIDEPOOL74`, with the beginner's settings
+**The first experiment is always the same [built].** Until the seed and its die appear
+(step 4), "New experiment" uses a fixed seed, `TIDEPOOL74`, with the beginner's settings
 (Open Plain, every trait at 0 %, everything else at its default). It is not a trick: the
 same rules run, only the starting number is chosen, and anybody can type it and see the same
-history. Every experiment after it gets a random seed as today. What the seed gives:
+history. A player who starts over before step 4 sees the same history again - which is
+what step 4 then explains. From step 4 on every experiment gets a random seed as today.
+What the seed gives:
 
 | Generation | Home | What it opens |
 |---|---|---|
@@ -108,7 +143,7 @@ history. Every experiment after it gets a random seed as today. What the seed gi
 | 10 | 74 of 100, the first full population | steps 3 and 4 |
 | 32 | 100 of 100 | step 5 |
 
-- **A test has to pin this table.** Any change to the rules or to the order of random draws
+- **A test pins this table [built]** (`crates/game_app/src/session.rs`). Any change to the rules or to the order of random draws
   gives the seed another history; the test then says that a new opening seed is needed.
 - **Step 4 needs "half of a full population".** With "half of a generation" it would open in
   generation 6, when 3 of 4 survive.
@@ -128,13 +163,13 @@ enum **without a catch-all arm**, which does not compile when an achievement is 
   generations and a million deaths included; the two ten times larger read those records
   ten times.
 
-**[planned M7]** New achievements, each with its witness and its route:
+**[built]** New achievements, each with its witness and its route (32 in all):
 
 - one per built-in habitat: mastering it;
 - *Cosmopolitan*: every built-in habitat mastered (already listed in
   [09](09-achievements.md));
 - *Ontogeny*: the beginning is behind you - every step of section 3 is open;
-- candidates once lineages exist: a lineage that mastered three habitats in a row; a hard
+- **[planned M7]** candidates once lineages exist: a lineage that mastered three habitats in a row; a hard
   habitat mastered with founders from a save.
 
 ## 5. What makes it a game
@@ -154,23 +189,31 @@ enum **without a catch-all arm**, which does not compile when an achievement is 
 - **The temperament is a step of the opening.** Before that step every trait counts 0 %:
   the first habitats are adapted to within a few dozen generations.
 
+- **Lifespan and ancestry** ("Life and record") appear with step 6, beside Population and
+  Mutation: step 7 already brings two groups and two new actions.
+- **After an extinction the game asks** what to do - the last save or random founders -
+  only from the tenth extinction of an experiment on, and only if a save exists. Until
+  then extinctions are what a beginner sees most; by then the player knows what to do.
+  "Always, without asking" stays as the designer drew it. [planned M7]
+- **Players who already have achievements** find open what they have earned.
+- **Three new habitats now** (The Island, The Maze, Tar Fields). The Gauntlet and The
+  Labyrinth wait for hunger: without it "long and narrow" asks for nothing new.
+- **The Chicane has a route:** seed `B2`, temperament at 0 %, masters it in generation 65.
+
 ## Decisions needed before building
 
-1. **Players who already have achievements:** open what they have earned (the plan above),
-   or start everybody at step 0?
-2. **How many new habitats now:** all five of the table, or two or three first and the rest
-   once lineages exist to test them with?
-3. **Habitats nobody has mastered yet.** With mastered = total adaptation, the Chicane has
-   no proven route (55-70 % after 3 000 generations): its achievement needs a setting or a
-   lineage that gets everybody home, found by experiment, before it can exist.
+None at the moment.
 
 The pictures, screens and texts for this plan: `docs/design/the-game.md`.
 
 ## Build order
 
 1. The contract for achievements [built]; habitat descriptions [built].
-2. Complexity per built-in habitat and its icon; "mastered" per habitat in the career.
-3. The opening steps (section 3) as a pure function, then the screens that follow it.
-4. Lineages: founding from a save, then changing the habitat.
-5. New habitats, each filed by test; their achievements; *Cosmopolitan* and *Ontogeny*.
+2. Complexity per built-in habitat and its icon; "mastered" per habitat in the career [built].
+3. The opening steps (section 3) as a pure function, then the screens that follow it [built];
+   the callouts [planned M7].
+4. Lineages: founders from another experiment [built]; in the setup, then changing the
+   habitat, the question after an extinction, the preserve switch [planned M7].
+5. New habitats, each filed by test; their achievements; *Cosmopolitan* and *Ontogeny* [built];
+   The Gauntlet and The Labyrinth [planned M7].
 6. The Evolies' looks by genome size, when the designs are there.

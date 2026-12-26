@@ -3,6 +3,7 @@
 use domain_achievements::AchievementId;
 use domain_i18n::Msg;
 
+use super::field::preset_name;
 use super::panel::{Card, Picture};
 use super::{Row, Screen, Shell, UiAction};
 
@@ -40,7 +41,16 @@ pub(crate) const fn texts(id: AchievementId) -> (Msg, Msg) {
             (Msg::LongTermExperimentTitle, Msg::LongTermExperimentText)
         }
         AchievementId::TreeOfLife => (Msg::TreeOfLifeTitle, Msg::TreeOfLifeText),
+        AchievementId::Mastered(habitat) => (preset_name(habitat), Msg::MasteredText),
+        AchievementId::Cosmopolitan => (Msg::CosmopolitanTitle, Msg::CosmopolitanText),
+        AchievementId::Ontogeny => (Msg::OntogenyTitle, Msg::OntogenyText),
     }
+}
+
+/// Every achievement in the two groups of the page: one per built-in habitat, and
+/// the milestones. Each group keeps the fixed order of `AchievementId::ALL`.
+pub(crate) fn grouped() -> (Vec<AchievementId>, Vec<AchievementId>) {
+    AchievementId::ALL.into_iter().partition(|id| matches!(id, AchievementId::Mastered(_)))
 }
 
 impl Shell {
@@ -55,7 +65,25 @@ impl Shell {
                 Msg::AchievementsCount.with(self.locale, &[&part.to_string(), &whole.to_string()]),
             ),
         ];
-        rows.extend(AchievementId::ALL.into_iter().map(|id| {
+        let (habitats, milestones) = grouped();
+        for (heading, group) in
+            [(Msg::AchievementsHabitats, habitats), (Msg::AchievementsMilestones, milestones)]
+        {
+            rows.push(Row::Group(self.label(heading)));
+            rows.extend(group.into_iter().map(|id| self.achievement_card(id)));
+        }
+        if !self.achievements.is_empty() {
+            rows.push(
+                self.button(Msg::AchievementsReset, UiAction::Open(Screen::AchievementsReset)),
+            );
+        }
+        rows.push(self.back());
+        rows
+    }
+
+    /// The card of one achievement: its badge, what it took and when - or a padlock.
+    fn achievement_card(&self, id: AchievementId) -> Row {
+        {
             let (title, text) = texts(id);
             let unlocked = self.achievements.get(&id);
             let lines = match unlocked {
@@ -73,15 +101,9 @@ impl Shell {
                 lines,
                 action: None,
                 chosen: false,
+                standing: None,
             })
-        }));
-        if !self.achievements.is_empty() {
-            rows.push(
-                self.button(Msg::AchievementsReset, UiAction::Open(Screen::AchievementsReset)),
-            );
         }
-        rows.push(self.back());
-        rows
     }
 
     /// The question before every unlocked achievement is removed.
@@ -105,7 +127,7 @@ mod tests {
     use super::*;
 
     fn shell(unlocked: &[AchievementId]) -> Shell {
-        let mut shell = Shell::new(Locale::En, &ExperimentConfig::default());
+        let mut shell = Shell::unlocked(Locale::En, &ExperimentConfig::default());
         shell.screen = Screen::Achievements;
         shell.achievements = unlocked.iter().map(|id| (*id, None)).collect();
         shell
@@ -137,9 +159,11 @@ mod tests {
     #[test]
     fn nothing_unlocked_shows_every_name_but_no_condition() {
         let lines = lines(&shell(&[]));
-        assert_eq!(lines.first().map(String::as_str), Some("0 of 23 unlocked"), "the count");
-        assert_eq!(lines.len(), 24, "the count and one line per achievement");
-        for (line, id) in lines.iter().skip(1).zip(AchievementId::ALL) {
+        assert_eq!(lines.first().map(String::as_str), Some("0 of 32 unlocked"), "the count");
+        assert_eq!(lines.len(), 33, "the count and one line per achievement");
+        let (habitats, milestones) = grouped();
+        assert_eq!((habitats.len(), milestones.len()), (7, 25), "seven habitats, the rest");
+        for (line, id) in lines.iter().skip(1).zip(habitats.into_iter().chain(milestones)) {
             let (title, condition) = texts(id);
             assert_eq!(
                 line,
@@ -151,9 +175,9 @@ mod tests {
                 "{id:?}: how to earn it does not leak: {line}"
             );
         }
-        assert_eq!(badges(&shell(&[])), vec![Picture::Badge(None); 23], "a padlock each");
+        assert_eq!(badges(&shell(&[])), vec![Picture::Badge(None); 32], "a padlock each");
         assert!(
-            shell(&[]).panel().rows.contains(&Row::Progress { part: 0, whole: 23 }),
+            shell(&[]).panel().rows.contains(&Row::Progress { part: 0, whole: 32 }),
             "the bar is empty"
         );
     }
@@ -161,28 +185,29 @@ mod tests {
     #[test]
     fn unlocked_achievements_are_named_in_their_fixed_place() {
         let lines = lines(&shell(&[AchievementId::Century, AchievementId::Abiogenesis]));
-        assert_eq!(lines.first().map(String::as_str), Some("2 of 23 unlocked"), "the count");
+        assert_eq!(lines.first().map(String::as_str), Some("2 of 32 unlocked"), "the count");
         assert_eq!(
-            lines.get(1).map(String::as_str),
+            lines.get(8).map(String::as_str),
             Some("Abiogenesis - Finish the first generation"),
             "the first achievement, unlocked"
         );
         assert_eq!(
-            lines.get(2).map(String::as_str),
+            lines.get(9).map(String::as_str),
             Some("First Refuge - Not unlocked yet"),
             "the second is named but not explained"
         );
         assert_eq!(
-            lines.get(9).map(String::as_str),
+            lines.get(16).map(String::as_str),
             Some("Century - Simulate 100 generations"),
             "the ninth, unlocked"
         );
         let shown = shell(&[AchievementId::Century, AchievementId::Abiogenesis]);
         let badges = badges(&shown);
-        assert_eq!(badges[0], Picture::Badge(Some(AchievementId::Abiogenesis)), "its own badge");
-        assert_eq!(badges[1], Picture::Badge(None), "a padlock for a locked one");
-        assert_eq!(badges[8], Picture::Badge(Some(AchievementId::Century)), "the ninth badge");
-        assert!(shown.panel().rows.contains(&Row::Progress { part: 2, whole: 23 }), "the bar");
+        assert_eq!(badges[0], Picture::Badge(None), "the habitats come first: none mastered");
+        assert_eq!(badges[7], Picture::Badge(Some(AchievementId::Abiogenesis)), "its own badge");
+        assert_eq!(badges[8], Picture::Badge(None), "a padlock for a locked one");
+        assert_eq!(badges[15], Picture::Badge(Some(AchievementId::Century)), "the ninth milestone");
+        assert!(shown.panel().rows.contains(&Row::Progress { part: 2, whole: 32 }), "the bar");
     }
 
     #[test]
@@ -207,9 +232,14 @@ mod tests {
         let mut seen = BTreeSet::new();
         for id in AchievementId::ALL {
             let (title, text) = texts(id);
+            // The achievements of the habitats are told apart by the habitat, which is
+            // their title: what they ask for is the same, and nobody else asks for it.
+            let shared = matches!(id, AchievementId::Mastered(_));
+            assert_eq!(text == Msg::MasteredText, shared, "{id:?}: only a habitat is mastered");
             for locale in Locale::ALL {
                 assert!(seen.insert(title.text(locale).to_owned() + locale.code()), "{id:?} title");
-                assert!(seen.insert(text.text(locale).to_owned() + locale.code()), "{id:?} text");
+                let fresh = seen.insert(text.text(locale).to_owned() + locale.code());
+                assert!(fresh || shared, "{id:?} text");
             }
             assert_eq!(title.text(Locale::En), id.title(), "the English title matches the domain");
         }
@@ -221,13 +251,13 @@ mod tests {
         let moment = domain_i18n::DateTime::new(2026, 12, 23, 18, 4, 11);
         shell.achievements.insert(AchievementId::Abiogenesis, moment);
         assert_eq!(
-            lines(&shell).get(1).map(String::as_str),
+            lines(&shell).get(8).map(String::as_str),
             Some("Abiogenesis - Finish the first generation | 23/12/2026 18:04"),
             "English: day/month/year"
         );
         shell.locale = Locale::De;
         assert_eq!(
-            lines(&shell).get(1).map(String::as_str),
+            lines(&shell).get(8).map(String::as_str),
             Some("Abiogenese - Die erste Generation abschließen | 23.12.2026 18:04"),
             "German: day.month.year"
         );

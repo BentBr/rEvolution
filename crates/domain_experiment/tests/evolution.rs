@@ -5,6 +5,7 @@
 
 use domain_chronicle::GenerationRecord;
 use domain_experiment::{Experiment, ExperimentConfig, HabitatChoice};
+use domain_genetics::Genome;
 use domain_habitat::HabitatId;
 use domain_math::{Rect, Vec2};
 use domain_selection::Reproduction;
@@ -109,15 +110,34 @@ fn the_chronicle_notes_the_longest_genome_that_survived() {
     );
 }
 
+/// The Evolies of `experiment` as they stand once more than half of a population got
+/// home, if that happens within `limit` generations.
+fn adapted(mut experiment: Experiment, limit: u32) -> Option<Vec<Genome>> {
+    (0..limit)
+        .any(|_| experiment.advance().survival_rate() > 0.5)
+        .then(|| experiment.genomes().to_vec())
+}
+
 #[test]
 fn every_built_in_habitat_can_be_adapted_to() {
+    let from_scratch = |habitat: HabitatId| {
+        (1..=5).find_map(|seed| adapted(Experiment::new(config(habitat, seed)), 150))
+    };
     for habitat in HabitatId::ALL {
-        let adapted = (1..=5).any(|seed| {
-            let experiment = run(config(habitat, seed), 150);
-            experiment.chronicle().records().iter().any(|record| record.survival_rate() > 0.5)
-        });
+        // Random founders practically never find the way through the Maze: it is made
+        // for Evolies that have learnt to weave on the Chicane. Founded by those, it
+        // has to be adapted to like every other habitat.
+        let found = if habitat == HabitatId::TheMaze {
+            from_scratch(HabitatId::Chicane).and_then(|weavers| {
+                (1..=5).find_map(|seed| {
+                    adapted(Experiment::founded_by(config(habitat, seed), weavers.clone()), 150)
+                })
+            })
+        } else {
+            from_scratch(habitat)
+        };
         assert!(
-            adapted,
+            found.is_some(),
             "{}: no seed in 1..=5 got half the population home within 150 generations",
             habitat.name()
         );

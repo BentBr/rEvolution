@@ -5,8 +5,32 @@ use serde::{Deserialize, Serialize};
 
 use crate::{Habitat, STANDARD_HEIGHT as HEIGHT, STANDARD_WIDTH as WIDTH};
 
+/// How hard a built-in habitat is, from the easiest to the hardest. A level opens
+/// when a habitat of the level below is mastered.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum Level {
+    Easy,
+    Moderate,
+    Medium,
+    Hard,
+    VeryHard,
+    Ultra,
+}
+
+impl Level {
+    pub const ALL: [Self; 6] =
+        [Self::Easy, Self::Moderate, Self::Medium, Self::Hard, Self::VeryHard, Self::Ultra];
+
+    /// The level below this one; `None` for the easiest.
+    #[must_use]
+    pub fn below(self) -> Option<Self> {
+        let place = Self::ALL.iter().position(|level| *level == self)?;
+        Self::ALL.get(place.checked_sub(1)?).copied()
+    }
+}
+
 /// Identifies a built-in habitat.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub enum HabitatId {
     /// No barriers: any eastward drift reaches the refuge.
     OpenPlain,
@@ -16,6 +40,12 @@ pub enum HabitatId {
     TheWall,
     /// Two staggered walls: needs a north-then-south weave.
     Chicane,
+    /// A refuge that stands free in the middle: whoever runs on leaves it again.
+    TheIsland,
+    /// The Chicane with a third wall before the refuge: made for Evolies that know the Chicane.
+    TheMaze,
+    /// Tar from wall to wall, with one winding way through.
+    TarFields,
 }
 
 const fn rect(x0: f32, y0: f32, x1: f32, y1: f32) -> Rect {
@@ -23,7 +53,28 @@ const fn rect(x0: f32, y0: f32, x1: f32, y1: f32) -> Rect {
 }
 
 impl HabitatId {
-    pub const ALL: [Self; 4] = [Self::OpenPlain, Self::TheMire, Self::TheWall, Self::Chicane];
+    /// In the order the game shows them. New ones go to the end: a settings code
+    /// names a built-in habitat by its place here.
+    pub const ALL: [Self; 7] = [
+        Self::OpenPlain,
+        Self::TheMire,
+        Self::TheWall,
+        Self::Chicane,
+        Self::TheIsland,
+        Self::TheMaze,
+        Self::TarFields,
+    ];
+
+    /// How hard the habitat is.
+    #[must_use]
+    pub const fn level(self) -> Level {
+        match self {
+            Self::OpenPlain | Self::TheMire => Level::Easy,
+            Self::TheWall => Level::Moderate,
+            Self::Chicane | Self::TheIsland => Level::Medium,
+            Self::TheMaze | Self::TarFields => Level::Hard,
+        }
+    }
 
     #[must_use]
     pub const fn name(self) -> &'static str {
@@ -32,6 +83,9 @@ impl HabitatId {
             Self::TheMire => "The Mire",
             Self::TheWall => "The Wall",
             Self::Chicane => "Chicane",
+            Self::TheIsland => "The Island",
+            Self::TheMaze => "The Maze",
+            Self::TarFields => "Tar Fields",
         }
     }
 
@@ -43,6 +97,9 @@ impl HabitatId {
             Self::TheMire => "the-mire",
             Self::TheWall => "the-wall",
             Self::Chicane => "chicane",
+            Self::TheIsland => "the-island",
+            Self::TheMaze => "the-maze",
+            Self::TarFields => "tar-fields",
         }
     }
 
@@ -63,20 +120,38 @@ impl HabitatId {
         let bounds = rect(0.0, 0.0, WIDTH, HEIGHT);
         let nursery = rect(40.0, 100.0, 200.0, 800.0);
         // The refuge reaches the east edge: an Evoly that keeps running east ends up
-        // inside it. A free-standing refuge (must stop in time) is a later, harder habitat.
-        let refuge = rect(1400.0, 100.0, WIDTH, 800.0);
+        // inside it. Only The Island has one that stands free.
+        let refuge = match self {
+            Self::TheIsland => rect(1000.0, 100.0, 1300.0, 800.0),
+            _ => rect(1400.0, 100.0, WIDTH, 800.0),
+        };
         let barriers = match self {
-            Self::OpenPlain | Self::TheMire => Vec::new(),
             Self::TheWall => vec![rect(780.0, 200.0, 820.0, HEIGHT)],
             Self::Chicane => {
                 vec![rect(520.0, 0.0, 560.0, 650.0), rect(1040.0, 250.0, 1080.0, HEIGHT)]
             }
+            // The two walls of the Chicane and a third right before the refuge: south,
+            // north, south. Whoever has learnt the Chicane gets as far as the last turn.
+            Self::TheMaze => vec![
+                rect(520.0, 0.0, 560.0, 650.0),
+                rect(1040.0, 250.0, 1080.0, HEIGHT),
+                rect(1280.0, 0.0, 1320.0, 400.0),
+            ],
+            _ => Vec::new(),
         };
         let impediments = match self {
             Self::TheMire => vec![rect(500.0, 250.0, 1100.0, HEIGHT)],
-            Self::OpenPlain | Self::TheWall | Self::Chicane => Vec::new(),
+            _ => Vec::new(),
         };
-        Habitat::new(bounds, nursery, refuge, barriers, impediments)
+        let tar_pits = match self {
+            // Two fields of tar; the way leads south around the first and north
+            // around the second.
+            Self::TarFields => {
+                vec![rect(420.0, 0.0, 640.0, 600.0), rect(1000.0, 300.0, 1200.0, HEIGHT)]
+            }
+            _ => Vec::new(),
+        };
+        Habitat::new(bounds, nursery, refuge, barriers, impediments).with_tar_pits(tar_pits)
     }
 }
 
@@ -106,7 +181,7 @@ mod tests {
             seen.push(seen[seen.len() - 1].next());
         }
         assert_eq!(seen, HabitatId::ALL.to_vec(), "next walks ALL in order");
-        assert_eq!(HabitatId::Chicane.next(), HabitatId::OpenPlain, "and wraps around");
+        assert_eq!(HabitatId::TarFields.next(), HabitatId::OpenPlain, "and wraps around");
     }
 
     #[test]
@@ -115,5 +190,48 @@ mod tests {
         assert_eq!(HabitatId::Chicane.build().barriers().len(), 2, "chicane has two walls");
         assert_eq!(HabitatId::TheMire.build().impediments().len(), 1, "the mire has its bog");
         assert!(HabitatId::TheWall.build().impediments().is_empty(), "the wall has no impediment");
+    }
+
+    #[test]
+    fn the_levels_are_a_ladder_without_a_missing_rung() {
+        assert_eq!(Level::Easy.below(), None, "nothing is easier than easy");
+        for pair in Level::ALL.windows(2) {
+            assert_eq!(pair[1].below(), Some(pair[0]), "{:?} follows {:?}", pair[1], pair[0]);
+            assert!(pair[0] < pair[1], "and is harder");
+        }
+        assert_eq!(HabitatId::OpenPlain.level(), Level::Easy, "the first habitat is an easy one");
+        // A level opens through a habitat of the level below: there has to be one.
+        for id in HabitatId::ALL {
+            if let Some(below) = id.level().below() {
+                assert!(
+                    HabitatId::ALL.into_iter().any(|other| other.level() == below),
+                    "{} could never be opened: no habitat of the level below",
+                    id.name()
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn the_harder_habitats_ask_what_their_names_say() {
+        let island = HabitatId::TheIsland.build();
+        assert!(
+            island.refuge().max().x < island.bounds().max().x - 100.0,
+            "the island stands free: east of it the water goes on"
+        );
+        assert!(island.barriers().is_empty(), "and nothing else is in the way");
+        let maze = HabitatId::TheMaze.build();
+        assert_eq!(maze.barriers().len(), 3, "three walls");
+        assert_eq!(
+            maze.barriers().get(..2),
+            Some(HabitatId::Chicane.build().barriers()),
+            "the first two are those of the Chicane: what was learnt there counts here"
+        );
+        let tar = HabitatId::TarFields.build();
+        assert_eq!(tar.tar_pits().len(), 2, "two fields of tar");
+        assert!(tar.barriers().is_empty(), "nothing but tar in the way");
+        // No straight way east at any height: one field or the other lies across it.
+        let [north, south] = tar.tar_pits() else { panic!("two fields") };
+        assert!(north.max().y > south.min().y, "the fields overlap from north and south");
     }
 }

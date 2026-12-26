@@ -15,7 +15,7 @@ use super::effects::Store;
 use super::playback::Forward;
 use super::toast::Toasts;
 use crate::lab::{Lab, Playback};
-use crate::session::{Watch, earned_now, note_adapted, unlock};
+use crate::session::{Watch, earned_now, note_progress, unlock};
 use crate::shell::{Screen, Shell};
 
 /// The local date and time right now, for the record of when something was unlocked.
@@ -106,15 +106,18 @@ pub(crate) fn record(
     let on_screen = lab.as_deref();
     let progress = on_screen.map(|seen| watch.follow(seen.id(), seen.experiment().chronicle()));
     let mut career = shell.career.clone();
-    if let Some(adapted) = on_screen.filter(|_| progress.is_some_and(|seen| seen.is_adapted()))
-        && note_adapted(&store.0, &mut career, adapted.experiment())
+    if let (Some(seen), Some(progress)) = (on_screen, progress.as_ref())
+        && note_progress(&store.0, &mut career, seen.experiment(), progress)
     {
         shell.career = career;
     }
+    let (mastered, opened) = shell.standing();
     let player = Player {
         habitats: shell.customs.len(),
         adapted: shell.career.adapted.len(),
         unpaused_seconds: unpaused.seconds(),
+        mastered,
+        opened,
     };
     let mut known = shell.achievements.clone();
     let earned = earned_now(progress.as_ref(), &player, &known);

@@ -124,6 +124,12 @@ pub(crate) fn setup(commands: &mut Commands, kit: &Kit, panel: &Panel) {
     let screen = Node {
         padding: UiRect::axes(Val::Px(40.0), Val::Px(32.0)),
         column_gap: Val::Px(40.0),
+        // A player who has no settings yet has the habitat and the buttons, in the middle.
+        justify_content: if panel.rows.iter().any(|row| matches!(row, Row::Group(_))) {
+            JustifyContent::FlexStart
+        } else {
+            JustifyContent::Center
+        },
         ..full_screen()
     };
     // The settings fall into groups; the first half of the groups is the first column.
@@ -163,6 +169,8 @@ pub(crate) fn setup(commands: &mut Commands, kit: &Kit, panel: &Panel) {
                             },
                         );
                     }
+                    // The buttons stand at the foot, also when no group comes before them.
+                    Row::Button(..) => {}
                     _ => plain(west, kit, row, Tone::Panel),
                 }
             }
@@ -185,6 +193,9 @@ pub(crate) fn setup(commands: &mut Commands, kit: &Kit, panel: &Panel) {
                 }
             });
         });
+        if headings.is_empty() {
+            return;
+        }
         let east = Node {
             flex_grow: 1.0,
             padding: UiRect::axes(Val::Px(24.0), Val::Px(16.0)),

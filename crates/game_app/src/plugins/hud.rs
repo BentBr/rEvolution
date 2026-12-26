@@ -216,7 +216,7 @@ mod tests {
     use crate::shell::Notice;
 
     fn shell(screen: Screen) -> Shell {
-        let mut shell = Shell::new(Locale::En, &ExperimentConfig::default());
+        let mut shell = Shell::unlocked(Locale::En, &ExperimentConfig::default());
         shell.screen = screen;
         shell
     }

@@ -43,7 +43,14 @@ fn an_achievement_is_stored_as_its_position_which_never_changes() {
     assert_eq!(position(AchievementId::Hecatomb), [11], "the last of the first twelve");
     assert_eq!(position(AchievementId::Eon), [12], "the first appended one");
     assert_eq!(position(AchievementId::TarPit), [17], "the last that a chronicle earns");
-    assert_eq!(position(AchievementId::TreeOfLife), [22], "the last one");
+    assert_eq!(position(AchievementId::TreeOfLife), [22], "the last of the first 23");
+    assert_eq!(
+        position(AchievementId::Mastered(HabitatId::OpenPlain)),
+        [23, 0],
+        "a habitat achievement: its own position, then that of the habitat"
+    );
+    assert_eq!(position(AchievementId::Mastered(HabitatId::TarFields)), [23, 6], "the seventh");
+    assert_eq!(position(AchievementId::Ontogeny), [25], "the last one");
 }
 
 #[test]
@@ -51,7 +58,12 @@ fn the_career_is_remembered_and_starts_empty() {
     let scratch = Scratch::new("career");
     let library = Library::new(scratch.0.join("fresh"));
     assert_eq!(library.career(), Career::default(), "nothing before the first save");
-    let career = Career { adapted: BTreeSet::from([7, 9]) };
+    let career = Career {
+        adapted: BTreeSet::from([7, 9]),
+        mastered: BTreeSet::from([HabitatId::OpenPlain, HabitatId::TheWall]),
+        patience: true,
+        half_home: false,
+    };
     library.save_career(&career).expect("save");
     assert_eq!(library.career(), career, "read back as stored");
     fs::write(scratch.0.join("fresh/career.revo"), "garbage").expect("write");
@@ -84,6 +96,7 @@ fn settings_default_until_saved() {
         resolution: (1920, 1080),
         ui_scale: 115,
         music: Level { percent: 35, muted: true },
+        everything_open: true,
         ..Settings::default()
     };
     library.save_settings(chosen).expect("save");
@@ -94,7 +107,8 @@ fn settings_default_until_saved() {
         concat!(
             r#"{"format":1,"locale":"De","display":"borderless","resolution":[1920,1080],"#,
             r#""ui_scale":115,"overall":{"percent":80,"muted":false},"#,
-            r#""music":{"percent":35,"muted":true},"effects":{"percent":70,"muted":false}}"#
+            r#""music":{"percent":35,"muted":true},"effects":{"percent":70,"muted":false},"#,
+            r#""everything_open":true}"#
         ),
         "plain JSON, readable and editable"
     );

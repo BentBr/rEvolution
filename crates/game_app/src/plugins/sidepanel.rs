@@ -21,7 +21,7 @@ use super::theme::{
 use super::tooltip::Hint;
 use super::view::OnScreen;
 use super::widgets::{Kit, icon, rounded, words};
-use crate::sidebar::{GeneRow, Portrait, Sidebar, TraitRow, shown, sidebar};
+use crate::sidebar::{GeneRow, Portrait, Sidebar, TraitRow, opened, shown, sidebar};
 
 /// Genomes longer than this get lower rows, so that all of them fit.
 const ROOMY: usize = 8;
@@ -280,7 +280,7 @@ pub(crate) fn draw(
     scroll: Res<GeneScroll>,
     mut drawn: Local<Option<Sidebar>>,
 ) {
-    let wanted = scene.lab().map(|lab| sidebar(lab, scene.locale()));
+    let wanted = scene.lab().map(|lab| opened(sidebar(lab, scene.locale()), scene.step()));
     if *drawn == wanted {
         return;
     }
