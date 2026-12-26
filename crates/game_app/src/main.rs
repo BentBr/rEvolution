@@ -60,6 +60,12 @@ fn opening(options: &Options, library: &Library) -> (Shell, Pending) {
             effects.extend(shell.apply(UiAction::Open(page)));
             effects
         }
+        // The question after an extinction, as the lab would ask it: only with a save.
+        Screen::Extinct => {
+            let effects = shell.apply(UiAction::Start);
+            shell.died_out(shell::ASK_FROM, library.latest_game());
+            effects
+        }
         screen => shell.apply(UiAction::Open(screen)),
     };
     (shell, Pending(effects))
@@ -135,6 +141,23 @@ fn told(outcome: &io::Result<()>, complaints: &mut impl Write) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_question_after_an_extinction_opens_from_the_command_line_only_with_a_save() {
+        let root = std::env::temp_dir().join(format!("revo-extinct-{}", std::process::id()));
+        let library = Library::new(&root);
+        let options =
+            cli::parse(["--unlocked", "--start", "extinct"].map(String::from).into_iter())
+                .expect("flags");
+        let (alone, _) = opening(&options, &library);
+        assert_eq!(alone.screen, Screen::Lab, "no save, nothing to ask: the experiment runs");
+        let lab = lab::Lab::new(1, options.config.clone());
+        let saved = session::save_lab(&library, "Trained", &lab);
+        assert!(matches!(saved, shell::Notice::Saved(..)), "a save to take over: {saved:?}");
+        let (asked, _) = opening(&options, &library);
+        assert_eq!(asked.screen, Screen::Extinct, "with a save the question is asked");
+        std::fs::remove_dir_all(&root).expect("clean up");
+    }
 
     #[test]
     fn a_run_that_fails_says_why() {

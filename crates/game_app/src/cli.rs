@@ -43,7 +43,8 @@ New experiment form there, and define the experiment for --headless.
   --data-dir <DIR>   (window) folder for saves, habitats and settings
   --start <SCREEN>   (window) open on menu | setup | picker | load | lab | creator |
                      habitats | achievements | settings | credits (default menu);
-                     overview | retune | founders: a page over a running experiment
+                     overview | retune | founders: a page over a running experiment;
+                     extinct: the question after an extinction (needs a save)
   --screenshot <FILE> (window) save a PNG of the window after a few seconds, then exit
   --help             show this text
 
@@ -99,6 +100,7 @@ fn screen(name: &str) -> Option<Screen> {
         "overview" => Some(Screen::ExperimentSettings),
         "retune" => Some(Screen::Retune),
         "founders" => Some(Screen::Refound),
+        "extinct" => Some(Screen::Extinct),
         _ => None,
     }
 }
@@ -338,6 +340,7 @@ mod tests {
             ("overview", Screen::ExperimentSettings),
             ("retune", Screen::Retune),
             ("founders", Screen::Refound),
+            ("extinct", Screen::Extinct),
         ] {
             assert_eq!(parse_str(&["--start", name]).unwrap().start, expected, "--start {name}");
         }
