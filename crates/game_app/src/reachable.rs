@@ -70,7 +70,7 @@ fn mastery(habitat: HabitatId) -> Vec<(ExperimentConfig, u32)> {
             (proof(HabitatId::TarFields, "A1", (2.0, 2.0)), 60),
             (proof(habitat, "A1", (2.0, 2.0)), 40),
         ],
-        HabitatId::TheWarren | HabitatId::TheCatacombs => Vec::new(),
+        HabitatId::TheWarren | HabitatId::TheCatacombs | HabitatId::TheMinotaur => Vec::new(),
         HabitatId::TheLabyrinth => vec![
             chicane,
             (proof(HabitatId::TheMaze, "A1", (3.0, 1.0)), 150),
@@ -176,7 +176,9 @@ fn route(id: AchievementId) -> Route {
         | AchievementId::Ontogeny => Route::Player,
         // Mastering the Catacombs is what earns Extremophile.
         AchievementId::Extremophile
-        | AchievementId::Mastered(HabitatId::TheWarren | HabitatId::TheCatacombs) => Route::Trained,
+        | AchievementId::Mastered(
+            HabitatId::TheWarren | HabitatId::TheCatacombs | HabitatId::TheMinotaur,
+        ) => Route::Trained,
         AchievementId::Mastered(habitat) => Route::Master(mastery(habitat)),
     }
 }

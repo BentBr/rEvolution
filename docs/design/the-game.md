@@ -66,7 +66,7 @@ to tell them apart. Colours: `level-easy` to `level-deadly` in `docs/design/toke
 The name of a level is always set in `shell`, never in the colour of the level.
 
 **Deadly**, the seventh level, breaks the row on purpose: the urchin has become a skull,
-`assets/levels/deadly.png`. It has no dots. Wired: `Level::Deadly`, the level of The Catacombs.
+`assets/levels/deadly.png`. It has no dots. Wired: `Level::Deadly`, the level of The Catacombs and The Minotaur.
 
 | | 1 | 2 | 3 | 4 | 5 | 6 | 7 |
 |---|---|---|---|---|---|---|---|
@@ -95,7 +95,7 @@ it; its rim has the colour of the level. Locked ones keep the padlock.
 
 | Badge | Earned when |
 |---|---|
-| `open_plain`, `the_mire`, `the_wall`, `chicane`, `the_island`, `the_maze`, `tar_fields`, `the_gauntlet`, `the_labyrinth`, `the_warren`, `the_catacombs` | that habitat is mastered (the last two are placeholders: copies of `the_labyrinth` until they are drawn) |
+| `open_plain`, `the_mire`, `the_wall`, `chicane`, `the_island`, `the_maze`, `tar_fields`, `the_gauntlet`, `the_labyrinth`, `the_warren`, `the_catacombs`, `the_minotaur` | that habitat is mastered (the last three are placeholders: copies of `the_labyrinth` until they are drawn) |
 | `cosmopolitan` | every built-in habitat is mastered |
 | `ontogeny` | every step of the opening is open |
 | `extremophile` | any Deadly habitat is mastered |
@@ -105,7 +105,7 @@ the skull. Text: "Master a Deadly habitat", "Ein tödliches Habitat meistern". T
 other languages: de Extremophiler, fr Extrêmophile, es Extremófilo, it Estremofilo,
 pt Extremófilo, nl Extremofiel, sv Extremofil, pl Ekstremofil, uk Екстремофіл (drafts).
 
-With these there are 37 achievements. The page scrolls and has two groups, "Habitats" and
+With these there are 38 achievements. The page scrolls and has two groups, "Habitats" and
 "Milestones", six cards abreast.
 
 ## 5. Icons

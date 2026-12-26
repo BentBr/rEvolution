@@ -135,6 +135,8 @@ The plan is [15 — From simulator to game](15-the-game.md); its build order in 
   ✅ The level Deadly, The Warren and The Catacombs: corridor mazes nobody adapts to
   untrained, mastered by a lineage trained on habitats of the player's own; *Extremophile*.
   ✅ A habitat of the player's own shows that it was mastered.
+  ✅ The Minotaur: a real maze (Deadly), mastered by a trained lineage with a long life.
+  ✅ Chosen founders stay the founders: their children come back after every extinction.
 - Evolies that look different with the number of their motor genes.
 
 ## Cross-cutting, any time

@@ -65,6 +65,7 @@ mastered are in [15 — From simulator to game](15-the-game.md).
 | 6 | The Labyrinth | the Maze and a fourth wall at the refuge: made for Evolies that know the Maze [built] |
 | 6 | The Warren | a corridor maze of three walls: made for a lineage trained on habitats of the player's own [built] |
 | 7 | The Catacombs | the Warren and a fourth wall: nobody gets through untrained [built] |
+| 7 | The Minotaur | a real maze: one way through twenty chambers, dead ends beside it [built] |
 | 7 | Shifting Ground | the habitat changes every N generations: can a population re-adapt? [planned M6] |
 
 ## Research goals: questions the lab can answer

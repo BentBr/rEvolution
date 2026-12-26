@@ -4,6 +4,7 @@ use domain_math::{Rect, Vec2};
 use serde::{Deserialize, Serialize};
 
 use crate::corridor::{Turn, corridor};
+use crate::maze::minotaur;
 use crate::{Habitat, STANDARD_HEIGHT as HEIGHT, STANDARD_WIDTH as WIDTH};
 
 /// How hard a built-in habitat is, from the easiest to the hardest. A level opens
@@ -66,6 +67,9 @@ pub enum HabitatId {
     TheWarren,
     /// The Warren with a fourth wall: more turns than the genes of a founder hold.
     TheCatacombs,
+    /// A real maze of twenty chambers: one way through, back west once, dead ends
+    /// beside it. It wants a long life and Evolies trained wall by wall.
+    TheMinotaur,
 }
 
 const fn rect(x0: f32, y0: f32, x1: f32, y1: f32) -> Rect {
@@ -75,7 +79,7 @@ const fn rect(x0: f32, y0: f32, x1: f32, y1: f32) -> Rect {
 impl HabitatId {
     /// In the order the game shows them. New ones go to the end: a settings code
     /// names a built-in habitat by its place here.
-    pub const ALL: [Self; 11] = [
+    pub const ALL: [Self; 12] = [
         Self::OpenPlain,
         Self::TheMire,
         Self::TheWall,
@@ -87,6 +91,7 @@ impl HabitatId {
         Self::TheLabyrinth,
         Self::TheWarren,
         Self::TheCatacombs,
+        Self::TheMinotaur,
     ];
 
     /// How hard the habitat is.
@@ -99,7 +104,7 @@ impl HabitatId {
             Self::TheMaze | Self::TarFields => Level::Hard,
             Self::TheGauntlet => Level::VeryHard,
             Self::TheLabyrinth | Self::TheWarren => Level::Ultra,
-            Self::TheCatacombs => Level::Deadly,
+            Self::TheCatacombs | Self::TheMinotaur => Level::Deadly,
         }
     }
 
@@ -117,6 +122,7 @@ impl HabitatId {
             Self::TheLabyrinth => "The Labyrinth",
             Self::TheWarren => "The Warren",
             Self::TheCatacombs => "The Catacombs",
+            Self::TheMinotaur => "The Minotaur",
         }
     }
 
@@ -135,6 +141,7 @@ impl HabitatId {
             Self::TheLabyrinth => "the-labyrinth",
             Self::TheWarren => "the-warren",
             Self::TheCatacombs => "the-catacombs",
+            Self::TheMinotaur => "the-minotaur",
         }
     }
 
@@ -158,6 +165,7 @@ impl HabitatId {
             Self::TheCatacombs => {
                 return corridor(&[Turn::PLAIN, Turn::SHUT, Turn::SHUT, Turn::SHUT]);
             }
+            Self::TheMinotaur => return minotaur(),
             _ => {}
         }
         let bounds = rect(0.0, 0.0, WIDTH, HEIGHT);
@@ -238,7 +246,7 @@ mod tests {
             seen.push(seen[seen.len() - 1].next());
         }
         assert_eq!(seen, HabitatId::ALL.to_vec(), "next walks ALL in order");
-        assert_eq!(HabitatId::TheCatacombs.next(), HabitatId::OpenPlain, "and wraps around");
+        assert_eq!(HabitatId::TheMinotaur.next(), HabitatId::OpenPlain, "and wraps around");
     }
 
     #[test]
@@ -311,6 +319,8 @@ mod tests {
         );
         assert_eq!(HabitatId::TheWarren.level(), Level::Ultra, "ultra");
         assert_eq!(HabitatId::TheCatacombs.level(), Level::Deadly, "and the hardest of all");
+        assert_eq!(HabitatId::TheMinotaur.level(), Level::Deadly, "like the real maze");
+        assert_eq!(HabitatId::TheMinotaur.build().barriers().len(), 12, "its twelve walls");
         let tar = HabitatId::TarFields.build();
         assert_eq!(tar.tar_pits().len(), 2, "two fields of tar");
         assert!(tar.barriers().is_empty(), "nothing but tar in the way");

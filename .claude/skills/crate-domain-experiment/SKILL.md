@@ -143,5 +143,9 @@ live in `crates/domain_experiment/src/moves.rs`, preserving in
   the end - only what a player can do) masters the Warren after 507 and the Catacombs after
   669 generations, seed 7. The numbers are pinned: a change to the random stream, to
   movement or to the corridor moves them - then find the seed again, do not loosen the test.
-  It takes about 40 s in the test build.
+  The Minotaur (`domain_habitat::minotaur_lessons`, seed 1, lifespan 40 s, the maze learnt
+  before the mutation is lowered) is mastered after 1815 generations. The file takes
+  about 20 s in the test build, because the crates a tick runs through are optimized there
+  too (`[profile.test.package.domain_simulation]` and its neighbours in `Cargo.toml`);
+  without that it took three minutes.
 

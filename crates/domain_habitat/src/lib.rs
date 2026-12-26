@@ -7,6 +7,7 @@
 
 mod corridor;
 mod draft;
+mod maze;
 mod presets;
 
 pub use corridor::{Turn, corridor, lessons};
@@ -15,6 +16,7 @@ use domain_prng::Prng;
 pub use draft::{
     HabitatDraft, MIN_PIECE_SIDE, PieceId, PieceKind, STANDARD_HEIGHT, STANDARD_WIDTH,
 };
+pub use maze::{minotaur, minotaur_lessons};
 pub use presets::{HabitatId, Level};
 use serde::{Deserialize, Serialize};
 

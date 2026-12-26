@@ -62,9 +62,9 @@ Concept: `docs/concept/04-generation.md`.
 
 ## Levels and the built-in habitats
 
-`crates/domain_habitat/src/presets.rs`: `HabitatId` has eleven variants (Open Plain, The Mire,
+`crates/domain_habitat/src/presets.rs`: `HabitatId` has twelve variants (Open Plain, The Mire,
 The Wall, Chicane, The Island, The Maze, Tar Fields, The Gauntlet, The Labyrinth, The Warren,
-The Catacombs - the Gauntlet and the Labyrinth are the habitat before them with one more obstacle at the refuge, proven only with
+The Catacombs, The Minotaur - the Gauntlet and the Labyrinth are the habitat before them with one more obstacle at the refuge, proven only with
 founders that know that habitat: `crates/domain_experiment/tests/evolution.rs`) and `HabitatId::level()` files each
 under a `Level` (Easy to Deadly, seven; `Level::below()`).
 
@@ -77,6 +77,14 @@ row of training grounds that is known to work (a new wall first wide open, then 
 then its dead end growing), proven in `crates/domain_experiment/tests/training.rs` with a
 fixed seed. Changing a number in `corridor.rs` changes those proofs: rerun them. A level opens when a habitat of the level
 below is mastered (`domain_opening`).
+
+`crates/domain_habitat/src/maze.rs`: The Minotaur (Deadly), a real maze of five by four
+chambers. `WALLS` are its twelve walls and one scaffold, each with the end it grows from;
+`LESSONS` says which wall changes to which share of its length from ground to ground;
+`minotaur_lessons()` are the 33 training grounds, `minotaur()` the maze. The order of the
+lessons matters (the south-east corner is shut before the scaffold goes, or the lineage
+walks out along the south edge), and so do the fine steps of the wall that forces the way
+west. Proven in the same test file, seed 1 with a lifespan of 40 seconds.
 
 - `HabitatId` is stored by position in saves, the career and the achievements: append new
   variants at the end, never reorder.

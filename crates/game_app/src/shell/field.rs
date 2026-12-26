@@ -176,5 +176,6 @@ pub(crate) const fn preset_name(id: HabitatId) -> Msg {
         HabitatId::TheLabyrinth => Msg::HabitatTheLabyrinth,
         HabitatId::TheWarren => Msg::HabitatTheWarren,
         HabitatId::TheCatacombs => Msg::HabitatTheCatacombs,
+        HabitatId::TheMinotaur => Msg::HabitatTheMinotaur,
     }
 }

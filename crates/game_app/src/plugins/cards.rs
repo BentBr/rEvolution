@@ -100,6 +100,7 @@ pub(crate) const fn badge_path(id: Option<AchievementId>) -> &'static str {
         Some(AchievementId::Mastered(HabitatId::TheLabyrinth)) => "badges/the_labyrinth.png",
         Some(AchievementId::Mastered(HabitatId::TheWarren)) => "badges/the_warren.png",
         Some(AchievementId::Mastered(HabitatId::TheCatacombs)) => "badges/the_catacombs.png",
+        Some(AchievementId::Mastered(HabitatId::TheMinotaur)) => "badges/the_minotaur.png",
         Some(AchievementId::Extremophile) => "badges/extremophile.png",
         Some(AchievementId::Cosmopolitan) => "badges/cosmopolitan.png",
         Some(AchievementId::Ontogeny) => "badges/ontogeny.png",

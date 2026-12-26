@@ -61,9 +61,9 @@ is: a changed habitat has to be mastered again. It opens nothing and earns no ac
 it tells the player which of their training grounds their Evolies have learnt.
 
 The seventh level, **Deadly**, is **[built]**: its icon is a skull, it opens when an Ultra
-habitat is mastered, and mastering one earns *Extremophile*. Its habitat, The Catacombs, is
+habitat is mastered, and mastering one earns *Extremophile*. Its habitats, The Catacombs and The Minotaur, are
 filed by a test like the others (`crates/domain_experiment/tests/training.rs`): random
-founders bring nobody home, a trained lineage masters it.
+founders bring nobody home, a trained lineage masters them.
 
 **Trained for, not adapted to [built].** The Warren and the Catacombs are *corridor mazes*
 (`domain_habitat::corridor`): a narrow way east, crossed by walls that leave a gap at one
@@ -81,6 +81,18 @@ for the Catacombs); with it, up to twelve motor genes and far less mutation at t
 proof masters the Warren after 507 and the Catacombs after 669 generations. A player finds
 their own way - and after an extinction lets the Evolies saved last take over.
 
+**A real maze [built].** The Minotaur is a grid of five by four chambers with one way
+through - east, south, east, north, back west, north, east, south, east - and a dead end
+beside almost every turn. The way is about twice as long as the habitat is wide: with the
+usual lifespan of 20 seconds nobody can walk it, a longer life is part of what the player
+has to find. Its training grounds (`domain_habitat::minotaur_lessons`, 33 of them) put the
+walls up one by one, each growing from a stub; one wall stands only for a while, as a
+scaffold that teaches the way north before the dead end beside it opens. The wall that
+forces the way back west is the hard one: at a third of its length at once every seed
+tried died out, in nine steps one of 24 seeds got through. The proof (seed 1, 40 seconds,
+up to twelve motor genes) learns the maze itself like every ground, then lowers the
+mutation, and masters it after 1815 generations; with 30 seconds no seed of 24 did.
+
 | Complexity | Habitat | What it asks for | Status |
 |---|---|---|---|
 | Easy | Open Plain | move east at all | [built] |
@@ -94,6 +106,7 @@ their own way - and after an extinction lets the Evolies saved last take over.
 | Ultra | The Labyrinth | the Maze with a fourth wall right at the refuge; made for Evolies that know the Maze | [built] |
 | Ultra | The Warren | a corridor with three walls and two dead ends; made for a lineage trained on habitats of the player's own | [built] |
 | Deadly | The Catacombs | the Warren with a fourth wall; nobody gets through untrained | [built] |
+| Deadly | The Minotaur | a real maze of twenty chambers, one way through and back west once; asks for a long life and a trained lineage | [built] |
 
 - **Levels [built].** `domain_habitat::Level`; a habitat's card in the picker shows the
   level's picture and name, a medal once it is mastered, and a padlock with what opens it
@@ -215,7 +228,7 @@ enum **without a catch-all arm**, which does not compile when an achievement is 
   generations and a million deaths included; the two ten times larger read those records
   ten times.
 
-**[built]** New achievements, each with its witness and its route (37 in all):
+**[built]** New achievements, each with its witness and its route (38 in all):
 
 - one per built-in habitat: mastering it;
 - *Cosmopolitan*: every built-in habitat mastered (already listed in
