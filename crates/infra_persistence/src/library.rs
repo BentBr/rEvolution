@@ -201,6 +201,18 @@ impl Library {
             .collect())
     }
 
+    /// The save whose file was written last, if there is one. It is not opened: whether
+    /// it can be read shows when it is loaded.
+    #[must_use]
+    pub fn latest_game(&self) -> Option<PathBuf> {
+        let saves = files(&self.root.join(SAVES), |path| has_extension(path, BINARY)).ok()?;
+        saves
+            .into_iter()
+            .filter_map(|path| Some((fs::metadata(&path).ok()?.modified().ok()?, path)))
+            .max()
+            .map(|(_, path)| path)
+    }
+
     /// Saves a custom habitat under `name`, with what the player wrote about it.
     ///
     /// # Errors

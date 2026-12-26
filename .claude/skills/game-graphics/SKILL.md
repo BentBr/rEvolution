@@ -17,7 +17,7 @@ Bevy facts are in the `crate-game-app` skill.
 
 | File | Holds |
 |---|---|
-| `crates/game_app/src/plugins/theme.rs` | Colours, radii, `Fonts`, `Icon`, the interface scale. **The only place with colour values** - except `TAR` and `SLAIN` in `stage.rs`. |
+| `crates/game_app/src/plugins/theme.rs` | Colours, radii, `Fonts`, `Icon`, the interface scale. **The only place with colour values** - except the two colours of an Evoly's spots in `form.rs`. |
 | `crates/game_app/src/plugins/widgets.rs` | `Kit`, `Tone`, `look` (icon and main action of a `UiAction`), button, icon button, progress bar. |
 | `crates/game_app/src/plugins/stepper.rs` | The stepper of the setup form: name, value (clickable where it can be typed, with a caret), "less" and "more" - or, for the seed, one button with `Icon::Dice`. |
 | `crates/game_app/src/plugins/cards.rs` | Cards: habitat with picture, achievement with the badge above its centred texts, list line. `badge_path`. |
@@ -27,7 +27,7 @@ Bevy facts are in the `crate-game-app` skill.
 | `crates/game_app/src/plugins/sidepanel.rs` | The sidebar: population or one Evoly, gene rows with arrow pictures and W E N S meters. |
 | `crates/game_app/src/plugins/press.rs` | Buttons of the run screen (pause, speeds, fast-forward, close). |
 | `crates/game_app/src/plugins/controls.rs` | Segmented choice and slider (settings screen). On the page (`ABYSS`) a track or well is `HULL`, or it cannot be seen. |
-| `crates/game_app/src/plugins/stage.rs` | What is drawn of a habitat (`Layer`, `Patch`) and how the camera frames it (`framing`). Two colours of the habitat view live here, not in `theme.rs`: `TAR` (tar pits, and an Evoly mired in one) and `SLAIN` (an Evoly killed by another: pale red, half see-through - `srgba(0.62, 0.30, 0.30, 0.45)`). |
+| `crates/game_app/src/plugins/stage.rs` | What is drawn of a habitat (`Layer`, `Patch`) and how the camera frames it (`framing`). |
 | `crates/game_app/src/plugins/backdrop.rs` | The Evolies drifting behind the main menu. Decoration, not simulation. |
 | `crates/game_app/src/plugins/art.rs` | Sprite sheets of the habitat view. |
 | `crates/game_app/src/shell/panel.rs` | The model: `Panel`, `Layout`, `Row`, `Card`, `Picture`. No Bevy. |
@@ -64,9 +64,18 @@ Bevy facts are in the `crate-game-app` skill.
 - **The achievements page holds 25 cards without scrolling**: five lines of five, sized so
   that the 23 built ones fit a 1512 x 855 window with German two-line texts. A longer text
   or a larger badge pushes the last line out: check with every achievement unlocked.
-- **A tar pit has no picture of its own yet**: it is drawn with the impediment's tile and
-  frame, tinted (`stage::TAR`), just above the impediments (`Layer::TarPit`); its tool in
-  the creator uses the `warning` icon. A mired Evoly is tinted and stands still.
+- **A tar pit** has its own tile and frame (`assets/habitat/tar_pit_tile.png`), drawn just
+  above the impediments (`Layer::TarPit`).
+- **An Evoly's picture follows its motor genes** (`crates/game_app/src/plugins/form.rs`,
+  loaded in `crates/game_app/src/plugins/art.rs`):
+  `form(genes)` picks one of ten folders `assets/evoly/form_01` to `form_10` (swim,
+  sheltered, hatch, states, portraits - the same cells in each), `spots(genes)` a column of
+  `assets/evoly/marks.png`, drawn as a child sprite on the back and tinted (amber or, in
+  the refuge, green). A dead Evoly is the cell "slain" or "stuck in tar" of its form's
+  `states.png`; nothing is tinted any more. The main menu's drifters stay form 1. The
+  sheets directly in `assets/evoly/` are the old form 1 and no longer loaded; the cells for
+  exhausted, dazed and attacking, `assets/evoly/effects/` and `sibling_ring.png` are not
+  used yet. Check a form with `--unlocked --loci 47 --start lab --screenshot`.
 - `assets/icon/window.png` is the icon of the running window (`plugins/icon.rs`); the icons
   of the `.exe` and the macOS bundle are in `packaging/icon` and are not loaded by the game.
 - New pictures, fonts or sounds need a credit: the `credits` skill.

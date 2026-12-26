@@ -6,7 +6,8 @@ use std::path::Path;
 
 use domain_achievements::{AchievementId, Player, Progress, earned, earned_by_player};
 use domain_chronicle::Chronicle;
-use domain_experiment::{Experiment, HabitatChoice};
+use domain_experiment::{Experiment, ExperimentConfig, HabitatChoice};
+use domain_genetics::Genome;
 use domain_habitat::Habitat;
 use domain_i18n::DateTime;
 use domain_opening::PATIENCE;
@@ -33,6 +34,41 @@ pub(crate) fn save_lab(library: &Library, name: &str, lab: &Lab) -> Notice {
 pub(crate) fn load_lab(path: &Path, id: u32) -> Result<Lab, Notice> {
     match load(path) {
         Ok(Some(game)) => Ok(Lab::restore(id, game.experiment, game.in_progress)),
+        Ok(None) => Err(Notice::LoadFailed(path.display().to_string())),
+        Err(error) => Err(Notice::LoadFailed(error.to_string())),
+    }
+}
+
+/// A fresh experiment with these settings, founded by the population of the saved
+/// experiment at `path`.
+pub(crate) fn found_lab(path: &Path, id: u32, config: ExperimentConfig) -> Result<Lab, Notice> {
+    match load(path) {
+        Ok(Some(game)) => Ok(Lab::founded(id, config, game.experiment.genomes().to_vec())),
+        Ok(None) => Err(Notice::LoadFailed(path.display().to_string())),
+        Err(error) => Err(Notice::LoadFailed(error.to_string())),
+    }
+}
+
+/// Settles the habitat of `lab` anew with the population of the saved experiment at
+/// `path`. If that cannot be read, the founders on screen stay.
+pub(crate) fn refound_lab(lab: &mut Lab, path: &Path) -> Result<(), Notice> {
+    let (name, founders) = founders_of(path)?;
+    lab.refound(&name, founders);
+    Ok(())
+}
+
+/// From the next generation on the population of the saved experiment at `path` lives
+/// in the habitat of `lab`. If that cannot be read, nothing changes.
+pub(crate) fn resettle_lab(lab: &mut Lab, path: &Path) -> Result<(), Notice> {
+    let (name, founders) = founders_of(path)?;
+    lab.resettle(&name, founders);
+    Ok(())
+}
+
+/// The saved experiment at `path`: its name and the population that waits in it.
+pub(crate) fn founders_of(path: &Path) -> Result<(String, Vec<Genome>), Notice> {
+    match load(path) {
+        Ok(Some(game)) => Ok((game.name, game.experiment.genomes().to_vec())),
         Ok(None) => Err(Notice::LoadFailed(path.display().to_string())),
         Err(error) => Err(Notice::LoadFailed(error.to_string())),
     }
@@ -88,9 +124,13 @@ pub(crate) fn note_progress(
     let before = career.clone();
     if progress.is_adapted() {
         career.adapted.insert(fingerprint(experiment.config()));
-        if let HabitatChoice::Preset(habitat) = experiment.config().habitat {
-            career.mastered.insert(habitat);
-        }
+    }
+    // A population that moved has to adapt again: where it came from does not count.
+    if let HabitatChoice::Preset(habitat) = experiment.config().habitat
+        && !career.mastered.contains(&habitat)
+        && experiment.adapted_here()
+    {
+        career.mastered.insert(habitat);
     }
     career.patience |= progress.generations() >= PATIENCE;
     career.half_home |= progress.half_home();
@@ -366,12 +406,10 @@ mod tests {
         let library = Library::new(&scratch.0);
         let mut career = Career::default();
         let mut watch = Watch::default();
-        let early = Progress::of(&{
-            let mut early = Lab::new(2, first.clone());
-            early.skip(9);
-            early.experiment().chronicle().clone()
-        });
-        assert!(!note_progress(&library, &mut career, lab.experiment(), &early), "nine: no news");
+        let mut young = Lab::new(2, first.clone());
+        young.skip(9);
+        let early = Progress::of(young.experiment().chronicle());
+        assert!(!note_progress(&library, &mut career, young.experiment(), &early), "nine: no news");
         let progress = watch.follow(1, lab.experiment().chronicle());
         assert!(note_progress(&library, &mut career, lab.experiment(), &progress), "news");
         assert!(career.patience && career.half_home, "ten generations, half of them home");
@@ -389,6 +427,14 @@ mod tests {
         assert!(note_progress(&library, &mut career, other.experiment(), &progress), "another");
         assert_eq!(career.adapted.len(), 2, "two experiments");
         assert_eq!(career.mastered.len(), 1, "still one built-in habitat");
+
+        // The population moves on: what it reached on the plain masters no other habitat.
+        lab.move_to(HabitatId::TheMaze.into());
+        lab.skip(2);
+        let moved = watch.follow(1, lab.experiment().chronicle());
+        assert!(moved.is_adapted(), "the experiment did reach total adaptation once");
+        note_progress(&library, &mut career, lab.experiment(), &moved);
+        assert_eq!(career.mastered, BTreeSet::from([HabitatId::OpenPlain]), "not the maze");
     }
 
     #[test]

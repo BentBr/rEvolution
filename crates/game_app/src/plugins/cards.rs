@@ -53,7 +53,7 @@ pub(crate) fn habitat_picture(
                             tile_y: true,
                             stretch_value: stretch,
                         },
-                        ..ImageNode::new(kit.server.load(tile)).with_color(layer.tint())
+                        ..ImageNode::new(kit.server.load(tile))
                     },
                 )),
                 None => canvas.spawn((patch, BackgroundColor(layer.color()))),
@@ -96,6 +96,8 @@ pub(crate) const fn badge_path(id: Option<AchievementId>) -> &'static str {
         Some(AchievementId::Mastered(HabitatId::TheIsland)) => "badges/the_island.png",
         Some(AchievementId::Mastered(HabitatId::TheMaze)) => "badges/the_maze.png",
         Some(AchievementId::Mastered(HabitatId::TarFields)) => "badges/tar_fields.png",
+        Some(AchievementId::Mastered(HabitatId::TheGauntlet)) => "badges/the_gauntlet.png",
+        Some(AchievementId::Mastered(HabitatId::TheLabyrinth)) => "badges/the_labyrinth.png",
         Some(AchievementId::Cosmopolitan) => "badges/cosmopolitan.png",
         Some(AchievementId::Ontogeny) => "badges/ontogeny.png",
     }

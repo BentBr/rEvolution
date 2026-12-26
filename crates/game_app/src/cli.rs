@@ -20,7 +20,7 @@ New experiment form there, and define the experiment for --headless.
   --seed <SEED>      up to 10 letters and digits (default 0000000001); the same seed
                      replays the same evolution
   --habitat <NAME>   open-plain | the-mire | the-wall | chicane | the-island | the-maze |
-                     tar-fields (default the-wall)
+                     tar-fields | the-gauntlet | the-labyrinth (default the-wall)
   --loci <N>         motor genes per Evoly, 1-100: the degrees of freedom (default 4)
   --lifespan <SECS>  length of one generation in seconds (default 20)
   --capacity <N>     carrying capacity: the largest population (default 100)
@@ -41,7 +41,8 @@ New experiment form there, and define the experiment for --headless.
                      language chosen in the settings
   --data-dir <DIR>   (window) folder for saves, habitats and settings
   --start <SCREEN>   (window) open on menu | setup | picker | load | lab | creator |
-                     habitats | achievements | settings | credits (default menu)
+                     habitats | achievements | settings | credits (default menu);
+                     overview | retune | founders: a page over a running experiment
   --screenshot <FILE> (window) save a PNG of the window after a few seconds, then exit
   --help             show this text
 
@@ -94,6 +95,9 @@ fn screen(name: &str) -> Option<Screen> {
         "achievements" => Some(Screen::Achievements),
         "settings" => Some(Screen::Settings),
         "credits" => Some(Screen::Credits),
+        "overview" => Some(Screen::ExperimentSettings),
+        "retune" => Some(Screen::Retune),
+        "founders" => Some(Screen::Refound),
         _ => None,
     }
 }
@@ -327,6 +331,9 @@ mod tests {
             ("achievements", Screen::Achievements),
             ("settings", Screen::Settings),
             ("credits", Screen::Credits),
+            ("overview", Screen::ExperimentSettings),
+            ("retune", Screen::Retune),
+            ("founders", Screen::Refound),
         ] {
             assert_eq!(parse_str(&["--start", name]).unwrap().start, expected, "--start {name}");
         }

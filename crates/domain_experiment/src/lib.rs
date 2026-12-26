@@ -7,6 +7,9 @@
 //! which does all three at once. Both produce the identical chronicle.
 
 mod config;
+mod history;
+mod moves;
+mod preserve;
 mod seed;
 
 pub use config::{AncestryRecord, ExperimentConfig, HabitatChoice, Motion};
@@ -19,6 +22,8 @@ use domain_math::count;
 use domain_prng::Prng;
 use domain_selection::{offspring, parent_ranks};
 use domain_simulation::Generation;
+pub use history::{Change, Deed, Place};
+use preserve::Start;
 pub use seed::{SEED_LENGTH, SEED_SPAN, seed_from_text, seed_text};
 use serde::{Deserialize, Serialize};
 
@@ -49,6 +54,31 @@ pub struct Experiment {
     /// before; empty for founders. Siblings do not attack each other.
     #[serde(default)]
     parents: Vec<usize>,
+    /// What the generation begun last was born from.
+    #[serde(default)]
+    born: Option<Start>,
+    /// What the generation culled last was born from.
+    #[serde(default)]
+    culled: Option<Start>,
+    /// The generation that is preserved: born again and again while this is set.
+    #[serde(default)]
+    kept: Option<Start>,
+    /// Whether the generation begun last was a preserved one born again.
+    #[serde(default)]
+    replaying: bool,
+    /// The habitat the next generation is born into, if it is another one.
+    #[serde(default)]
+    moving: Option<HabitatChoice>,
+    /// How many generations were recorded before the population came to this habitat.
+    #[serde(default)]
+    settled: u32,
+    /// The settings the next generation is born under, if they are to change.
+    retuning: Option<Box<ExperimentConfig>>,
+    /// The saved experiment (by its name) whose Evolies found the habitat anew at the
+    /// next birth, and those Evolies.
+    settling: Option<(String, Vec<Genome>)>,
+    /// What the player did to this experiment, in order.
+    history: Vec<Change>,
 }
 
 fn found(config: &ExperimentConfig, prng: &mut Prng) -> Vec<Genome> {
@@ -88,6 +118,15 @@ impl Experiment {
             ancestry,
             pedigree,
             parents: Vec::new(),
+            born: None,
+            culled: None,
+            kept: None,
+            replaying: false,
+            moving: None,
+            settled: 0,
+            retuning: None,
+            settling: None,
+            history: Vec::new(),
         }
     }
 
@@ -116,6 +155,15 @@ impl Experiment {
             ancestry,
             pedigree,
             parents: Vec::new(),
+            born: None,
+            culled: None,
+            kept: None,
+            replaying: false,
+            moving: None,
+            settled: 0,
+            retuning: None,
+            settling: None,
+            history: Vec::new(),
         }
     }
 
@@ -179,9 +227,20 @@ impl Experiment {
         self.chronicle.generations().saturating_add(1)
     }
 
-    /// Births the waiting population into the nursery.
+    /// Births the waiting population into the nursery - or, while a generation is
+    /// preserved, that generation once more.
     #[must_use]
     pub fn begin(&mut self) -> Generation {
+        self.arrange();
+        self.replaying = self.kept.is_some();
+        if let Some(kept) = self.kept.clone() {
+            self.prng = kept.prng;
+            self.population = kept.population;
+            self.ancestry = kept.ancestry;
+            self.pedigree = kept.pedigree;
+            self.parents = kept.parents;
+        }
+        self.born = Some(self.start());
         Generation::spawn(
             self.population.clone(),
             &self.habitat,
@@ -214,8 +273,13 @@ impl Experiment {
                 .max()
                 .unwrap_or(0),
         };
-        self.chronicle.record(record);
         self.survivors = Census::of(verdict.survivors.iter().map(|survivor| &survivor.genome));
+        if self.replaying && self.kept.is_some() {
+            // A preserved generation born again: shown, not recorded, nothing bred.
+            return record;
+        }
+        self.chronicle.record(record);
+        self.culled = self.born.take();
         let notes: Vec<Option<Ancestry>> =
             verdict.survivors.iter().map(|survivor| self.ancestry(survivor.index)).collect();
         let (born_as, parents): (Vec<usize>, Vec<Genome>) =

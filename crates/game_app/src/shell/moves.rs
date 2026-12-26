@@ -2,7 +2,9 @@
 //! keys that are text.
 
 use super::notice::is_reserved;
-use super::{Effect, MAX_DESCRIPTION_LENGTH, MAX_NAME_LENGTH, Notice, Screen, Shell, UiAction};
+use super::{
+    Effect, MAX_DESCRIPTION_LENGTH, MAX_NAME_LENGTH, Notice, Screen, SetupForm, Shell, UiAction,
+};
 
 impl Shell {
     pub(super) fn open(&mut self, screen: Screen) -> Vec<Effect> {
@@ -20,7 +22,13 @@ impl Shell {
             Screen::Setup if self.screen == Screen::MainMenu && !self.asked.seed => {
                 vec![Effect::RefreshLibrary, Effect::NewSeed]
             }
-            Screen::Setup | Screen::Load | Screen::HabitatList | Screen::HabitatPicker => {
+            Screen::Setup
+            | Screen::Load
+            | Screen::HabitatList
+            | Screen::HabitatPicker
+            | Screen::HabitatChange
+            | Screen::Refound
+            | Screen::FoundersPicker => {
                 vec![Effect::RefreshLibrary]
             }
             Screen::HabitatNameDialog => {
@@ -38,6 +46,10 @@ impl Shell {
         self.screen = screen;
         if screen == Screen::Setup {
             self.settle_habitat();
+        }
+        // What is changed starts from what is.
+        if let (Screen::Retune, Some(running)) = (screen, &self.running) {
+            self.form = SetupForm::from_config(running);
         }
         effects
     }
@@ -59,11 +71,15 @@ impl Shell {
             | Screen::Achievements
             | Screen::Settings => Screen::MainMenu,
             Screen::Credits => Screen::Settings,
-            Screen::Lab | Screen::SaveDialog => Screen::Pause,
-            Screen::Pause | Screen::ExperimentSettings => Screen::Lab,
+            Screen::Lab
+            | Screen::SaveDialog
+            | Screen::HabitatChange
+            | Screen::Retune
+            | Screen::Refound => Screen::Pause,
+            Screen::Pause | Screen::ExperimentSettings | Screen::Extinct => Screen::Lab,
             Screen::HabitatNameDialog | Screen::HabitatList => Screen::Creator,
             Screen::AchievementsReset => Screen::Achievements,
-            Screen::HabitatPicker => Screen::Setup,
+            Screen::HabitatPicker | Screen::FoundersPicker => Screen::Setup,
         };
         self.screen = back;
         Vec::new()

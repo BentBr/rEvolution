@@ -8,10 +8,12 @@
 use bevy::prelude::*;
 use domain_opening::{Feature, Step as Opened};
 
+use super::effects::Store;
+use super::extinct::takeover;
 use crate::lab::{Lab, Playback, Speed};
 use crate::readout::Summary;
 use crate::shell::{Screen, Shell};
-use crate::worker::{Finished, Goal, Worker};
+use crate::worker::{Finished, Goal, Takeover, Worker};
 
 /// The speed a number key selects, if any.
 pub(crate) const fn speed_for(key: KeyCode) -> Option<Speed> {
@@ -203,7 +205,10 @@ fn start(world: &mut World, playback: Playback) {
         world.resource_mut::<Playback>().fast = false;
         return;
     };
-    match Worker::start(lab, Goal::of(playback), locale) {
+    let takeover = world
+        .get_resource::<Store>()
+        .map_or(Takeover::Never, |store| takeover(world.resource::<Shell>(), &store.0));
+    match Worker::start(lab, Goal::of(playback), takeover, locale) {
         Ok(worker) => {
             let summary = worker.status().summary;
             world.insert_resource(Forward { worker, summary });

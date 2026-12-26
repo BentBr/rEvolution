@@ -90,7 +90,8 @@ pub(crate) fn drift(
     if crowd.is_empty() {
         for (offset, (x, y, size, heading, build, speed)) in CROWD.into_iter().enumerate() {
             let pose = if sheltered(x) { Pose::Sheltered } else { Pose::Swimming };
-            let (image, atlas) = art.evoly(pose, build, 0, offset);
+            // The menu shows the first form: what comes later is for the player to find.
+            let (image, atlas) = art.evoly(pose, (1, build), 0, offset);
             commands.spawn((
                 Drifter { heading, speed, build, offset },
                 Sprite {
@@ -113,7 +114,7 @@ pub(crate) fn drift(
         transform.translation = next.extend(depth(Z_DRIFTER, drifter.offset));
         transform.rotation = Quat::from_rotation_z(heading);
         let pose = if sheltered(next.x) { Pose::Sheltered } else { Pose::Swimming };
-        let (image, atlas) = art.evoly(pose, drifter.build, millis, drifter.offset);
+        let (image, atlas) = art.evoly(pose, (1, drifter.build), millis, drifter.offset);
         sprite.image = image;
         sprite.texture_atlas = Some(atlas);
     }

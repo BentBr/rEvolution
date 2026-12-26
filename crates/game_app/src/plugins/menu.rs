@@ -91,7 +91,8 @@ pub(crate) fn clicks(
         if background.0 != wanted {
             background.0 = wanted;
         }
-        if over {
+        // While a callout is told, its button is the only one.
+        if over && (shell.tour.is_none() || clickable.action == UiAction::CalloutNext) {
             hit = Some(clickable.action);
         }
     }
@@ -101,6 +102,14 @@ pub(crate) fn clicks(
         cues.answer(action);
         let effects = shell.apply(action);
         pending.0.extend(effects);
+    }
+}
+
+/// What a key means while a callout is told: Enter and Space press its button.
+fn told(key: &Key) -> Vec<UiAction> {
+    match key {
+        Key::Enter | Key::Space => vec![UiAction::CalloutNext],
+        _ => Vec::new(),
     }
 }
 
@@ -154,7 +163,9 @@ pub(crate) fn keys(
         if event.state != ButtonState::Pressed {
             continue;
         }
-        let actions = if pastes(&event.logical_key, command, shell.is_typing()) {
+        let actions = if shell.tour.is_some() {
+            told(&event.logical_key)
+        } else if pastes(&event.logical_key, command, shell.is_typing()) {
             pasted(&clipboard())
         } else if command {
             // A shortcut is not text.

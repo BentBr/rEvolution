@@ -6,7 +6,8 @@
 use bevy::prelude::Resource;
 use domain_census::Census;
 use domain_chronicle::GenerationRecord;
-use domain_experiment::{Experiment, ExperimentConfig};
+use domain_experiment::{Experiment, ExperimentConfig, HabitatChoice};
+use domain_genetics::Genome;
 use domain_math::Vec2;
 use domain_simulation::{Evoly, Generation};
 
@@ -59,8 +60,14 @@ pub(crate) struct Lab {
     /// Census of the generation on screen. Genomes do not change within a lifespan.
     population: Option<Census>,
     selected: Option<usize>,
+    /// How many generations were born on screen: a preserved one is born again and
+    /// again under the same number.
+    births: u32,
     /// How many generations back the inspector looks: 0 is the selected Evoly itself.
     ancestor: usize,
+    /// The generation on screen was founded after an extinction, and nobody has asked
+    /// yet who should have founded it.
+    died_out: bool,
 }
 
 fn census_of(generation: &Generation) -> Option<Census> {
@@ -73,6 +80,11 @@ impl Lab {
         Self::restore(id, Experiment::new(config), None)
     }
 
+    /// A fresh experiment founded by the Evolies of another.
+    pub(crate) fn founded(id: u32, config: ExperimentConfig, founders: Vec<Genome>) -> Self {
+        Self::restore(id, Experiment::founded_by(config, founders), None)
+    }
+
     /// A loaded experiment: continues the saved generation, or births the next one.
     pub(crate) fn restore(
         id: u32,
@@ -81,7 +93,16 @@ impl Lab {
     ) -> Self {
         let generation = in_progress.unwrap_or_else(|| experiment.begin());
         let population = census_of(&generation);
-        Self { id, experiment, generation, population, selected: None, ancestor: 0 }
+        Self {
+            id,
+            experiment,
+            generation,
+            population,
+            selected: None,
+            births: 0,
+            ancestor: 0,
+            died_out: false,
+        }
     }
 
     pub(crate) const fn id(&self) -> u32 {
@@ -105,7 +126,53 @@ impl Lab {
         self.experiment.lineage_generation()
     }
 
+    /// How many generations were born on screen since this experiment came there.
+    pub(crate) const fn births(&self) -> u32 {
+        self.births
+    }
+
+    /// Preserves the generation seen last, or gives it back to nature.
+    pub(crate) fn preserve(&mut self, on: bool) {
+        self.experiment.preserve(on);
+    }
+
+    /// Moves the population to another habitat, from the next generation on.
+    pub(crate) fn move_to(&mut self, habitat: HabitatChoice) {
+        self.experiment.move_to(habitat);
+    }
+
+    /// Changes the settings of the experiment, from the next generation on.
+    pub(crate) fn retune(&mut self, wanted: &ExperimentConfig) {
+        self.experiment.retune(wanted);
+    }
+
+    /// From the next generation on the Evolies of the saved experiment `from` live here.
+    pub(crate) fn resettle(&mut self, from: &str, founders: Vec<Genome>) {
+        self.experiment.resettle(from, founders);
+    }
+
+    /// Whether the generation on screen was founded after an extinction that nobody
+    /// has looked at yet.
+    pub(crate) const fn died_out(&self) -> bool {
+        self.died_out
+    }
+
+    /// The extinction has been looked at: the founders on screen stay, or others come.
+    pub(crate) const fn heard(&mut self) {
+        self.died_out = false;
+    }
+
+    /// Settles the habitat anew with `founders` instead of the generation on screen,
+    /// which is never culled.
+    pub(crate) fn refound(&mut self, from: &str, founders: Vec<Genome>) {
+        self.experiment.resettle(from, founders);
+        let next = self.experiment.begin();
+        self.enter(next);
+        self.died_out = false;
+    }
+
     fn enter(&mut self, generation: Generation) {
+        self.births = self.births.saturating_add(1);
         self.population = census_of(&generation);
         self.selected = None;
         self.ancestor = 0;
@@ -116,7 +183,11 @@ impl Lab {
     fn roll_over(&mut self) -> GenerationRecord {
         // Clone rather than juggle an Option: once per generation, and it keeps the
         // random stream in the exact order the headless path uses (conclude, then begin).
+        let before = self.experiment.chronicle().extinctions();
         let record = self.experiment.conclude(self.generation.clone());
+        // A preserved generation is born again whoever waits: there is nothing to ask.
+        self.died_out =
+            self.experiment.chronicle().extinctions() > before && !self.experiment.is_preserved();
         let next = self.experiment.begin();
         self.enter(next);
         record
@@ -376,5 +447,56 @@ mod tests {
         assert_eq!(last.generation, reached + 25, "all 25 ran, although everyone survives");
         assert_eq!(lab.generation().tick(), 0, "left at a generation boundary");
         assert!(lab.skip(0).is_none(), "nothing to run, nothing to report");
+    }
+
+    #[test]
+    fn a_preserved_generation_is_born_again_under_the_same_number() {
+        let mut lab = Lab::new(1, ExperimentConfig::default());
+        lab.skip(2);
+        let (number, births) = (lab.experiment().upcoming_generation(), lab.births());
+        assert_eq!((number, births), (3, 2), "the third generation: two were born after the first");
+        lab.preserve(true);
+        lab.skip(3);
+        assert_eq!(lab.experiment().upcoming_generation(), 4, "the running one still counted");
+        assert_eq!(lab.births(), 5, "but three more were born: the sprites are drawn anew");
+        lab.preserve(false);
+        lab.skip(1);
+        assert_eq!(lab.experiment().upcoming_generation(), 5, "nature counts again");
+    }
+
+    #[test]
+    fn an_extinction_is_noticed_once_and_other_founders_can_take_over() {
+        let doomed = ExperimentConfig { lifespan_seconds: 0, ..ExperimentConfig::default() };
+        let mut lab = Lab::new(1, doomed);
+        assert!(!lab.died_out(), "nothing has happened yet");
+        lab.skip(1);
+        assert!(lab.died_out(), "nobody survives a zero-length lifespan");
+        lab.heard();
+        assert!(!lab.died_out(), "looked at");
+        lab.skip(1);
+        assert!(lab.died_out(), "and the next one is noticed again");
+
+        let founders = Experiment::new(ExperimentConfig { seed: 7, ..ExperimentConfig::default() })
+            .genomes()
+            .get(..40)
+            .expect("forty of them")
+            .to_vec();
+        let births = lab.births();
+        lab.refound("Learnt", founders.clone());
+        let born: Vec<Genome> =
+            lab.generation().evolies().iter().map(|evoly| evoly.genome().clone()).collect();
+        assert_eq!(born, founders, "the founders given are on screen");
+        assert_eq!(lab.births(), births + 1, "born anew: the sprites are drawn again");
+        assert_eq!(lab.experiment().chronicle().generations(), 2, "nothing more was recorded");
+        assert!(!lab.died_out(), "and the question is answered");
+    }
+
+    #[test]
+    fn a_preserved_generation_that_dies_is_not_an_extinction_to_ask_about() {
+        let doomed = ExperimentConfig { lifespan_seconds: 0, ..ExperimentConfig::default() };
+        let mut lab = Lab::new(1, doomed);
+        lab.preserve(true);
+        lab.skip(3);
+        assert!(!lab.died_out(), "it is born again whoever waits");
     }
 }

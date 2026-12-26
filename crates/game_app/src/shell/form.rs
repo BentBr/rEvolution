@@ -394,7 +394,7 @@ mod tests {
         let customs = [custom("My Bog")];
         let mut form = form();
         let mut seen = Vec::new();
-        for _ in 0..8 {
+        for _ in 0..10 {
             seen.push(form.value(Field::Habitat, Locale::En, &customs));
             form.adjust(Field::Habitat, Step::Up, customs.len());
         }
@@ -406,6 +406,8 @@ mod tests {
                 "The Island",
                 "The Maze",
                 "Tar Fields",
+                "The Gauntlet",
+                "The Labyrinth",
                 "My Bog",
                 "Open Plain",
                 "The Mire"

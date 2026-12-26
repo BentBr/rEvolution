@@ -29,9 +29,12 @@ pub(crate) fn check(
             justify_content: JustifyContent::Center,
             align_items: AlignItems::Center,
             border_radius: rounded(7.0),
+            // An empty box is as dark as a page: its edge shows where it is.
+            border: UiRect::all(Val::Px(2.0)),
             ..default()
         };
-        row.spawn((Clickable::new(action, rest, hover), frame, BackgroundColor(rest)))
+        let edge = BorderColor::all(if on { EVOLY } else { LIFT });
+        row.spawn((Clickable::new(action, rest, hover), frame, BackgroundColor(rest), edge))
             .with_children(|frame| {
                 if on {
                     frame.spawn(icon(kit, Icon::Check, 18.0, ABYSS));

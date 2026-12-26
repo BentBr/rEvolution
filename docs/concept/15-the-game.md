@@ -20,23 +20,31 @@ adds one thing to see or to set, and says why.
 
 | Rule | Status |
 |---|---|
-| **Founding from a save.** A new experiment can take its founders from a saved experiment instead of random genomes: the population of that save as it stands. Setup gets a line "Founders: random / from a saved experiment". | the founders [built] (`Experiment::founded_by`; headless: `--from <FILE>`), the line in the setup [planned M7] |
-| **Changing the habitat of a running experiment.** Between two generations the player can move the population to another unlocked habitat. The chronicle goes on and notes the move; survival is measured per stay. | [planned M7] |
-| **Extinction** recolonises with random founders, as today - or the player loads a save and goes on from there. | recolonise [built], the offer to load [planned M7] |
-| **Same seed, same history** still holds: a history is seed + settings + founders + the list of moves (generation, habitat). A founding population is part of the save. | [planned M7] |
-| Genomes of different lengths, and settings that differ from those the lineage grew up with, are allowed: that is the experiment. | [planned M7] |
+| **Founding from a save.** A new experiment can take its founders from a saved experiment instead of random genomes: the population of that save as it stands. Setup gets a line "Founders: random / from a saved experiment". | [built]: `Experiment::founded_by`; in the setup the line "Founders are" under Population opens the list of saved experiments; headless: `--from <FILE>` |
+| **Changing the habitat of a running experiment.** Between two generations the player can move the population to another unlocked habitat. The move happens at the next birth: the running generation finishes where it is. The chronicle goes on; a habitat counts as mastered only by a total adaptation reached after the move (`Experiment::adapted_here`). In the window: "Change habitat" in the pause menu, open from step 7. The move is noted in the history of the experiment. | [built] |
+| **Extinction** recolonises with random founders, as today - or the player loads a save and goes on from there. | [built] |
+| **Other founders for a running experiment.** The Evolies of a saved experiment take the place of the population, from the next birth on: "Founders from a saved experiment" in the pause menu and on the page "All settings", open from step 7. | [built]: `Experiment::resettle` |
+| **Changing the settings of a running experiment.** Reproduction, lifespan, mutation, top speed, the limit and gain of genes and what the traits count for can be changed, from the next birth on. What an experiment is stays: seed, habitat (it has its own page), founders, motor genes at the start, ancestry. "Change settings" in the pause menu and on the page "All settings", open from step 7. | [built]: `Experiment::retune` |
+| **The history of an experiment.** Every such deed is kept with the number of the generation born under it - a move, changed settings (before and after), other founders (the name of the save), preserving and back to nature - stored in the save and listed on the page "All settings" under "Changes to this experiment". | [built]: `Experiment::history` |
+| **Same seed, same history** still holds: a history is seed + settings + founders + the list of moves (generation, habitat). A founding population is part of the save. | [built]: the moves and the preserve switch are deterministic and stored in the save (format 8); they are not part of the settings code, which describes a start |
+| Genomes of different lengths, and settings that differ from those the lineage grew up with, are allowed: that is the experiment. | [built] |
 
 What this changes in the code: `Experiment` gets founders that can be given, and a habitat
 that can change; `ExperimentConfig` no longer says everything about a history, so the save
 carries the moves. The save format rises. Total adaptation, stasis and the per-habitat
 achievements are counted per stay in a habitat, not over the whole chronicle.
 
-**Preserving a population [planned M7].** A total adaptation does not repeat by itself: the
-next generation mutates and is placed anew. A switch on the experiment screen ("Preserve" /
-"Back to nature", with a tooltip) freezes it: while it is on, no child mutates and every
-generation starts from the same places, so every generation is the same and a 100 % stays a
-100 %. Switched off, mutation and random placement go on as before. The switch is part of
-the history (generation and state), so a seed still replays.
+**Preserving a population [built].** A total adaptation does not repeat by itself: the
+next generation mutates and is placed anew. A switch at the foot of the sidebar ("Preserve" /
+"Back to nature", with a tooltip; open from step 7) freezes it. Preserved is the generation
+culled last - the one whose result the player has just seen - or, before the first cull,
+the running one. From the next birth on that very generation is born again and again: the
+same genomes, the same places, the same chances, so a 100 % stays a 100 %. A preserved
+generation is shown, not recorded: the chronicle and the count of generations stand still,
+nothing is bred, and no achievement can be earned by waiting. Back to nature, the next cull
+counts again and its survivors breed with mutation as before. The switch is part of the
+history (generation and state), so a seed still replays. The experiment stores what the
+last generations were born from: save format 8.
 
 ## 2. Habitats that build on each other
 
@@ -53,8 +61,8 @@ card - and, like custom habitats since this change, a short description.
 | Medium | The Island | a free-standing refuge: stop in time | [built] |
 | Hard | The Maze | the Chicane with a third wall before the refuge: made for Evolies that know the Chicane | [built] |
 | Hard | Tar Fields | around two fields of tar, south and then north: precision | [built] |
-| Very hard | The Gauntlet | long and narrow: energy runs out unless the Evolies rest or feed | [planned M7] |
-| Ultra | The Labyrinth | more turns than random founders ever find | [planned M7] |
+| Very hard | The Gauntlet | the Tar Fields with a third field of tar right before the refuge; made for Evolies that know the Tar Fields | [built] |
+| Ultra | The Labyrinth | the Maze with a fourth wall right at the refuge; made for Evolies that know the Maze | [built] |
 
 - **Levels [built].** `domain_habitat::Level`; a habitat's card in the picker shows the
   level's picture and name, a medal once it is mastered, and a padlock with what opens it
@@ -90,20 +98,33 @@ card - and, like custom habitats since this change, a short description.
   habitat gets its complexity: random founders stay without survivors over a set number of
   generations and seeds, and a transplanted lineage has survivors. A habitat that fails
   this is easier than it looks and is filed lower. No hidden help: the cull stays binary.
-- **Evolies look their part.** The picture of an Evoly follows the number of its motor
+- **Evolies look their part [built].** The picture of an Evoly follows the number of its motor
   genes (new designs by the author): ten forms, a new one every ten genes (1-10, 11-20, ...
   91-100), each more elaborate than the one before, with slight changes within a form as
-  the genes are added. Beyond 100 genes nothing changes any more. Vitality keeps showing
-  in the build.
+  the genes are added: a spot on the back per gene above the first of a form. Beyond 100
+  genes nothing changes any more. Vitality keeps showing in the build. The slain and the
+  ones stuck in tar have pictures of their own per form; a tar pit has its own tile.
+  Dropped for now, with hunger: the pictures for exhausted, dazed and attacking, the
+  effects on top, the ring around siblings.
 
 ## 3. A beginning that opens up bit by bit
 
 **[built]** the steps as a pure function (`domain_opening`), and what follows them: the
 main menu, the setup, the habitat picker, the speeds and buttons of a running experiment,
 the sidebar, the click on an Evoly, saving, the switch "Everything open from the start" in
-the settings (and `--unlocked` on the command line). **[planned M7]** what the game says
-at each step (the callouts of `docs/design/the-game.md`), founding from a save in the
-setup, changing the habitat.
+the settings (and `--unlocked` on the command line), and what the game says at each step.
+Changing the habitat of a running experiment is described in section 1.
+
+**The callouts [built].** Each step is explained once, by a tour of one to four callouts
+over the paused experiment (the first experiment begins with nursery, refuge, lifespan and
+cull). A tour begins at the start of a generation, at most one per generation, and the
+career remembers the explained steps (`career.revo`, format 3). Enter, Space or the button
+go on; nothing else answers meanwhile. Different from the designer's table: every tour is
+told in the running experiment, where its step is earned - the tours of steps 4 to 8 name
+what is new in the setup instead of pointing at it there, so that the player learns at once
+that going back to the setup is worth it. The callout of step 6 also says what mutation
+rate and mutation step mean, and that the harder habitats are mastered with less of both.
+Who opens everything in the settings is told nothing.
 
 Nothing of this is stored on its own: what is open is a pure function of what the player
 has earned (achievements and career), like the achievements themselves. A player who
@@ -163,7 +184,7 @@ enum **without a catch-all arm**, which does not compile when an achievement is 
   generations and a million deaths included; the two ten times larger read those records
   ten times.
 
-**[built]** New achievements, each with its witness and its route (32 in all):
+**[built]** New achievements, each with its witness and its route (34 in all):
 
 - one per built-in habitat: mastering it;
 - *Cosmopolitan*: every built-in habitat mastered (already listed in
@@ -185,7 +206,7 @@ enum **without a catch-all arm**, which does not compile when an achievement is 
 
 - **Mastered means total adaptation:** every Evoly of a full population survives, once.
   Chance has a part in it; that is accepted.
-- **Ten forms of the Evoly**, a new one every ten motor genes up to 100.
+- **Ten forms of the Evoly**, a new one every ten motor genes up to 100 [built].
 - **The temperament is a step of the opening.** Before that step every trait counts 0 %:
   the first habitats are adapted to within a few dozen generations.
 
@@ -194,10 +215,25 @@ enum **without a catch-all arm**, which does not compile when an achievement is 
 - **After an extinction the game asks** what to do - the last save or random founders -
   only from the tenth extinction of an experiment on, and only if a save exists. Until
   then extinctions are what a beginner sees most; by then the player knows what to do.
-  "Always, without asking" stays as the designer drew it. [planned M7]
+  "Always, without asking" stays as the designer drew it. [built] The question comes at
+  the start of the generation after the extinction, only once founding from a save is
+  open (step 7) and only while the experiment is watched: a fast-forward is never
+  interrupted and recolonises with random founders. The random founders are there
+  already; choosing the save replaces them with its Evolies (as many as the carrying
+  capacity holds), as founders of a new lineage. "The last save" is the file written
+  last. With the box ticked the answer is remembered (`settings.json`,
+  `after_extinction`) and given without asking from the tenth extinction on; the
+  settings page has a line to change it. A save that cannot be read says so and the
+  random founders stay.
 - **Players who already have achievements** find open what they have earned.
-- **Three new habitats now** (The Island, The Maze, Tar Fields). The Gauntlet and The
-  Labyrinth wait for hunger: without it "long and narrow" asks for nothing new.
+- **Five new habitats** (The Island, The Maze, Tar Fields, The Gauntlet, The Labyrinth).
+  Hunger is dropped for now, so the last two are hard in another way: each is the habitat
+  before it with one more obstacle right at the refuge. Random founders hardly ever master
+  them; Evolies that know the habitat before do, within some twenty generations (filed by
+  test: Tar Fields `A1` then The Gauntlet `A1`; Chicane `B2`, The Maze `A1`, then The
+  Labyrinth `C3`).
+- **A fast-forward stops for the question after an extinction**, or lets the saved Evolies
+  take over when the player always wants that: asked at its start.
 - **The Chicane has a route:** seed `B2`, temperament at 0 %, masters it in generation 65.
 
 ## Decisions needed before building
@@ -211,9 +247,10 @@ The pictures, screens and texts for this plan: `docs/design/the-game.md`.
 1. The contract for achievements [built]; habitat descriptions [built].
 2. Complexity per built-in habitat and its icon; "mastered" per habitat in the career [built].
 3. The opening steps (section 3) as a pure function, then the screens that follow it [built];
-   the callouts [planned M7].
-4. Lineages: founders from another experiment [built]; in the setup, then changing the
-   habitat, the question after an extinction, the preserve switch [planned M7].
-5. New habitats, each filed by test; their achievements; *Cosmopolitan* and *Ontogeny* [built];
-   The Gauntlet and The Labyrinth [planned M7].
+   the callouts [built].
+4. Lineages: founders from another experiment, also in the setup; changing the habitat;
+   the preserve switch; the question after an extinction; changing the settings of a
+   running experiment; the history of an experiment [built].
+5. New habitats, each filed by test; their achievements; *Cosmopolitan* and *Ontogeny*; The Gauntlet
+   and The Labyrinth [built].
 6. The Evolies' looks by genome size, when the designs are there.

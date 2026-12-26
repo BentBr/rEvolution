@@ -9,13 +9,17 @@
 use bevy::ecs::hierarchy::ChildSpawnerCommands;
 use bevy::prelude::*;
 
+use super::callout::Explained;
 use super::chart::chart_block;
 use super::hud::{BOTTOM, SIDE, SPEEDS, Slot, TILES, TOP};
 use super::press::{Control, Press};
 use super::theme::{ABYSS, EVOLY, EVOLY_BRIGHT, Fonts, HULL, INK, Icon, LIFT, MIST, SHELL};
 use super::widgets::{Kit, icon, rounded, words};
+use crate::shell::Target;
 
 const CHART_HEIGHT: f32 = 50.0;
+/// The tile that counts the Evolies in the refuge.
+const IN_REFUGE: usize = 2;
 
 /// A panel of the run; shown only while an experiment is on screen.
 #[derive(Debug, Component)]
@@ -90,9 +94,13 @@ fn top_bar(commands: &mut Commands, kit: &Kit) {
     };
     let tile = |parent: &mut ChildSpawnerCommands, index: usize| {
         let column = Node { flex_direction: FlexDirection::Column, flex_shrink: 0.0, ..default() };
-        parent.spawn(column).with_children(|column| {
-            column.spawn(text(Slot::TileValue(index), kit.fonts.display(15.0), SHELL));
-            column.spawn(text(Slot::TileLabel(index), kit.fonts.text(11.0), MIST));
+        let mut counter = parent.spawn(column);
+        if index == IN_REFUGE {
+            counter.insert(Explained(Target::Counter));
+        }
+        counter.with_children(|lines| {
+            lines.spawn(text(Slot::TileValue(index), kit.fonts.display(15.0), SHELL));
+            lines.spawn(text(Slot::TileLabel(index), kit.fonts.text(11.0), MIST));
         });
     };
     commands
@@ -107,7 +115,7 @@ fn top_bar(commands: &mut Commands, kit: &Kit) {
                 align_items: AlignItems::FlexEnd,
                 ..default()
             };
-            top.spawn(life).with_children(|life| {
+            top.spawn((life, Explained(Target::Lifespan))).with_children(|life| {
                 life.spawn(text(Slot::Life, kit.fonts.strong(12.0), SHELL));
                 let track = Node {
                     width: Val::Percent(100.0),
@@ -165,7 +173,7 @@ fn bottom_bar(commands: &mut Commands, kit: &Kit) {
                 flex_shrink: 0.0,
                 ..default()
             };
-            bottom.spawn(buttons).with_children(|buttons| {
+            bottom.spawn((buttons, Explained(Target::Controls))).with_children(|buttons| {
                 let row = || Node { column_gap: Val::Px(6.0), ..default() };
                 buttons.spawn(row()).with_children(|speeds| {
                     for (speed, key) in SPEEDS {

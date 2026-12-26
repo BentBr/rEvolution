@@ -106,6 +106,9 @@ pub(crate) fn changed(settings: Settings, action: UiAction) -> Option<Settings> 
             UiAction::OpenEverything => {
                 Settings { everything_open: !settings.everything_open, ..settings }
             }
+            UiAction::AfterExtinction(after_extinction) => {
+                Settings { after_extinction, ..settings }
+            }
             _ => return None,
         }
         .checked(),
@@ -165,7 +168,7 @@ impl Shell {
         let settings = self.settings;
         let modes = MODES.map(|(mode, name)| (self.label(name), UiAction::Display(mode)));
         let (sizes, size) = self.sizes();
-        vec![
+        let mut rows = vec![
             Row::Title(self.label(Msg::Settings)),
             Row::Languages {
                 label: self.label(Msg::SettingsLanguage),
@@ -197,9 +200,11 @@ impl Shell {
                 action: UiAction::OpenEverything,
                 hint: self.label(Msg::OpenEverythingHint),
             },
-            self.button(Msg::Credits, UiAction::Open(Screen::Credits)),
-            self.back(),
-        ]
+        ];
+        rows.extend(self.after_extinction_row());
+        rows.push(self.button(Msg::Credits, UiAction::Open(Screen::Credits)));
+        rows.push(self.back());
+        rows
     }
 }
 
@@ -323,7 +328,16 @@ mod tests {
                 _ => None,
             })
             .collect();
-        assert_eq!(choices.len(), 2, "display and window size");
+        assert_eq!(choices.len(), 3, "display, window size, founders after an extinction");
+        assert_eq!(
+            choices[2],
+            (
+                "Gründer nach einem Aussterben",
+                vec!["Fragen", "Zufällig", "Aus gespeichertem Experiment"],
+                Some(0)
+            ),
+            "the game asks, to begin with"
+        );
         assert_eq!(
             choices[0],
             ("Anzeige", vec!["Fenster", "Rahmenlos", "Vollbild"], Some(2)),

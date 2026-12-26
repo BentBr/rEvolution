@@ -6,14 +6,19 @@ pub(crate) mod ask;
 pub(crate) mod awards;
 pub(crate) mod backdrop;
 pub(crate) mod bars;
+pub(crate) mod bubble;
+pub(crate) mod callout;
 pub(crate) mod cards;
 pub(crate) mod chart;
 pub(crate) mod controls;
 pub(crate) mod creator;
 pub(crate) mod display;
 pub(crate) mod effects;
+pub(crate) mod extinct;
+pub(crate) mod form;
 pub(crate) mod hud;
 pub(crate) mod icon;
+pub(crate) mod keep;
 pub(crate) mod menu;
 pub(crate) mod music;
 pub(crate) mod opening;
@@ -58,20 +63,35 @@ pub(crate) fn plugin(app: &mut App) {
                     .chain(),
             ),
         )
-        .add_systems(FixedUpdate, playback::advance.run_if(playback::playing))
+        .add_systems(
+            FixedUpdate,
+            playback::advance.run_if(playback::playing).run_if(callout::quiet),
+        )
         .add_systems(
             Update,
             (
                 (theme::scale, theme::follow_language, display::apply, display::follow).chain(),
                 icon::set,
                 pointer::track,
-                (press::stage, menu::clicks, press::press, controls::drag).chain(),
+                (
+                    press::stage,
+                    menu::clicks,
+                    (press::press, controls::drag).chain().run_if(callout::quiet),
+                )
+                    .chain(),
                 menu::keys,
                 creator::input,
                 (playback::controls, selection::select, selection::trace)
                     .chain()
-                    .run_if(playback::playing),
-                playback::fast_forward,
+                    .run_if(playback::playing)
+                    .run_if(callout::quiet),
+                (
+                    callout::begin.run_if(playback::playing),
+                    extinct::ask.run_if(playback::playing),
+                    extinct::history,
+                    playback::fast_forward,
+                )
+                    .chain(),
                 effects::perform,
                 (awards::clock, awards::record).chain(),
                 toast::show,
@@ -90,6 +110,7 @@ pub(crate) fn plugin(app: &mut App) {
                     sidepanel::draw,
                     scroll::wheel,
                     ask::show,
+                    callout::draw,
                 ),
             )
                 .chain(),

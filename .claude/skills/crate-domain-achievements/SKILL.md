@@ -73,7 +73,7 @@ data goes into `crate-domain-chronicle` first. Do not add side channels.
 ## Habitats, Cosmopolitan, Ontogeny
 
 - `AchievementId::Mastered(HabitatId)`: one per built-in habitat, stored as its position
-  (23) followed by the habitat's. `Cosmopolitan` (24), `Ontogeny` (25). 32 in all.
+  (23) followed by the habitat's. `Cosmopolitan` (24), `Ontogeny` (25). 34 in all.
 - All three are of the player: `Player::mastered` (`Mastered::of(habitats)`) and
   `Player::opened`. The crate depends on `domain_habitat` for this - a deliberate rule in
   `crates/arch_tests/src/rules.rs`.

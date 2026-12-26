@@ -2,10 +2,10 @@
 
 use std::path::PathBuf;
 
-use domain_experiment::ExperimentConfig;
+use domain_experiment::{ExperimentConfig, HabitatChoice};
 use domain_habitat::Habitat;
 use domain_i18n::Locale;
-use infra_persistence::DisplayMode;
+use infra_persistence::{AfterExtinction, DisplayMode};
 
 use super::{Dial, Field, Step, Switch, Tool};
 
@@ -25,6 +25,16 @@ pub(crate) enum Screen {
     HabitatList,
     /// Every habitat with a small picture, to choose one for the new experiment.
     HabitatPicker,
+    /// Random founders or every saved experiment, to choose who founds the new one.
+    FoundersPicker,
+    /// Every habitat, to move the running experiment's population to another one.
+    HabitatChange,
+    /// The question after an extinction: who founds the habitat anew.
+    Extinct,
+    /// The settings of the running experiment, to change.
+    Retune,
+    /// Every saved experiment, to let its Evolies take over the running one.
+    Refound,
     Achievements,
     /// Asks whether every unlocked achievement should really be removed.
     AchievementsReset,
@@ -71,6 +81,22 @@ pub(crate) enum UiAction {
     Mute(Dial),
     /// Switch the step-by-step opening of the game off, or on again.
     OpenEverything,
+    /// The button of a callout: its next stop, or its end.
+    CalloutNext,
+    /// Who founds the new experiment: a saved one by its place in the list, or random.
+    Founders(Option<usize>),
+    /// Move the running experiment to the habitat at this place of the list.
+    MoveTo(usize),
+    /// After an extinction: the Evolies of the saved experiment (`true`) or random ones.
+    Recolonise(bool),
+    /// Tick or clear "Always, without asking".
+    Unasked,
+    /// Apply the changed settings to the running experiment.
+    Retune,
+    /// Let the Evolies of the saved experiment at this place of the list take over.
+    RefoundFrom(usize),
+    /// What happens after an extinction from now on.
+    AfterExtinction(AfterExtinction),
     Quit,
     /// Show one of the addresses of the credits page in the browser.
     OpenLink(Link),
@@ -122,6 +148,16 @@ pub(crate) enum Copied {
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) enum Effect {
     Start(ExperimentConfig),
+    /// Start an experiment founded by the population of this saved one.
+    Found(ExperimentConfig, PathBuf),
+    /// The running experiment lives in this habitat from the next generation on.
+    MoveTo(HabitatChoice),
+    /// The Evolies of this saved experiment found the habitat on screen anew.
+    Refound(PathBuf),
+    /// From the next generation on the Evolies of this saved experiment live there.
+    Resettle(PathBuf),
+    /// The running experiment goes on under these settings from the next generation on.
+    Retune(ExperimentConfig),
     Load(PathBuf),
     Save(String),
     SaveHabitat {
@@ -130,6 +166,8 @@ pub(crate) enum Effect {
         habitat: Habitat,
     },
     SaveSettings,
+    /// Store what the career has noted.
+    SaveCareer,
     /// Forget every unlocked achievement, on disk as well.
     ResetAchievements,
     /// Give the setup form a random seed.

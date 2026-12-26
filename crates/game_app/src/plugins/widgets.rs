@@ -93,6 +93,14 @@ pub(crate) const fn look(action: UiAction) -> (Option<Icon>, bool) {
         | UiAction::Reseed
         | UiAction::Toggle(_)
         | UiAction::OpenEverything
+        | UiAction::CalloutNext
+        | UiAction::Founders(_)
+        | UiAction::MoveTo(_)
+        | UiAction::Recolonise(_)
+        | UiAction::Unasked
+        | UiAction::Retune
+        | UiAction::RefoundFrom(_)
+        | UiAction::AfterExtinction(_)
         | UiAction::Copy(_)
         | UiAction::Load(_)
         | UiAction::LoadHabitat(_)

@@ -191,6 +191,10 @@ pub(crate) enum Icon {
     Pause,
     Close,
     Until,
+    /// A jar: the generation is preserved.
+    Preserve,
+    /// A leaf: back to nature.
+    Nature,
     Sound,
     Muted,
     Dice,
@@ -228,6 +232,8 @@ impl Icon {
             Self::Pause => "icons/pause.png",
             Self::Close => "icons/close.png",
             Self::Until => "icons/until.png",
+            Self::Preserve => "icons/preserve.png",
+            Self::Nature => "icons/nature.png",
             Self::Sound => "icons/sound.png",
             Self::Muted => "icons/muted.png",
             Self::Dice => "icons/dice.png",
@@ -323,6 +329,8 @@ mod tests {
             Icon::Pause,
             Icon::Close,
             Icon::Until,
+            Icon::Preserve,
+            Icon::Nature,
             Icon::Sound,
             Icon::Muted,
         ];

@@ -61,7 +61,8 @@ mastered are in [15 — From simulator to game](15-the-game.md).
 | 4 | The Island | a free-standing refuge: stop in time [built] |
 | 5 | The Maze | the Chicane and one more turn: made for Evolies that know the Chicane [built] |
 | 5 | Tar Fields | around two fields of tar [built] |
-| 6 | The Gauntlet | long and energy-poor: kill or hold together to make it [planned M5] |
+| 6 | The Gauntlet | the Tar Fields and a third field at the refuge: made for Evolies that know the Tar Fields [built] |
+| 6 | The Labyrinth | the Maze and a fourth wall at the refuge: made for Evolies that know the Maze [built] |
 | 7 | Shifting Ground | the habitat changes every N generations: can a population re-adapt? [planned M6] |
 
 ## Research goals: questions the lab can answer

@@ -62,8 +62,10 @@ Concept: `docs/concept/04-generation.md`.
 
 ## Levels and the built-in habitats
 
-`crates/domain_habitat/src/presets.rs`: `HabitatId` has seven variants (Open Plain, The Mire,
-The Wall, Chicane, The Island, The Maze, Tar Fields) and `HabitatId::level()` files each
+`crates/domain_habitat/src/presets.rs`: `HabitatId` has nine variants (Open Plain, The Mire,
+The Wall, Chicane, The Island, The Maze, Tar Fields, The Gauntlet, The Labyrinth - the last
+two are the habitat before them with one more obstacle at the refuge, proven only with
+founders that know that habitat: `crates/domain_experiment/tests/evolution.rs`) and `HabitatId::level()` files each
 under a `Level` (Easy to Ultra; `Level::below()`). A level opens when a habitat of the level
 below is mastered (`domain_opening`).
 

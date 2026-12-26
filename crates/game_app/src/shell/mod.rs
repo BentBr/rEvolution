@@ -12,16 +12,20 @@ mod code;
 mod creator;
 mod credits;
 mod entry;
+mod extinct;
 mod field;
 mod form;
+mod founders;
 mod habitats;
 mod moves;
 mod notice;
 mod overview;
 mod panel;
 mod prefs;
+mod retune;
 mod rows;
 mod steps;
+mod tour;
 mod typing;
 
 use std::path::PathBuf;
@@ -30,14 +34,16 @@ pub(crate) use action::{Copied, Effect, Link, Screen, UiAction};
 pub(crate) use awards::texts as achievement_texts;
 use bevy::prelude::Resource;
 pub(crate) use creator::{Creator, Tool};
-use domain_experiment::ExperimentConfig;
+use domain_experiment::{Change, ExperimentConfig};
 use domain_i18n::Locale;
+pub(crate) use extinct::ASK_FROM;
 pub(crate) use field::{Field, Step, Switch, preset_name};
 pub(crate) use form::SetupForm;
 use infra_persistence::{Career, SaveSummary, SavedHabitat, Settings, Unlocked};
 pub(crate) use notice::{Notice, flaw_text};
 pub(crate) use panel::{Access, Card, Layout, Panel, Picture, Row};
 pub(crate) use prefs::Dial;
+pub(crate) use tour::{Callout, Target, Tour};
 pub(crate) use typing::Editing;
 
 /// Longest name a save or habitat can be given.
@@ -88,6 +94,18 @@ pub(crate) struct Shell {
     pub(crate) languages_open: bool,
     /// What the command line asked for.
     pub(crate) asked: Asked,
+    /// The tour being told, if one is: the callouts that explain a step.
+    /// The saved experiment whose Evolies found the next one; none means random ones.
+    pub(crate) founders: Option<PathBuf>,
+    /// The saved experiment the question after an extinction offers.
+    offered: Option<PathBuf>,
+    /// Whether "Always, without asking" is ticked in that question.
+    unasked: bool,
+    /// What the player did to the experiment on screen, as the experiment keeps it.
+    pub(crate) history: Vec<Change>,
+    pub(crate) tour: Option<Tour>,
+    /// The generation at which the last tour began: the next one waits for another.
+    told_at: Option<u32>,
 }
 
 impl Shell {
@@ -111,6 +129,12 @@ impl Shell {
             running: None,
             languages_open: false,
             asked: Asked::default(),
+            founders: None,
+            offered: None,
+            unasked: false,
+            history: Vec::new(),
+            tour: None,
+            told_at: None,
         }
     }
 
@@ -181,7 +205,15 @@ impl Shell {
             | UiAction::Sized(..)
             | UiAction::Dial(..)
             | UiAction::Mute(_)
+            | UiAction::AfterExtinction(_)
             | UiAction::OpenEverything => self.adjust_settings(action),
+            UiAction::CalloutNext => self.next_stop(),
+            UiAction::Founders(index) => self.choose_founders(index),
+            UiAction::MoveTo(index) => self.move_to(index),
+            UiAction::Recolonise(saved) => self.recolonise(saved),
+            UiAction::Unasked => self.toggle_unasked(),
+            UiAction::Retune => self.retune(),
+            UiAction::RefoundFrom(index) => self.refound_from(index),
             UiAction::Quit => vec![Effect::Quit],
             UiAction::OpenLink(link) => vec![Effect::OpenLink(link.address())],
             UiAction::Cancel => self.cancel(),

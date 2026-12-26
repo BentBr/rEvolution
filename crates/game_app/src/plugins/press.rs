@@ -32,6 +32,8 @@ pub(crate) enum Control {
     Ancestor { older: bool },
     /// Show what the experiment was started with.
     Settings,
+    /// Preserve the generation seen last, or - while one is preserved - give it back.
+    Preserve { on: bool },
 }
 
 /// A button of the run, with its colours at rest and under the pointer.
@@ -47,6 +49,8 @@ pub(crate) fn lit(control: Control, playback: Playback) -> bool {
     match control {
         Control::Key(key) => !playback.fast && speed_for(key) == Some(playback.speed),
         Control::Deselect | Control::Ancestor { .. } | Control::Settings => false,
+        // A preserved generation keeps its switch lit.
+        Control::Preserve { on } => on,
     }
 }
 
@@ -58,12 +62,17 @@ pub(crate) fn pressed(control: Control, playback: Playback, lab: Option<&mut Lab
             lab.deselect();
             playback
         }
+        (Control::Preserve { on }, Some(lab)) => {
+            lab.preserve(!on);
+            playback
+        }
         (Control::Ancestor { older }, Some(lab)) => {
             lab.step_ancestor(older);
             playback
         }
         // The settings are a screen of the shell: `press` opens it.
-        (Control::Deselect | Control::Ancestor { .. }, None) | (Control::Settings, _) => playback,
+        (Control::Deselect | Control::Ancestor { .. } | Control::Preserve { .. }, None)
+        | (Control::Settings, _) => playback,
     }
 }
 
@@ -74,7 +83,11 @@ pub(crate) fn stage(shell: Res<Shell>, mut buttons: Query<(&Press, &mut Node)>) 
     for (button, mut node) in &mut buttons {
         let open = match button.control {
             Control::Key(key) => answers_at(step, key, false),
-            Control::Deselect | Control::Ancestor { .. } | Control::Settings => true,
+            // The switch that preserves is only drawn where it is open.
+            Control::Deselect
+            | Control::Ancestor { .. }
+            | Control::Settings
+            | Control::Preserve { .. } => true,
         };
         let wanted = if open { Display::Flex } else { Display::None };
         if node.display != wanted {
@@ -229,5 +242,20 @@ mod tests {
         pressed(Control::Deselect, playback, Some(&mut lab));
         assert!(lab.selected().is_none(), "closed: nobody is selected");
         assert_eq!(pressed(Control::Deselect, playback, None), playback, "no lab: nothing");
+    }
+
+    #[test]
+    fn the_switch_preserves_the_generation_and_gives_it_back() {
+        let mut lab = Lab::new(1, ExperimentConfig::default());
+        let playback = Playback::default();
+        let off = Control::Preserve { on: false };
+        assert!(!lit(off, playback), "not lit in nature");
+        assert_eq!(pressed(off, playback, Some(&mut lab)), playback, "the playback goes on");
+        assert!(lab.experiment().is_preserved(), "preserved");
+        let on = Control::Preserve { on: true };
+        assert!(lit(on, playback), "lit while a generation is preserved");
+        pressed(on, playback, Some(&mut lab));
+        assert!(!lab.experiment().is_preserved(), "back to nature");
+        assert_eq!(pressed(off, playback, None), playback, "no lab: nothing");
     }
 }

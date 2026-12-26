@@ -116,8 +116,8 @@ do not pick silently. Build order: `docs/concept/11-roadmap.md`.
 
 - The game opens step by step (`domain_opening`). A fresh data folder shows a new player's
   game: `--start creator`, `picker`, `load` or `achievements` then stay on the main menu, and
-  `--start lab` runs the Open Plain with the seed `TIDEPOOL74`. Add `--unlocked` to see
-  everything.
+  `--start lab` runs the Open Plain with the seed `TIDEPOOL74`, paused under its first
+  callout. Add `--unlocked` to see everything and no callout.
 
 - Bevy 0.20 splits rendering from types: `bevy_sprite_render` and `bevy_ui_render` must be in
   the feature list next to `bevy_sprite` and `bevy_ui`, or the window stays black.

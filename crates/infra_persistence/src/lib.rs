@@ -29,7 +29,8 @@ use domain_simulation::Generation;
 pub use library::{Library, SavedHabitat, Unlocked, file_stem};
 use serde::{Deserialize, Serialize};
 pub use settings::{
-    DisplayMode, Level, RESOLUTIONS, Settings, UI_SCALE_MAX, UI_SCALE_MIN, WINDOW_MAX, WINDOW_MIN,
+    AfterExtinction, DisplayMode, Level, RESOLUTIONS, Settings, UI_SCALE_MAX, UI_SCALE_MIN,
+    WINDOW_MAX, WINDOW_MIN,
 };
 use thiserror::Error;
 
@@ -38,7 +39,7 @@ use thiserror::Error;
 /// **Raise it with every change to a stored type** - a field added, removed,
 /// reordered or retyped anywhere inside a saved experiment. Files of another format
 /// are refused and removed. A test pins the layout and fails when this was forgotten.
-pub const SAVE_FORMAT: u32 = 6;
+pub const SAVE_FORMAT: u32 = 8;
 /// Layout version of the achievements file.
 ///
 /// It has its own number so that a new layout of the saves does not cost the player
@@ -46,7 +47,7 @@ pub const SAVE_FORMAT: u32 = 6;
 /// appending one changes nothing here.
 pub const ACHIEVEMENTS_FORMAT: u32 = 2;
 /// Layout version of the career file: what the player did over all experiments.
-pub const CAREER_FORMAT: u32 = 2;
+pub const CAREER_FORMAT: u32 = 3;
 /// Layout version of the custom habitat files (JSON).
 pub const HABITAT_FORMAT: u32 = 1;
 /// Layout version of the settings file (JSON).
@@ -104,6 +105,8 @@ pub struct Career {
     pub patience: bool,
     /// Whether at least half of a full population survived a generation.
     pub half_home: bool,
+    /// The steps of the opening the game has explained to the player, by number.
+    pub explained: BTreeSet<u8>,
 }
 
 /// A number that stands for an experiment's seed and settings.

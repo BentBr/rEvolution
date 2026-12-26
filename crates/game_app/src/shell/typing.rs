@@ -57,7 +57,7 @@ impl Editing {
 impl Shell {
     /// Starts typing the value of `field`, if it is one that can be typed.
     pub(super) fn edit(&mut self, field: Field) {
-        if self.screen == Screen::Setup && self.form.is_typed(field) {
+        if self.forms() && self.form.is_typed(field) {
             let text = self.form.value(field, self.locale, &self.customs);
             self.editing = Some(Editing { field: Some(field), text, fresh: true });
         }
@@ -110,7 +110,7 @@ impl Shell {
             }
             UiAction::Reseed if self.screen == Screen::Setup => vec![Effect::NewSeed],
             UiAction::Toggle(switch) => {
-                if self.screen == Screen::Setup {
+                if self.forms() {
                     self.form.toggle(switch);
                 }
                 Vec::new()
@@ -126,7 +126,11 @@ impl Shell {
                 self.screen = Screen::Lab;
                 let config = self.staged(self.form.config(&self.customs));
                 self.running = Some(config.clone());
-                vec![Effect::Start(config)]
+                let from = self.founders_save().map(|(path, _)| path.clone());
+                vec![from.map_or_else(
+                    || Effect::Start(config.clone()),
+                    |path| Effect::Found(config.clone(), path),
+                )]
             }
             UiAction::PickHabitat(index) => {
                 if self.habitat_open(index) {

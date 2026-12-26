@@ -10,19 +10,39 @@ use infra_persistence::{Library, Settings};
 
 use super::menu::Pending;
 use crate::lab::{Lab, Playback};
-use crate::session::{load_lab, save_habitat, save_lab, stirred};
+use crate::session::{
+    found_lab, load_lab, refound_lab, resettle_lab, save_habitat, save_lab, stirred,
+};
 use crate::shell::{Effect, Notice, Screen, Shell};
 
 /// The folder saves, habitats and settings live in.
 #[derive(Debug, Resource)]
 pub(crate) struct Store(pub(crate) Library);
 
+/// Reaches into the running experiment: other founders, other settings, another
+/// habitat. Says what went wrong, if something did - then nothing has changed.
+fn reach(lab: &mut Lab, effect: Effect) -> Result<(), Notice> {
+    match effect {
+        Effect::Refound(path) => refound_lab(lab, &path),
+        Effect::Resettle(path) => resettle_lab(lab, &path),
+        Effect::Retune(wanted) => {
+            lab.retune(&wanted);
+            Ok(())
+        }
+        Effect::MoveTo(habitat) => {
+            lab.move_to(habitat);
+            Ok(())
+        }
+        _ => Ok(()),
+    }
+}
+
 pub(crate) fn perform(
     mut commands: Commands,
     mut pending: ResMut<Pending>,
     mut shell: ResMut<Shell>,
     store: Res<Store>,
-    lab: Option<Res<Lab>>,
+    mut lab: Option<ResMut<Lab>>,
     mut exit: MessageWriter<AppExit>,
     mut labs_started: Local<u32>,
 ) {
@@ -35,6 +55,27 @@ pub(crate) fn perform(
                 *labs_started = labs_started.saturating_add(1);
                 commands.insert_resource(Lab::new(*labs_started, config));
                 commands.insert_resource(Playback::default());
+            }
+            Effect::Found(config, path) => {
+                *labs_started = labs_started.saturating_add(1);
+                match found_lab(&path, *labs_started, config) {
+                    Ok(founded) => {
+                        commands.insert_resource(founded);
+                        commands.insert_resource(Playback::default());
+                    }
+                    Err(notice) => {
+                        shell.notice = Some(notice);
+                        shell.running = None;
+                        shell.screen = Screen::Setup;
+                    }
+                }
+            }
+            Effect::Refound(_) | Effect::Resettle(_) | Effect::Retune(_) | Effect::MoveTo(_) => {
+                if let Some(lab) = &mut lab
+                    && let Err(notice) = reach(lab, effect)
+                {
+                    shell.notice = Some(notice);
+                }
             }
             Effect::Load(path) => {
                 *labs_started = labs_started.saturating_add(1);
@@ -65,6 +106,7 @@ pub(crate) fn perform(
                     shell.notice = Some(Notice::SaveFailed(error.to_string()));
                 }
             }
+            Effect::SaveCareer => drop(store.0.save_career(&shell.career)),
             Effect::ResetAchievements => {
                 let stored = store
                     .0

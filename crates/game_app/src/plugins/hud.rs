@@ -59,7 +59,7 @@ pub(crate) enum Slot {
 
 /// Whether an experiment is on screen, alone or behind a dialog.
 pub(crate) const fn on_run(screen: Screen) -> bool {
-    matches!(screen, Screen::Lab | Screen::Pause | Screen::SaveDialog)
+    matches!(screen, Screen::Lab | Screen::Pause | Screen::SaveDialog | Screen::Extinct)
 }
 
 /// What the panels cover of a window drawn at the designed size.

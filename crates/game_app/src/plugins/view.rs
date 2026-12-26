@@ -15,10 +15,11 @@ use domain_i18n::Locale;
 use domain_math::Rect as Area;
 
 use super::art::{Art, EVOLY_SIZE, Pose, depth, facing, turned};
+use super::form::{build, mark_color};
 use super::hud;
 use super::menu::MenuRoot;
 use super::playback::Forward;
-use super::stage::{Insets, Layer, SLAIN, TAR, bar_height, framing, stage, to_world};
+use super::stage::{Insets, Layer, bar_height, framing, stage, to_world};
 use crate::lab::{Lab, Playback};
 use crate::shell::{Screen, Shell};
 
@@ -34,6 +35,14 @@ pub(crate) struct StageSprite;
 /// Index of the Evoly a sprite shows, within the generation on screen.
 #[derive(Debug, Component)]
 pub(crate) struct EvolySprite(usize);
+
+/// The spots on the back of the Evoly with this index.
+#[derive(Debug, Component)]
+pub(crate) struct MarkSprite(usize);
+
+/// How far above its body the spots of an Evoly are drawn: less than the step between
+/// two Evolies.
+const MARK_ABOVE: f32 = 0.0004;
 
 /// The direction a sprite currently faces, in radians counter-clockwise from east.
 #[derive(Debug, Component)]
@@ -119,9 +128,7 @@ pub(crate) fn frame(
 /// The sprites of one rectangle, back to front.
 fn sprites_of(art: &Art, layer: Layer, size: Vec2) -> Vec<Sprite> {
     match layer.surface() {
-        Some(surface) => {
-            art.piece(surface, size).map(|sprite| Sprite { color: layer.tint(), ..sprite }).to_vec()
-        }
+        Some(surface) => art.piece(surface, size).to_vec(),
         None if layer == Layer::Ground => vec![art.ground(size)],
         None => vec![Sprite::from_color(layer.color(), size)],
     }
@@ -161,7 +168,7 @@ pub(crate) fn draw_stage(
 
 /// Whether Evolies are drawn: an experiment is on screen and not fast-forwarding.
 const fn evolies_visible(screen: Screen, playback: Playback) -> bool {
-    matches!(screen, Screen::Lab | Screen::Pause | Screen::SaveDialog) && !playback.fast
+    hud::on_run(screen) && !playback.fast
 }
 
 /// The generation on screen, if there is one to look at.
@@ -194,11 +201,14 @@ pub(crate) fn sync(
     art: Res<Art>,
     time: Res<Time>,
     mut shown: Local<Option<(u32, u32)>>,
-    mut sprites: Query<(Entity, &EvolySprite, &mut Heading, &mut Transform, &mut Sprite)>,
+    mut sprites: Query<
+        (Entity, &EvolySprite, &mut Heading, &mut Transform, &mut Sprite),
+        Without<MarkSprite>,
+    >,
+    mut marks: Query<(&MarkSprite, &mut Sprite), Without<EvolySprite>>,
 ) {
     let visible = scene.lab();
-    let key =
-        visible.map(|on_screen| (on_screen.id(), on_screen.experiment().upcoming_generation()));
+    let key = visible.map(|on_screen| (on_screen.id(), on_screen.births()));
     if *shown != key {
         *shown = key;
         for (entity, ..) in &sprites {
@@ -230,20 +240,22 @@ pub(crate) fn sync(
         transform.translation = Vec3::new(x, y, depth(Z_EVOLY, marker.0) + above);
         transform.rotation = Quat::from_rotation_z(heading.0);
         transform.scale = Vec3::splat(if chosen { SELECTED_SCALE } else { 1.0 });
-        if mired {
-            // Dead: the colour of the tar or the pale red of the killed, in the pose it
-            // died in.
-            let shade = if evoly.is_slain() { SLAIN } else { TAR };
-            if sprite.color != shade {
-                sprite.color = shade;
-            }
-            continue;
-        }
-        let pose = Pose::at(generation.tick(), evoly.is_sheltered());
-        let vitality = evoly.genome().temperament().vitality.get();
-        let (image, atlas) = art.evoly(pose, vitality, millis, marker.0);
+        let (image, atlas) = if mired {
+            // Dead: the picture of the slain, or of the one stuck in the tar.
+            art.dead(build(evoly), evoly.is_slain())
+        } else {
+            let pose = Pose::at(generation.tick(), evoly.is_sheltered());
+            art.evoly(pose, build(evoly), millis, marker.0)
+        };
         sprite.image = image;
         sprite.texture_atlas = Some(atlas);
+    }
+    for (marker, mut sprite) in &mut marks {
+        let Some(evoly) = generation.evolies().get(marker.0) else { continue };
+        let wanted = mark_color(evoly.is_sheltered());
+        if sprite.color != wanted {
+            sprite.color = wanted;
+        }
     }
 }
 
@@ -254,29 +266,33 @@ fn hatch(commands: &mut Commands, art: &Art, lab: &Lab) {
         let action =
             evoly.action(generation.tick(), generation.lifecycle(), lab.experiment().habitat());
         let heading = facing(action.thrust).unwrap_or(0.0);
-        let vitality = evoly.genome().temperament().vitality.get();
-        let pose = Pose::at(generation.tick(), evoly.is_sheltered());
-        let (image, atlas) = art.evoly(pose, vitality, 0, index);
+        let (image, atlas) = if evoly.is_dead() {
+            art.dead(build(evoly), evoly.is_slain())
+        } else {
+            let pose = Pose::at(generation.tick(), evoly.is_sheltered());
+            art.evoly(pose, build(evoly), 0, index)
+        };
         let (x, y) = to_world(evoly.position());
-        commands.spawn((
+        let size = Some(Vec2::splat(EVOLY_SIZE));
+        let spots = art.marks(build(evoly), evoly.is_sheltered());
+        let mut body = commands.spawn((
             EvolySprite(index),
             Heading(heading),
-            Sprite {
-                image,
-                texture_atlas: Some(atlas),
-                custom_size: Some(Vec2::splat(EVOLY_SIZE)),
-                color: if evoly.is_slain() {
-                    SLAIN
-                } else if evoly.is_mired() {
-                    TAR
-                } else {
-                    Color::WHITE
-                },
-                ..default()
-            },
+            Sprite { image, texture_atlas: Some(atlas), custom_size: size, ..default() },
             Transform::from_xyz(x, y, depth(Z_EVOLY, index))
                 .with_rotation(Quat::from_rotation_z(heading)),
         ));
+        // The spots lie on the back: same size, same turn, a hair above the body.
+        if let Some((marks, cell, color)) = spots {
+            let sprite = Sprite {
+                image: marks,
+                texture_atlas: Some(cell),
+                custom_size: size,
+                color,
+                ..default()
+            };
+            body.with_child((MarkSprite(index), sprite, Transform::from_xyz(0.0, 0.0, MARK_ABOVE)));
+        }
     }
 }
 

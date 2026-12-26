@@ -73,7 +73,7 @@ impl Shell {
         rows
     }
 
-    fn stepper(&self, field: Field) -> Row {
+    pub(super) fn stepper(&self, field: Field) -> Row {
         let typed = self.editing.as_ref().filter(|editing| editing.field == Some(field));
         // A seed is typed or rolled; every other line is stepped.
         let (down, up) = if field == Field::Seed {
@@ -149,6 +149,10 @@ impl Shell {
                 if on {
                     rows.push(self.stepper(*field));
                 }
+                // How many found it, and right below: who.
+                if *field == Field::Founders {
+                    rows.extend(self.founders_rows());
+                }
             }
         }
         rows.push(self.button(Msg::StartExperiment, UiAction::Start));
@@ -188,6 +192,9 @@ impl Shell {
             self.button(Msg::Resume, UiAction::Open(Screen::Lab)),
             self.button(Msg::SaveExperiment, UiAction::Open(Screen::SaveDialog)),
             self.button(Msg::ExperimentSettings, UiAction::Open(Screen::ExperimentSettings)),
+            self.button(Msg::ChangeHabitat, UiAction::Open(Screen::HabitatChange)),
+            self.button(Msg::ChangeSettings, UiAction::Open(Screen::Retune)),
+            self.button(Msg::FoundersPickTitle, UiAction::Open(Screen::Refound)),
             self.button(Msg::MainMenu, UiAction::Open(Screen::MainMenu)),
         ]
         .into_iter()
@@ -238,6 +245,11 @@ impl Shell {
             Screen::HabitatNameDialog => (Layout::Dialog, self.name_dialog(Msg::CreatorSave)),
             Screen::HabitatList => (Layout::Page, self.habitat_list()),
             Screen::HabitatPicker => (Layout::Page, self.habitat_picker()),
+            Screen::FoundersPicker => (Layout::Page, self.founders_picker()),
+            Screen::HabitatChange => (Layout::Page, self.habitat_change()),
+            Screen::Extinct => (Layout::Dialog, self.extinct_rows()),
+            Screen::Retune => (Layout::Page, self.retune_rows()),
+            Screen::Refound => (Layout::Page, self.refound_rows()),
             Screen::Achievements => (Layout::Page, self.achievement_rows()),
             Screen::AchievementsReset => (Layout::Dialog, self.achievement_reset_rows()),
             Screen::Settings => (Layout::Page, self.settings()),
@@ -296,7 +308,7 @@ mod tests {
                 "New experiment",
                 "Load experiment",
                 "Habitat creator",
-                "Achievements  0/32",
+                "Achievements  0/34",
                 "Settings",
                 "Quit"
             ],
@@ -315,7 +327,7 @@ mod tests {
                 "Neues Experiment",
                 "Experiment laden",
                 "Habitat-Editor",
-                "Erfolge  0/32",
+                "Erfolge  0/34",
                 "Einstellungen",
                 "Beenden"
             ],
@@ -383,7 +395,11 @@ mod tests {
             })
             .collect();
         // Two lines belong to a switch that is off: they show their switch only.
-        assert_eq!(steppers.len(), Field::ALL.len() - 2, "one line per field that counts");
+        assert_eq!(
+            steppers.len(),
+            Field::ALL.len() - 1,
+            "a line per field that counts, and who founds"
+        );
         let checks = panel.rows.iter().filter(|row| matches!(row, Row::Check { on: false, .. }));
         assert_eq!(checks.count(), 2, "and the two switches, both off");
         assert_eq!(steppers[0], ("Habitat", "The Wall"), "the habitat comes first");
@@ -517,18 +533,20 @@ mod tests {
                 "The Island (built-in)",
                 "The Maze (built-in)",
                 "Tar Fields (built-in)",
+                "The Gauntlet (built-in)",
+                "The Labyrinth (built-in)",
                 "Bog",
             ],
             "built-in habitats are marked, saved ones carry their name"
         );
         assert_eq!(buttons(&panel), ["Back"], "and a way back");
         assert_eq!(
-            cards[7].action,
-            Some(UiAction::LoadHabitat(7)),
-            "the saved habitat follows the seven built-in ones"
+            cards[9].action,
+            Some(UiAction::LoadHabitat(9)),
+            "the saved habitat follows the nine built-in ones"
         );
         assert_eq!(
-            cards[7].picture,
+            cards[9].picture,
             Picture::Habitat(Box::new(HabitatId::TheMire.build())),
             "each is shown as a picture of itself"
         );
@@ -571,7 +589,7 @@ mod tests {
                     _ => None,
                 })
                 .collect();
-            assert_eq!(lines.len(), Field::ALL.len(), "one line per setting");
+            assert_eq!(lines.len(), Field::ALL.len() + 1, "a line per setting, and who founds");
             for (label, hint) in &lines {
                 assert!(hint.len() > 40, "{locale:?} {label}: a real explanation, got {hint:?}");
                 assert!(hint != label, "{locale:?} {label}: more than the label again");
@@ -579,7 +597,7 @@ mod tests {
             let mut hints: Vec<&String> = lines.iter().map(|(_, hint)| hint).collect();
             hints.sort();
             hints.dedup();
-            assert_eq!(hints.len(), Field::ALL.len(), "{locale:?}: every line has its own text");
+            assert_eq!(hints.len(), lines.len(), "{locale:?}: every line has its own text");
             let pictures: Vec<&Card> = rows
                 .iter()
                 .filter_map(|row| if let Row::Card(card) = row { Some(card) } else { None })
@@ -647,7 +665,7 @@ mod tests {
             description: String::new(),
             habitat: HabitatId::TheMire.build(),
         }];
-        shell.form.pick_habitat(7, 1);
+        shell.form.pick_habitat(9, 1);
         let pictures: Vec<Card> = shell
             .panel()
             .rows
@@ -665,6 +683,8 @@ mod tests {
                 "The Island",
                 "The Maze",
                 "Tar Fields",
+                "The Gauntlet",
+                "The Labyrinth",
                 "Bog"
             ],
             "the built-in habitats, then the saved ones"
@@ -672,7 +692,7 @@ mod tests {
         let chosen: Vec<bool> = pictures.iter().map(|card| card.chosen).collect();
         assert_eq!(
             chosen,
-            [false, false, false, false, false, false, false, true],
+            [false, false, false, false, false, false, false, false, false, true],
             "the chosen one"
         );
         for (index, card) in pictures.iter().enumerate() {
@@ -686,11 +706,11 @@ mod tests {
         let wall = Picture::Habitat(Box::new(HabitatId::TheWall.build()));
         assert_eq!(pictures[2].picture, wall, "the picture is of that habitat");
         let bog = Picture::Habitat(Box::new(HabitatId::TheMire.build()));
-        assert_eq!(pictures[7].picture, bog, "also for a saved one");
-        assert_eq!(pictures[7].lines, ["Your own habitat"], "a saved one is marked as yours");
+        assert_eq!(pictures[9].picture, bog, "also for a saved one");
+        assert_eq!(pictures[9].lines, ["Your own habitat"], "a saved one is marked as yours");
         assert_eq!(pictures[2].lines[0], "Level: Moderate", "how hard the Wall is");
         assert!(pictures[2].lines[1].contains("two motor genes"), "what the Wall asks for");
-        assert_eq!(pictures[7].standing, None, "a habitat of one's own has no level");
+        assert_eq!(pictures[9].standing, None, "a habitat of one's own has no level");
         assert_eq!(buttons(&shell.panel()), ["Back"], "and a way back");
     }
 
@@ -710,9 +730,9 @@ mod tests {
             .into_iter()
             .filter_map(|row| if let Row::Card(card) = row { Some(card.lines) } else { None })
             .collect();
-        assert_eq!(lines[7], ["Wade or walk around."], "what its maker wrote");
-        assert_eq!(lines[8], ["Your own habitat"], "or, without a text, that it is the player's");
-        shell.form.pick_habitat(7, 2);
+        assert_eq!(lines[9], ["Wade or walk around."], "what its maker wrote");
+        assert_eq!(lines[10], ["Your own habitat"], "or, without a text, that it is the player's");
+        shell.form.pick_habitat(9, 2);
         shell.screen = Screen::Setup;
         assert!(
             shell.panel().rows.contains(&Row::Text("Wade or walk around.".to_owned())),

@@ -14,6 +14,10 @@ use bevy::prelude::*;
 use bevy::sprite::{BorderRect, TextureSlicer};
 use domain_math::Vec2 as Point;
 
+use super::form::{
+    Build, FORMS, MOST_SPOTS, STATE_SLAIN, STATE_TAR, STATES, form, form_folder, mark_color, spots,
+};
+
 /// Edge length of one cell in the Evoly sheets, in pixels.
 const CELL: u32 = 128;
 /// Frames per row in the swimming and sheltered sheets.
@@ -57,8 +61,16 @@ pub(crate) enum Surface {
     Refuge,
     Barrier,
     Impediment,
-    /// Drawn with the impediment's picture; whoever draws it darkens it.
     TarPit,
+}
+
+/// The sheets of one form.
+#[derive(Debug)]
+struct Form {
+    swim: Handle<Image>,
+    sheltered: Handle<Image>,
+    hatch: Handle<Image>,
+    states: Handle<Image>,
 }
 
 #[derive(Debug)]
@@ -70,16 +82,19 @@ struct Texture {
 /// Every picture the habitat view needs, loaded once at start.
 #[derive(Debug, Resource)]
 pub(crate) struct Art {
-    swim: Handle<Image>,
-    sheltered: Handle<Image>,
-    hatch: Handle<Image>,
+    /// One entry per form, the first form first.
+    forms: Vec<Form>,
+    marks: Handle<Image>,
     adult: Handle<TextureAtlasLayout>,
     egg: Handle<TextureAtlasLayout>,
+    ailing: Handle<TextureAtlasLayout>,
+    spotted: Handle<TextureAtlasLayout>,
     ground: Handle<Image>,
     nursery: Texture,
     refuge: Texture,
     barrier: Texture,
     impediment: Texture,
+    tar_pit: Texture,
     pub(crate) ring: Handle<Image>,
 }
 
@@ -96,16 +111,28 @@ pub(crate) fn load(
         TextureAtlasLayout::from_grid(UVec2::splat(CELL), columns, rows, None, None)
     };
     commands.insert_resource(Art {
-        swim: server.load("evoly/swim.png"),
-        sheltered: server.load("evoly/sheltered.png"),
-        hatch: server.load("evoly/hatch.png"),
+        forms: (1..=FORMS)
+            .map(|form| {
+                let sheet = |name: &str| server.load(format!("{}/{name}.png", form_folder(form)));
+                Form {
+                    swim: sheet("swim"),
+                    sheltered: sheet("sheltered"),
+                    hatch: sheet("hatch"),
+                    states: sheet("states"),
+                }
+            })
+            .collect(),
+        marks: server.load("evoly/marks.png"),
         adult: layouts.add(grid(8, 3)),
         egg: layouts.add(grid(HATCH_FRAMES, 1)),
+        ailing: layouts.add(grid(STATES, 3)),
+        spotted: layouts.add(grid(9, 3)),
         ground: server.load("habitat/ground.png"),
         nursery: texture("nursery"),
         refuge: texture("refuge"),
         barrier: texture("barrier"),
         impediment: texture("impediment"),
+        tar_pit: texture("tar_pit"),
         ring: server.load("evoly/select_ring.png"),
     });
 }
@@ -159,26 +186,58 @@ fn frame(millis: u128, millis_per_frame: u128, offset: usize) -> usize {
 }
 
 impl Art {
+    fn sheets(&self, genes: usize) -> Option<&Form> {
+        self.forms.get(form(genes).saturating_sub(1)).or_else(|| self.forms.first())
+    }
+
+    /// The picture and cell for a dead Evoly: slain, or stuck in the tar.
+    pub(crate) fn dead(
+        &self,
+        (genes, vitality): Build,
+        slain: bool,
+    ) -> (Handle<Image>, TextureAtlas) {
+        let state = if slain { STATE_SLAIN } else { STATE_TAR };
+        let index = build_row(vitality).saturating_mul(5).saturating_add(state);
+        let image = self.sheets(genes).map_or_default(|form| form.states.clone());
+        (image, TextureAtlas { layout: self.ailing.clone(), index })
+    }
+
+    /// The spots on the back of an Evoly, their cell and their colour; none for the
+    /// first gene of a form.
+    pub(crate) fn marks(
+        &self,
+        (genes, vitality): Build,
+        sheltered: bool,
+    ) -> Option<(Handle<Image>, TextureAtlas, Color)> {
+        let column = spots(genes).checked_sub(1)?;
+        let index = build_row(vitality).saturating_mul(MOST_SPOTS).saturating_add(column);
+        let atlas = TextureAtlas { layout: self.spotted.clone(), index };
+        Some((self.marks.clone(), atlas, mark_color(sheltered)))
+    }
+
     /// The picture and cell for an Evoly.
     pub(crate) fn evoly(
         &self,
         pose: Pose,
-        vitality: f32,
+        (genes, vitality): Build,
         millis: u128,
         offset: usize,
     ) -> (Handle<Image>, TextureAtlas) {
+        let Some(sheets) = self.sheets(genes) else {
+            return (Handle::default(), TextureAtlas::default());
+        };
         let row = build_row(vitality).saturating_mul(FRAMES);
         let adult = |index: usize| TextureAtlas {
             layout: self.adult.clone(),
             index: row.saturating_add(index),
         };
         match pose {
-            Pose::Swimming => (self.swim.clone(), adult(frame(millis, 85, offset))),
-            Pose::Sheltered => (self.sheltered.clone(), adult(frame(millis, 170, offset))),
+            Pose::Swimming => (sheets.swim.clone(), adult(frame(millis, 85, offset))),
+            Pose::Sheltered => (sheets.sheltered.clone(), adult(frame(millis, 170, offset))),
             Pose::Hatching { tick } => {
                 let index = tick.checked_div(HATCH_TICKS).unwrap_or(0);
                 let index = usize::try_from(index).unwrap_or(0);
-                (self.hatch.clone(), TextureAtlas { layout: self.egg.clone(), index })
+                (sheets.hatch.clone(), TextureAtlas { layout: self.egg.clone(), index })
             }
         }
     }
@@ -206,7 +265,8 @@ impl Art {
             Surface::Nursery => &self.nursery,
             Surface::Refuge => &self.refuge,
             Surface::Barrier => &self.barrier,
-            Surface::Impediment | Surface::TarPit => &self.impediment,
+            Surface::Impediment => &self.impediment,
+            Surface::TarPit => &self.tar_pit,
         };
         let frame = Sprite {
             image: texture.frame.clone(),
@@ -280,11 +340,15 @@ mod tests {
     #[test]
     fn every_picture_is_in_the_repository() {
         let assets = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets");
-        let mut files = ["swim", "sheltered", "hatch", "select_ring"]
-            .map(|name| format!("evoly/{name}.png"))
-            .to_vec();
+        let mut files = vec!["evoly/select_ring.png".to_owned(), "evoly/marks.png".to_owned()];
+        for form in 1..=FORMS {
+            for sheet in ["swim", "sheltered", "hatch", "states", "portrait", "portrait_sheltered"]
+            {
+                files.push(format!("{}/{sheet}.png", form_folder(form)));
+            }
+        }
         files.push("habitat/ground.png".to_owned());
-        for piece in ["nursery", "refuge", "barrier", "impediment"] {
+        for piece in ["nursery", "refuge", "barrier", "impediment", "tar_pit"] {
             files.push(format!("habitat/{piece}_tile.png"));
             files.push(format!("habitat/{piece}_frame.png"));
         }

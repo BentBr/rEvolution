@@ -32,8 +32,8 @@ both continues **exactly** as the unsaved experiment would have
 
 ## Versioning
 
-- **Every kind of binary file has its own format number**: `SAVE_FORMAT` (6) for saves,
-  `ACHIEVEMENTS_FORMAT` (2) for `achievements.revo`, `CAREER_FORMAT` (1) for `career.revo`.
+- **Every kind of binary file has its own format number**: `SAVE_FORMAT` (8) for saves,
+  `ACHIEVEMENTS_FORMAT` (2) for `achievements.revo`, `CAREER_FORMAT` (3) for `career.revo`.
   Raising one does not touch the other kinds: a change to what a save holds keeps the
   unlocked achievements.
 - `SAVE_FORMAT` says whether a save can be read. `load` refuses another format
@@ -113,9 +113,13 @@ dash - so a typed name can never leave the folder. Same stem = same file = repla
 Each test uses its own folder under the system temp dir, named with the process id, removed
 by a drop guard. Keep that pattern: tests run in parallel.
 
-## Career format 2, settings
+## Career format 3, settings
 
-- `Career` holds `adapted`, `mastered` (built-in habitats), `patience` and `half_home`:
-  `CAREER_FORMAT = 2`. A career file of format 1 counts as none, like any unreadable one.
+- `Career` holds `adapted`, `mastered` (built-in habitats), `patience`, `half_home` and
+  `explained` (the steps of the opening the game has explained, by number):
+  `CAREER_FORMAT = 3`. A career file of an older format counts as none, like any unreadable one.
+- `Settings::after_extinction` (JSON, `ask` by default, `random`, `last_save`): the answer
+  to the question after an extinction. `Library::latest_game()` is the save written last,
+  by the time of its file, unopened.
 - `Settings::everything_open` (JSON, default `false`): the switch that shows the whole game
   at once. Older settings files get the default; the settings format did not change.

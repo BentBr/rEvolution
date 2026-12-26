@@ -10,11 +10,12 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::thread::{Builder, JoinHandle};
 
 use domain_chronicle::GenerationRecord;
+use domain_genetics::Genome;
 use domain_i18n::Locale;
 
 use crate::lab::{Lab, Playback};
 use crate::readout::{Summary, summary};
-use crate::shell::Notice;
+use crate::shell::{ASK_FROM, Notice};
 
 /// When a fast-forward ends by itself.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -41,6 +42,19 @@ impl Goal {
             Self::Generations(left) => Some(left),
         }
     }
+}
+
+/// What a fast-forward does when a lineage dies out and a saved experiment could take
+/// over - from the extinction on at which the game would ask.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub(crate) enum Takeover {
+    /// Random founders, as always.
+    #[default]
+    Never,
+    /// The fast-forward ends there, so that the player can be asked.
+    Ask,
+    /// The Evolies of the saved experiment of this name take over, without asking.
+    Always(String, Vec<Genome>),
 }
 
 /// What the window shows while the worker runs.
@@ -75,6 +89,7 @@ fn is_unadapted(lab: &Lab) -> bool {
 fn run(
     mut lab: Lab,
     mut goal: Goal,
+    takeover: &Takeover,
     stop: &AtomicBool,
     mut report: impl FnMut(&Lab, Goal),
 ) -> Finished {
@@ -98,6 +113,14 @@ fn run(
             Goal::Generations(left) => {
                 lab.skip(1);
                 goal = Goal::Generations(left.saturating_sub(1));
+            }
+        }
+        if lab.died_out() && lab.experiment().chronicle().extinctions() >= ASK_FROM {
+            match takeover {
+                Takeover::Never => {}
+                // The lab goes back with the extinction unanswered: the window asks.
+                Takeover::Ask => return Finished { lab, notice: None },
+                Takeover::Always(from, founders) => lab.refound(from, founders.clone()),
             }
         }
         report(&lab, goal);
@@ -131,7 +154,12 @@ impl Worker {
     ///
     /// # Errors
     /// The lab, untouched, when the system has no thread to give.
-    pub(crate) fn start(lab: Lab, goal: Goal, locale: Locale) -> Result<Self, Box<Lab>> {
+    pub(crate) fn start(
+        lab: Lab,
+        goal: Goal,
+        takeover: Takeover,
+        locale: Locale,
+    ) -> Result<Self, Box<Lab>> {
         let stop = Arc::new(AtomicBool::new(false));
         let shared = Arc::new(Mutex::new(status(&lab, goal, locale)));
         // The lab travels through a channel, so it is still ours if the thread never starts.
@@ -142,7 +170,7 @@ impl Worker {
             // The sender only goes away without sending if the lab went back to the caller.
             let received_lab = received.recv().ok()?;
             let mut unreported = 0_u32;
-            Some(run(received_lab, goal, &flag, |now, left| {
+            Some(run(received_lab, goal, &takeover, &flag, |now, left| {
                 unreported = unreported.saturating_add(1);
                 let due = unreported >= pace(now.experiment().chronicle().generations());
                 if !due || !wanted.swap(false, Ordering::Relaxed) {
@@ -214,8 +242,13 @@ mod tests {
 
     #[test]
     fn a_counted_fast_forward_runs_exactly_its_generations_like_the_command_line() {
-        let worker = Worker::start(Lab::new(1, config()), Goal::Generations(40), Locale::En)
-            .expect("a thread");
+        let worker = Worker::start(
+            Lab::new(1, config()),
+            Goal::Generations(40),
+            Takeover::Never,
+            Locale::En,
+        )
+        .expect("a thread");
         let finished = done(worker);
         assert_eq!(finished.notice, Some(Notice::FastDone(40)), "it says where it ended");
         let mut headless = Experiment::new(config());
@@ -233,7 +266,8 @@ mod tests {
     #[test]
     fn fast_forward_until_adapted_stops_at_the_first_generation_all_survive() {
         let worker =
-            Worker::start(Lab::new(1, config()), Goal::Adapted, Locale::En).expect("a thread");
+            Worker::start(Lab::new(1, config()), Goal::Adapted, Takeover::Never, Locale::En)
+                .expect("a thread");
         let finished = done(worker);
         let latest = *finished.lab.experiment().chronicle().latest().expect("a generation");
         assert!(latest.is_total_adaptation(), "it stopped where everyone survived: {latest:?}");
@@ -248,9 +282,13 @@ mod tests {
     fn an_adapted_population_runs_on_until_it_is_adapted_again() {
         // Bug: with everyone surviving already, "until all survive" ended after one
         // generation - the next full house, which was simply the next generation.
-        let first = done(Worker::start(Lab::new(1, config()), Goal::Adapted, Locale::En).unwrap());
+        let first = done(
+            Worker::start(Lab::new(1, config()), Goal::Adapted, Takeover::Never, Locale::En)
+                .unwrap(),
+        );
         let reached = first.lab.experiment().chronicle().generations();
-        let again = done(Worker::start(first.lab, Goal::Adapted, Locale::En).unwrap());
+        let again =
+            done(Worker::start(first.lab, Goal::Adapted, Takeover::Never, Locale::En).unwrap());
         let records = again.lab.experiment().chronicle().records();
         let since: Vec<bool> = records
             .iter()
@@ -274,8 +312,13 @@ mod tests {
 
     #[test]
     fn the_counters_are_summed_up_only_when_somebody_reads_them() {
-        let worker = Worker::start(Lab::new(1, config()), Goal::Generations(u32::MAX), Locale::En)
-            .expect("a thread");
+        let worker = Worker::start(
+            Lab::new(1, config()),
+            Goal::Generations(u32::MAX),
+            Takeover::Never,
+            Locale::En,
+        )
+        .expect("a thread");
         while worker.status().left == Some(u32::MAX) {
             std::thread::yield_now();
         }
@@ -302,8 +345,13 @@ mod tests {
 
     #[test]
     fn stopping_returns_the_lab_at_a_generation_boundary_without_a_notice() {
-        let worker = Worker::start(Lab::new(1, config()), Goal::Generations(u32::MAX), Locale::En)
-            .expect("a thread");
+        let worker = Worker::start(
+            Lab::new(1, config()),
+            Goal::Generations(u32::MAX),
+            Takeover::Never,
+            Locale::En,
+        )
+        .expect("a thread");
         while worker.status().left == Some(u32::MAX) {
             std::thread::yield_now();
         }
@@ -325,14 +373,51 @@ mod tests {
     #[test]
     fn a_goal_of_no_generations_ends_at_once_and_the_goal_follows_the_playback() {
         let stop = AtomicBool::new(false);
-        let finished = run(Lab::new(1, config()), Goal::Generations(0), &stop, |_, _| {});
+        let finished =
+            run(Lab::new(1, config()), Goal::Generations(0), &Takeover::Never, &stop, |_, _| {});
         assert_eq!(finished.notice, Some(Notice::FastDone(0)), "nothing was simulated");
         let counted = Playback { left: Some(7), ..Playback::default() };
         assert_eq!(Goal::of(counted), Goal::Generations(7), "a typed number is the goal");
         assert_eq!(Goal::of(Playback::default()), Goal::Adapted, "otherwise: until all survive");
         stop.store(true, Ordering::Relaxed);
-        let stopped = run(Lab::new(1, config()), Goal::Adapted, &stop, |_, _| {});
+        let stopped = run(Lab::new(1, config()), Goal::Adapted, &Takeover::Never, &stop, |_, _| {});
         assert_eq!(stopped.notice, None, "a stop set before the start runs nothing");
         assert_eq!(stopped.lab.experiment().chronicle().generations(), 0, "no generation");
+    }
+
+    /// An experiment nobody survives: every generation is an extinction.
+    fn doomed() -> Lab {
+        Lab::new(1, ExperimentConfig { lifespan_seconds: 0, ..config() })
+    }
+
+    #[test]
+    fn a_fast_forward_ends_at_the_extinction_the_game_asks_about() {
+        let stop = AtomicBool::new(false);
+        let unasked = run(doomed(), Goal::Generations(30), &Takeover::Never, &stop, |_, _| {});
+        assert_eq!(unasked.notice, Some(Notice::FastDone(30)), "nothing to ask: it runs through");
+        let asked = run(doomed(), Goal::Generations(30), &Takeover::Ask, &stop, |_, _| {});
+        assert_eq!(asked.notice, None, "it ends without a word of its own");
+        assert_eq!(asked.lab.experiment().chronicle().extinctions(), ASK_FROM, "at the tenth");
+        assert!(asked.lab.died_out(), "with the extinction unanswered: the window asks");
+    }
+
+    #[test]
+    fn a_fast_forward_lets_the_saved_evolies_take_over_without_asking() {
+        let founders = Experiment::new(config()).genomes().to_vec();
+        let always = Takeover::Always("Learnt".to_owned(), founders.clone());
+        let stop = AtomicBool::new(false);
+        let finished = run(doomed(), Goal::Generations(12), &always, &stop, |_, _| {});
+        assert_eq!(finished.notice, Some(Notice::FastDone(12)), "it runs through");
+        let taken: Vec<u32> =
+            finished.lab.experiment().history().iter().map(|change| change.generation).collect();
+        assert_eq!(taken, [11, 12, 13], "after the tenth, eleventh and twelfth extinction");
+        let born: Vec<Genome> = finished
+            .lab
+            .generation()
+            .evolies()
+            .iter()
+            .map(|evoly| evoly.genome().clone())
+            .collect();
+        assert_eq!(born, founders, "and they are on screen at the end");
     }
 }

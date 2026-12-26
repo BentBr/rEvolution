@@ -46,6 +46,20 @@ impl Level {
     }
 }
 
+/// Who founds a habitat anew when a lineage has died out and a saved experiment could
+/// take over.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum AfterExtinction {
+    /// The game asks, every time.
+    #[default]
+    Ask,
+    /// Random founders, as in every experiment before the question comes up.
+    Random,
+    /// The Evolies of the experiment saved last.
+    LastSave,
+}
+
 /// What the player set once and expects to find again. A file written before a
 /// setting existed gets that setting's default.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -63,6 +77,8 @@ pub struct Settings {
     pub effects: Level,
     /// The player does not want the game to open step by step: everything is there.
     pub everything_open: bool,
+    /// What happens after an extinction, once the game would ask.
+    pub after_extinction: AfterExtinction,
 }
 
 impl Default for Settings {
@@ -76,6 +92,7 @@ impl Default for Settings {
             music: Level::of(60),
             effects: Level::of(70),
             everything_open: false,
+            after_extinction: AfterExtinction::Ask,
         }
     }
 }

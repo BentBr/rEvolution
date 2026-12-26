@@ -57,7 +57,6 @@ impl Field {
     ];
 
     /// Every line, in the order of the enum. Only the tests need the whole list.
-    #[cfg(test)]
     pub(crate) const ALL: [Self; 20] = [
         Self::Habitat,
         Self::Seed,
@@ -172,5 +171,7 @@ pub(crate) const fn preset_name(id: HabitatId) -> Msg {
         HabitatId::TheIsland => Msg::HabitatTheIsland,
         HabitatId::TheMaze => Msg::HabitatTheMaze,
         HabitatId::TarFields => Msg::HabitatTarFields,
+        HabitatId::TheGauntlet => Msg::HabitatTheGauntlet,
+        HabitatId::TheLabyrinth => Msg::HabitatTheLabyrinth,
     }
 }

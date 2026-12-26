@@ -65,8 +65,14 @@ pub(crate) const fn track(screen: Screen, mood: Option<Mood>) -> Track {
         | Screen::Creator
         | Screen::HabitatNameDialog
         | Screen::HabitatList
-        | Screen::HabitatPicker => Track::Workshop,
-        Screen::Pause | Screen::SaveDialog | Screen::ExperimentSettings => Track::Still,
+        | Screen::HabitatPicker
+        | Screen::FoundersPicker
+        | Screen::HabitatChange
+        | Screen::Retune
+        | Screen::Refound => Track::Workshop,
+        Screen::Pause | Screen::SaveDialog | Screen::ExperimentSettings | Screen::Extinct => {
+            Track::Still
+        }
         Screen::Lab => match mood {
             Some(Mood { fast: true, .. }) => Track::FastForward,
             Some(Mood { paused: true, .. }) => Track::Still,

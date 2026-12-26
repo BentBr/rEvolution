@@ -123,18 +123,27 @@ fn every_built_in_habitat_can_be_adapted_to() {
     let from_scratch = |habitat: HabitatId| {
         (1..=5).find_map(|seed| adapted(Experiment::new(config(habitat, seed)), 150))
     };
+    // Random founders practically never find the way through the Maze, the Gauntlet or
+    // the Labyrinth: each is made for Evolies that have learnt the habitat before it.
+    // Founded by those, it has to be adapted to like every other habitat.
+    let before = |habitat: HabitatId| match habitat {
+        HabitatId::TheMaze => Some(HabitatId::Chicane),
+        HabitatId::TheGauntlet => Some(HabitatId::TarFields),
+        HabitatId::TheLabyrinth => Some(HabitatId::TheMaze),
+        _ => None,
+    };
+    let founded = |habitat: HabitatId, founders: &[Genome]| {
+        (1..=5).find_map(|seed| {
+            adapted(Experiment::founded_by(config(habitat, seed), founders.to_vec()), 150)
+        })
+    };
     for habitat in HabitatId::ALL {
-        // Random founders practically never find the way through the Maze: it is made
-        // for Evolies that have learnt to weave on the Chicane. Founded by those, it
-        // has to be adapted to like every other habitat.
-        let found = if habitat == HabitatId::TheMaze {
-            from_scratch(HabitatId::Chicane).and_then(|weavers| {
-                (1..=5).find_map(|seed| {
-                    adapted(Experiment::founded_by(config(habitat, seed), weavers.clone()), 150)
-                })
-            })
-        } else {
-            from_scratch(habitat)
+        let found = match (before(habitat), before(habitat).and_then(before)) {
+            (None, _) => from_scratch(habitat),
+            (Some(first), None) => from_scratch(first).and_then(|learnt| founded(habitat, &learnt)),
+            (Some(second), Some(first)) => from_scratch(first)
+                .and_then(|learnt| founded(second, &learnt))
+                .and_then(|learnt| founded(habitat, &learnt)),
         };
         assert!(
             found.is_some(),

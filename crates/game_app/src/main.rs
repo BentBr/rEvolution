@@ -7,6 +7,7 @@
 
 mod cli;
 mod headless;
+mod keep;
 mod lab;
 mod lineage;
 mod plugins;
@@ -51,6 +52,13 @@ fn opening(options: &Options, library: &Library) -> (Shell, Pending) {
     shell.folder = library.root().display().to_string();
     let effects = match options.start {
         Screen::Lab => shell.apply(UiAction::Start),
+        // A page over a running experiment: start one, then open the page from its pause.
+        page @ (Screen::ExperimentSettings | Screen::Retune | Screen::Refound) => {
+            let mut effects = shell.apply(UiAction::Start);
+            shell.screen = Screen::Pause;
+            effects.extend(shell.apply(UiAction::Open(page)));
+            effects
+        }
         screen => shell.apply(UiAction::Open(screen)),
     };
     (shell, Pending(effects))

@@ -46,6 +46,11 @@ pub enum HabitatId {
     TheMaze,
     /// Tar from wall to wall, with one winding way through.
     TarFields,
+    /// The Tar Fields with a third field right before the refuge: south, north, south.
+    /// Made for Evolies that know the Tar Fields.
+    TheGauntlet,
+    /// The Maze with a fourth wall right at the refuge: made for Evolies that know the Maze.
+    TheLabyrinth,
 }
 
 const fn rect(x0: f32, y0: f32, x1: f32, y1: f32) -> Rect {
@@ -55,7 +60,7 @@ const fn rect(x0: f32, y0: f32, x1: f32, y1: f32) -> Rect {
 impl HabitatId {
     /// In the order the game shows them. New ones go to the end: a settings code
     /// names a built-in habitat by its place here.
-    pub const ALL: [Self; 7] = [
+    pub const ALL: [Self; 9] = [
         Self::OpenPlain,
         Self::TheMire,
         Self::TheWall,
@@ -63,6 +68,8 @@ impl HabitatId {
         Self::TheIsland,
         Self::TheMaze,
         Self::TarFields,
+        Self::TheGauntlet,
+        Self::TheLabyrinth,
     ];
 
     /// How hard the habitat is.
@@ -73,6 +80,8 @@ impl HabitatId {
             Self::TheWall => Level::Moderate,
             Self::Chicane | Self::TheIsland => Level::Medium,
             Self::TheMaze | Self::TarFields => Level::Hard,
+            Self::TheGauntlet => Level::VeryHard,
+            Self::TheLabyrinth => Level::Ultra,
         }
     }
 
@@ -86,6 +95,8 @@ impl HabitatId {
             Self::TheIsland => "The Island",
             Self::TheMaze => "The Maze",
             Self::TarFields => "Tar Fields",
+            Self::TheGauntlet => "The Gauntlet",
+            Self::TheLabyrinth => "The Labyrinth",
         }
     }
 
@@ -100,6 +111,8 @@ impl HabitatId {
             Self::TheIsland => "the-island",
             Self::TheMaze => "the-maze",
             Self::TarFields => "tar-fields",
+            Self::TheGauntlet => "the-gauntlet",
+            Self::TheLabyrinth => "the-labyrinth",
         }
     }
 
@@ -137,6 +150,13 @@ impl HabitatId {
                 rect(1040.0, 250.0, 1080.0, HEIGHT),
                 rect(1280.0, 0.0, 1320.0, 400.0),
             ],
+            // The Maze with a fourth wall right at the refuge: south, north, south, north.
+            Self::TheLabyrinth => vec![
+                rect(520.0, 0.0, 560.0, 650.0),
+                rect(1040.0, 250.0, 1080.0, HEIGHT),
+                rect(1280.0, 0.0, 1320.0, 400.0),
+                rect(1360.0, 450.0, 1400.0, HEIGHT),
+            ],
             _ => Vec::new(),
         };
         let impediments = match self {
@@ -149,6 +169,13 @@ impl HabitatId {
             Self::TarFields => {
                 vec![rect(420.0, 0.0, 640.0, 600.0), rect(1000.0, 300.0, 1200.0, HEIGHT)]
             }
+            // The two fields of the Tar Fields and a third right before the refuge:
+            // south, north, south.
+            Self::TheGauntlet => vec![
+                rect(420.0, 0.0, 640.0, 600.0),
+                rect(1000.0, 300.0, 1200.0, HEIGHT),
+                rect(1300.0, 0.0, 1380.0, 550.0),
+            ],
             _ => Vec::new(),
         };
         Habitat::new(bounds, nursery, refuge, barriers, impediments).with_tar_pits(tar_pits)
@@ -181,7 +208,7 @@ mod tests {
             seen.push(seen[seen.len() - 1].next());
         }
         assert_eq!(seen, HabitatId::ALL.to_vec(), "next walks ALL in order");
-        assert_eq!(HabitatId::TarFields.next(), HabitatId::OpenPlain, "and wraps around");
+        assert_eq!(HabitatId::TheLabyrinth.next(), HabitatId::OpenPlain, "and wraps around");
     }
 
     #[test]
@@ -227,6 +254,22 @@ mod tests {
             Some(HabitatId::Chicane.build().barriers()),
             "the first two are those of the Chicane: what was learnt there counts here"
         );
+        let labyrinth = HabitatId::TheLabyrinth.build();
+        assert_eq!(labyrinth.barriers().len(), 4, "four walls");
+        assert_eq!(
+            labyrinth.barriers().get(..3),
+            Some(maze.barriers()),
+            "the first three are those of the Maze"
+        );
+        let gauntlet = HabitatId::TheGauntlet.build();
+        assert_eq!(gauntlet.tar_pits().len(), 3, "three fields of tar");
+        assert_eq!(
+            gauntlet.tar_pits().get(..2),
+            Some(HabitatId::TarFields.build().tar_pits()),
+            "the first two are those of the Tar Fields"
+        );
+        assert_eq!(HabitatId::TheGauntlet.level(), Level::VeryHard, "very hard");
+        assert_eq!(HabitatId::TheLabyrinth.level(), Level::Ultra, "and the hardest");
         let tar = HabitatId::TarFields.build();
         assert_eq!(tar.tar_pits().len(), 2, "two fields of tar");
         assert!(tar.barriers().is_empty(), "nothing but tar in the way");

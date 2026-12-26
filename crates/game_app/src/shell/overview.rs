@@ -8,7 +8,7 @@ use super::entry::{hundredths, written};
 use super::field::{Field, preset_name};
 use super::form::{ancestry_text, burst_text};
 use super::rows::GROUPS;
-use super::{Copied, Row, Shell, UiAction};
+use super::{Copied, Row, Screen, Shell, UiAction};
 
 /// A share (`1.0` is 100 %) in percent, with the decimals it has - two at most.
 fn percent(share: f32) -> String {
@@ -64,7 +64,19 @@ impl Shell {
                 rows.push(Row::Facts(fields.iter().map(fact).collect()));
             }
         }
+        rows.extend(self.history_rows());
         if self.running.is_some() {
+            let changes = [
+                (Msg::ChangeHabitat, Screen::HabitatChange),
+                (Msg::ChangeSettings, Screen::Retune),
+                (Msg::FoundersPickTitle, Screen::Refound),
+            ];
+            rows.extend(
+                changes
+                    .into_iter()
+                    .filter(|(_, screen)| self.reaches(*screen))
+                    .map(|(label, screen)| self.button(label, UiAction::Open(screen))),
+            );
             rows.push(self.button(Msg::CopySeed, UiAction::Copy(Copied::Seed)));
             rows.push(self.button(Msg::CopySettings, UiAction::Copy(Copied::Settings)));
         }

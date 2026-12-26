@@ -9,11 +9,6 @@ use super::art::Surface;
 use crate::lab::Lab;
 use crate::shell::{Screen, Shell};
 
-/// What turns the picture of an impediment into tar.
-pub(crate) const TAR: Color = Color::srgb(0.30, 0.24, 0.30);
-/// An Evoly killed by another: what is left of it, pale and half see-through.
-pub(crate) const SLAIN: Color = Color::srgba(0.62, 0.30, 0.30, 0.45);
-
 /// What a rectangle of the stage is, which decides its colour and depth.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Layer {
@@ -69,20 +64,12 @@ impl Layer {
     pub(crate) const fn tile(self) -> Option<&'static str> {
         match self {
             Self::Ground => Some("habitat/ground.png"),
-            Self::Impediment | Self::TarPit => Some("habitat/impediment_tile.png"),
+            Self::Impediment => Some("habitat/impediment_tile.png"),
+            Self::TarPit => Some("habitat/tar_pit_tile.png"),
             Self::Nursery => Some("habitat/nursery_tile.png"),
             Self::Refuge => Some("habitat/refuge_tile.png"),
             Self::Barrier => Some("habitat/barrier_tile.png"),
             Self::Preview => None,
-        }
-    }
-
-    /// What the picture of this layer is multiplied with: a tar pit is the impediment's
-    /// picture, nearly black.
-    pub(crate) const fn tint(self) -> Color {
-        match self {
-            Self::TarPit => TAR,
-            _ => Color::WHITE,
         }
     }
 
@@ -150,7 +137,7 @@ pub(crate) fn stage(shell: &Shell, lab: Option<&Lab>) -> Vec<(Layer, Area)> {
             stage.extend(creator.preview().map(|(_, area)| (Layer::Preview, area)));
             stage
         }
-        Screen::Lab | Screen::Pause | Screen::SaveDialog => {
+        Screen::Lab | Screen::Pause | Screen::SaveDialog | Screen::Extinct => {
             lab.map_or_else(Vec::new, |lab| habitat_stage(lab.experiment().habitat()))
         }
         // The pool behind the main menu: the plainest habitat there is.
@@ -158,6 +145,10 @@ pub(crate) fn stage(shell: &Shell, lab: Option<&Lab>) -> Vec<(Layer, Area)> {
         Screen::Setup
         | Screen::Load
         | Screen::HabitatPicker
+        | Screen::FoundersPicker
+        | Screen::HabitatChange
+        | Screen::Retune
+        | Screen::Refound
         | Screen::Achievements
         | Screen::AchievementsReset
         | Screen::Settings
@@ -394,7 +385,7 @@ mod tests {
     }
 
     #[test]
-    fn a_tar_pit_is_drawn_above_the_impediments_and_darker() {
+    fn a_tar_pit_is_drawn_above_the_impediments_with_its_own_picture() {
         let pit = Area::new(Point::new(600.0, 100.0), Point::new(700.0, 800.0));
         let habitat = HabitatId::TheMire.build().with_tar_pits(vec![pit]);
         assert_eq!(
@@ -409,9 +400,9 @@ mod tests {
             "ground, bog, tar, zones"
         );
         assert_eq!(Layer::of(PieceKind::TarPit), Layer::TarPit, "the piece maps to its layer");
-        assert_eq!(Layer::TarPit.tile(), Layer::Impediment.tile(), "the impediment's picture");
-        assert_ne!(Layer::TarPit.tint(), Layer::Impediment.tint(), "but not its colour");
-        assert_eq!(Layer::Impediment.tint(), Color::WHITE, "the others are drawn as they are");
+        assert_eq!(Layer::TarPit.tile(), Some("habitat/tar_pit_tile.png"), "a picture of its own");
+        assert_ne!(Layer::TarPit.tile(), Layer::Impediment.tile(), "not the impediment's");
+        assert_eq!(Layer::TarPit.surface(), Some(Surface::TarPit), "and a frame of its own");
     }
 
     #[test]

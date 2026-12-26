@@ -58,6 +58,17 @@ fn mastery(habitat: HabitatId) -> Vec<(ExperimentConfig, u32)> {
         HabitatId::TarFields => vec![(proof(habitat, "A1", (2.0, 2.0)), 60)],
         // Random founders practically never find the way: Evolies raised on the Chicane do.
         HabitatId::TheMaze => vec![chicane, (proof(habitat, "A1", (3.0, 1.0)), 150)],
+        // The same again, one step further: Evolies of the Tar Fields for the Gauntlet,
+        // Evolies of the Maze - themselves raised on the Chicane - for the Labyrinth.
+        HabitatId::TheGauntlet => vec![
+            (proof(HabitatId::TarFields, "A1", (2.0, 2.0)), 60),
+            (proof(habitat, "A1", (2.0, 2.0)), 40),
+        ],
+        HabitatId::TheLabyrinth => vec![
+            chicane,
+            (proof(HabitatId::TheMaze, "A1", (3.0, 1.0)), 150),
+            (proof(habitat, "C3", (3.0, 1.0)), 40),
+        ],
     }
 }
 

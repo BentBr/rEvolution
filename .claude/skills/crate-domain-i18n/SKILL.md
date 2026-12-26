@@ -11,7 +11,7 @@ Every text the window shows, in every supported language. Depends on `serde` and
 
 | Path | Responsibility |
 |---|---|
-| `crates/domain_i18n/i18n/` | **The wording.** One folder per area (`menu`, `setup`, `saves`, `achievements`, `hud`, `census`, `inspector`, `fast_forward`, `creator`, `formats`), in each one file per language (`en.toml`, `de.toml`, `fr.toml`, `es.toml`, `it.toml`, `pt.toml`, `nl.toml`, `sv.toml`, `pl.toml`, `uk.toml`). |
+| `crates/domain_i18n/i18n/` | **The wording.** One folder per area (`menu`, `setup`, `saves`, `achievements`, `opening`, `hud`, `census`, `inspector`, `fast_forward`, `creator`, `formats`), in each one file per language (`en.toml`, `de.toml`, `fr.toml`, `es.toml`, `it.toml`, `pt.toml`, `nl.toml`, `sv.toml`, `pl.toml`, `uk.toml`). |
 | `crates/domain_i18n/src/messages.rs` | **The names.** `messages!` lists the `Msg` variants per area and builds `Msg`, `Msg::ALL`, `Msg::name`, `Msg::area` and the list of embedded files. |
 | `crates/domain_i18n/src/catalog.rs` | Reads the embedded files once into a `Catalog`; `key` (variant -> `snake_case`). |
 | `crates/domain_i18n/src/date.rs` | `DateTime` (stored as `2026-12-23T18:04:11`), `format(pattern)`, `localized(locale)`. |

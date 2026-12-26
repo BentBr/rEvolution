@@ -78,3 +78,43 @@ ones (more than the habitat carries are left out; none at all is `Experiment::ne
 `Experiment::genomes()` is the population waiting to be born. After an extinction the
 habitat is recolonised by random founders as always. No field was added: the save layout is
 unchanged. `tests/evolution.rs` founds The Maze with Evolies raised on the Chicane.
+
+## Preserving a generation
+
+`Experiment::preserve(on)` / `is_preserved()`. The experiment keeps what the generation
+begun last (`born`) and the one culled last (`culled`) were born from - random stream,
+genomes, ancestry, family tree, parents. Preserving copies the culled one (or the born one,
+or the waiting population) into `kept`; while that is set `begin` restores it before
+spawning, and `conclude` of such a generation returns its record without recording it or
+breeding. A generation begun before the switch still counts. These fields are stored.
+
+## Moving to another habitat
+
+`Experiment::move_to(choice)` notes the habitat in `moving`; the next `begin` builds it, puts
+it into the config and remembers in `settled` how many generations were recorded before.
+The running generation finishes where it is. `adapted_here()` looks only at the generations
+recorded since - use it, not the chronicle as a whole, to say that a habitat is mastered.
+Both fields are stored.
+
+## Settling anew
+
+`Experiment::resettle(from, founders)` lets the Evolies of a saved experiment (named `from`)
+take over at the next birth - after an extinction, or whenever the player wants. It waits in
+`settling` (and on while a generation is preserved). No random number is drawn; ancestry
+and family tree start afresh.
+
+## Other settings
+
+`Experiment::retune(&config)` notes new settings in `retuning`; `tuned()` is what will hold
+from the next birth on. Seed, habitat, founders, loci and ancestry are taken from the
+running config whatever is passed: they are what the experiment is.
+
+## What happens at a birth, and the history
+
+`begin` calls `arrange()` first: it applies `moving`, `retuning` and `settling`, and notes
+each as a `Change { generation, deed }` in `history()` (`crates/domain_experiment/src/history.rs`:
+`Deed::Moved`, `Retuned { before, after }`, `Refounded { from }`, `Preserved(bool)`; `Place`
+names a habitat without its geometry). `preserve` notes itself, only on a real change. All of
+it is stored (`SAVE_FORMAT` 8). `move_to`, `adapted_here`, `retune`, `resettle` and `arrange`
+live in `crates/domain_experiment/src/moves.rs`, preserving in
+`crates/domain_experiment/src/preserve.rs`.

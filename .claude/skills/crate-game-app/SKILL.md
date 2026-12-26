@@ -198,5 +198,44 @@ Everything else is measured - which is another reason logic belongs there.
 - `session::note_progress` writes mastered habitats, ten generations and half-home into the
   career; its test pins the first experiment's table.
 - Headless: `--from <FILE>` (founders of a save), `--mutation <R,S>`.
-- Not built yet: the callouts, the founders line in the setup, changing the habitat, the
-  question after an extinction, the preserve switch, the ten forms of the Evoly.
+- Founders in the window: `crates/game_app/src/shell/founders.rs` (the line "Founders are"
+  under Population, `Screen::FoundersPicker`, `UiAction::Founders`); starting then gives
+  `Effect::Found(config, path)` and `session::found_lab` reads the save's population.
+- Preserve: `Control::Preserve { on }` at the foot of the sidebar (`crates/game_app/src/keep.rs`,
+  `crates/game_app/src/plugins/keep.rs`, `Lab::preserve`). Sprites are respawned by `Lab::births`, not by the generation's
+  number, because a preserved generation is born again under the same number.
+- Changing the habitat: `Screen::HabitatChange` behind the pause menu
+  (`crates/game_app/src/shell/habitats.rs`: `habitat_change`, `move_to`),
+  `Effect::MoveTo` -> `Lab::move_to`. `session::note_progress` masters a habitat only by
+  `Experiment::adapted_here`: the sticky `Progress::is_adapted` would credit the new habitat
+  with what was reached in the old one.
+- After an extinction: `Lab::died_out` is set by a recorded extinction;
+  `crates/game_app/src/plugins/extinct.rs` looks at it once (not during a tour; a
+  fast-forward is told at its start what to do, `extinct::takeover` -> `worker::Takeover`:
+  stop so that the window can ask, or let the saved Evolies take over) and `crates/game_app/src/shell/extinct.rs` decides: nothing before
+  `ASK_FROM` (10) extinctions, without a save or before step 7; else `Screen::Extinct`, or
+  the remembered answer. `Effect::Refound` -> `session::refound_lab` -> `Lab::refound`.
+- Changing a running experiment (`crates/game_app/src/shell/retune.rs`): `Screen::Retune`
+  is the setup form filled from the running settings, without the lines that cannot change
+  (`changeable`), `Effect::Retune` -> `Lab::retune`; `Screen::Refound` lists the saves,
+  `Effect::Resettle` -> `session::resettle_lab`. Both are in the pause menu and, with
+  "Change habitat", on the page "All settings", which also lists `Shell::history`
+  (`history_rows`; copied from the experiment by `extinct::history`).
+
+## Callouts
+
+- `crates/game_app/src/shell/tour.rs`: `stops(step)` (no catch-all: a new step needs its
+  callouts), `Shell::untold`, `tour_due`, `begin_tour(generation)`, `callout()`,
+  `UiAction::CalloutNext`. The end of a tour puts the step into `career.explained` and asks
+  for `Effect::SaveCareer`.
+- `crates/game_app/src/plugins/bubble.rs`: `place` and `shades`, pure and tested.
+  `crates/game_app/src/plugins/callout.rs`: `draw`
+  finds the target - a part of the habitat through the camera, or every node marked
+  `Explained(target)` - and rebuilds the overlay only when callout or place changed.
+- While `shell.tour` is set, `callout::quiet` stops the simulation, the run's keys, its
+  buttons and the click on an Evoly; `menu::clicks` lets only the callout's button through.
+- A fresh data folder with `--start lab --screenshot` therefore shows the first callout.
+  Use `--unlocked` to screenshot a run without one.
+- The texts are the area `opening` of `domain_i18n`; it already holds the words for the
+  founders line, changing the habitat, preserving and the question after an extinction,
+  which are not built yet.

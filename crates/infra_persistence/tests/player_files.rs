@@ -10,8 +10,8 @@ use domain_experiment::ExperimentConfig;
 use domain_habitat::HabitatId;
 use domain_i18n::{DateTime, Locale};
 use infra_persistence::{
-    Career, DisplayMode, Level, Library, PersistenceError, Settings, UI_SCALE_MIN, Unlocked,
-    fingerprint as fingerprint_of,
+    AfterExtinction, Career, DisplayMode, Level, Library, PersistenceError, Settings, UI_SCALE_MIN,
+    Unlocked, fingerprint as fingerprint_of,
 };
 
 /// A unique scratch folder per test, removed when the guard drops.
@@ -63,6 +63,7 @@ fn the_career_is_remembered_and_starts_empty() {
         mastered: BTreeSet::from([HabitatId::OpenPlain, HabitatId::TheWall]),
         patience: true,
         half_home: false,
+        explained: BTreeSet::from([0, 3]),
     };
     library.save_career(&career).expect("save");
     assert_eq!(library.career(), career, "read back as stored");
@@ -97,6 +98,7 @@ fn settings_default_until_saved() {
         ui_scale: 115,
         music: Level { percent: 35, muted: true },
         everything_open: true,
+        after_extinction: AfterExtinction::LastSave,
         ..Settings::default()
     };
     library.save_settings(chosen).expect("save");
@@ -108,7 +110,7 @@ fn settings_default_until_saved() {
             r#"{"format":1,"locale":"De","display":"borderless","resolution":[1920,1080],"#,
             r#""ui_scale":115,"overall":{"percent":80,"muted":false},"#,
             r#""music":{"percent":35,"muted":true},"effects":{"percent":70,"muted":false},"#,
-            r#""everything_open":true}"#
+            r#""everything_open":true,"after_extinction":"last_save"}"#
         ),
         "plain JSON, readable and editable"
     );

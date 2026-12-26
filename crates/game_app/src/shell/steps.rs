@@ -42,6 +42,8 @@ const fn feature_behind(screen: Screen) -> Option<Feature> {
         Screen::Load | Screen::SaveDialog => Some(Feature::SaveLoad),
         Screen::Achievements | Screen::AchievementsReset => Some(Feature::Achievements),
         Screen::HabitatPicker => Some(Feature::HabitatChoice),
+        Screen::FoundersPicker | Screen::Refound => Some(Feature::FoundersFromSave),
+        Screen::HabitatChange | Screen::Retune => Some(Feature::ChangeHabitat),
         Screen::Creator | Screen::HabitatList | Screen::HabitatNameDialog => Some(Feature::Creator),
         _ => None,
     }

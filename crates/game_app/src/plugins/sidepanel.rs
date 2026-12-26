@@ -12,7 +12,10 @@ use domain_math::Vec2 as Point;
 
 use super::art::facing;
 use super::bars::RunPanel;
+use super::callout::Explained;
+use super::form::{form, form_folder};
 use super::hud::SIDE;
+use super::keep::keep_switch;
 use super::press::{Control, Press};
 use super::scroll::{GeneList, GeneScroll};
 use super::theme::{
@@ -21,6 +24,7 @@ use super::theme::{
 use super::tooltip::Hint;
 use super::view::OnScreen;
 use super::widgets::{Kit, icon, rounded, words};
+use crate::shell::Target;
 use crate::sidebar::{GeneRow, Portrait, Sidebar, TraitRow, opened, shown, sidebar};
 
 /// Genomes longer than this get lower rows, so that all of them fit.
@@ -45,7 +49,8 @@ pub(crate) fn setup(mut commands: Commands) {
         overflow: Overflow::clip(),
         ..default()
     };
-    commands.spawn((RunPanel, SidePanel, node, BackgroundColor(HULL), Visibility::Hidden));
+    let marks = (RunPanel, SidePanel, Explained(Target::Sidebar));
+    commands.spawn((marks, node, BackgroundColor(HULL), Visibility::Hidden));
 }
 
 /// Which arrow picture shows a push of this strength; `None` is the dot for none.
@@ -133,11 +138,9 @@ fn header(parent: &mut ChildSpawnerCommands, kit: &Kit, model: &Sidebar) {
 fn portrait(parent: &mut ChildSpawnerCommands, kit: &Kit, shown: &Portrait) {
     let row = Node { align_items: AlignItems::Center, column_gap: Val::Px(12.0), ..default() };
     parent.spawn(row).with_children(|row| {
-        let (picture, color) = if shown.sheltered {
-            ("evoly/portrait_sheltered.png", KELP)
-        } else {
-            ("evoly/portrait.png", EVOLY)
-        };
+        let (file, color) =
+            if shown.sheltered { ("portrait_sheltered", KELP) } else { ("portrait", EVOLY) };
+        let picture = format!("{}/{file}.png", form_folder(form(shown.genes)));
         let frame = Node {
             border_radius: rounded(32.0),
             justify_content: JustifyContent::Center,
@@ -268,6 +271,9 @@ fn fill(parent: &mut ChildSpawnerCommands, kit: &Kit, model: &Sidebar, scrolled:
     for line in &model.family {
         parent.spawn(words(line, kit.fonts.text(12.0), MIST));
     }
+    if let Some(keep) = &model.keep {
+        keep_switch(parent, kit, keep);
+    }
 }
 
 /// Redraws the sidebar when what it shows has changed.
@@ -317,7 +323,7 @@ mod tests {
     fn every_picture_of_the_sidebar_exists() {
         let assets = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets");
         let arrows = ["genes/rest.png", "genes/arrow_weak.png", "genes/arrow_medium.png"];
-        let rest = ["genes/arrow_strong.png", "evoly/portrait.png", "evoly/portrait_sheltered.png"];
+        let rest = ["genes/arrow_strong.png", "evoly/form_01/portrait.png"];
         for picture in arrows.into_iter().chain(rest) {
             assert!(assets.join(picture).is_file(), "{picture} is in the assets folder");
         }

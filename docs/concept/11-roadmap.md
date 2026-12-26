@@ -120,13 +120,18 @@ The plan is [15 — From simulator to game](15-the-game.md); its build order in 
 - ✅ Complexity per built-in habitat, with its icon; "mastered" per habitat in the career.
 - ✅ A beginning that opens up step by step, as a pure function of what the player earned
   (`domain_opening`): menu, setup, habitat picker, the controls of a running experiment.
-  Still to come: what the game says at each step (the callouts).
-- Lineages: ✅ founders from another experiment (headless `--from`). Still to come: the
-  line in the setup, changing the habitat of a running experiment, the question after an
-  extinction, preserving a population (no mutation, identical start) with a switch.
+  Each step is explained once by callouts over the paused experiment.
+- Lineages: ✅ founders from a saved experiment (in the setup; headless `--from`).
+  ✅ Changing the habitat of a running experiment (pause menu; from the next generation on).
+  ✅ Preserving a generation with a switch (born again, identical, not recorded).
+  ✅ The question after an extinction (from the tenth on, with a save): the last saved
+  experiment or random founders, "Always, without asking".
+  ✅ Changing the settings of a running experiment and taking founders from a save while
+  it runs (pause menu, "All settings"); every such deed is kept in the history of the
+  experiment and listed there. A fast-forward stops for the question after an extinction.
 - ✅ New habitats The Island, The Maze, Tar Fields, each proven masterable by a test; an
-  achievement per built-in habitat; *Cosmopolitan* and *Ontogeny*. Still to come: The
-  Gauntlet and The Labyrinth (after hunger).
+  achievement per built-in habitat; *Cosmopolitan* and *Ontogeny*. ✅ The Gauntlet and The
+  Labyrinth, made for Evolies that know the habitat before (hunger is dropped for now).
 - Evolies that look different with the number of their motor genes.
 
 ## Cross-cutting, any time

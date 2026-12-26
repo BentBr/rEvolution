@@ -257,8 +257,8 @@ seeds can always run side by side — see [measurement](07-measurement.md).
   short header (kind of file, format number), then the data, compressed. Each kind has its
   own format number.
   Compact and fast, but tied to the exact layout of what is stored: any change to it makes
-  older files unreadable. Saved experiments are of format 6 (`SAVE_FORMAT`): who was
-  born of whom is stored now, for the siblings that spare each other.
+  older files unreadable. Saved experiments are of format 8 (`SAVE_FORMAT`): the
+  history of an experiment is stored now, with settings and founders that wait for the next birth.
 - **Versioning**: the format number of a kind is raised with every such change to it. A file
   in another format is not migrated but **removed** when the game starts. Losing them on an
   update is accepted for now. Because the kinds count separately, a change to what a save

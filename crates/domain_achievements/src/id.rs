@@ -63,7 +63,7 @@ pub enum AchievementId {
 
 impl AchievementId {
     /// Every achievement, in the order the game shows them.
-    pub const ALL: [Self; 32] = [
+    pub const ALL: [Self; 34] = [
         Self::Abiogenesis,
         Self::FirstRefuge,
         Self::MassExtinction,
@@ -93,6 +93,8 @@ impl AchievementId {
         Self::Mastered(HabitatId::TheIsland),
         Self::Mastered(HabitatId::TheMaze),
         Self::Mastered(HabitatId::TarFields),
+        Self::Mastered(HabitatId::TheGauntlet),
+        Self::Mastered(HabitatId::TheLabyrinth),
         Self::Cosmopolitan,
         Self::Ontogeny,
         Self::TreeOfLife,

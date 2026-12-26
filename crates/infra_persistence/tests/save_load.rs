@@ -205,7 +205,7 @@ fn the_binary_layout_is_pinned_to_the_save_format() {
     let saved = postcard::to_allocvec(&game).expect("encode");
     assert_eq!(
         (SAVE_FORMAT, fingerprint(&saved)),
-        (6, EXPECTED_LAYOUT),
+        (8, EXPECTED_LAYOUT),
         "the stored layout changed: raise SAVE_FORMAT and update EXPECTED_LAYOUT"
     );
     // The achievements and the career have formats of their own.
@@ -219,15 +219,16 @@ fn the_binary_layout_is_pinned_to_the_save_format() {
         mastered: BTreeSet::from([HabitatId::TheWall]),
         patience: true,
         half_home: false,
+        explained: BTreeSet::from([0, 2]),
     };
     assert_eq!(
         (CAREER_FORMAT, postcard::to_allocvec(&career).expect("encode")),
-        (2, vec![2, 1, 172, 2, 1, 2, 1, 0]),
+        (3, vec![2, 1, 172, 2, 1, 2, 1, 0, 2, 0, 2]),
         "the career layout changed: raise CAREER_FORMAT and update these bytes"
     );
 }
 
-const EXPECTED_LAYOUT: u64 = 17_715_797_546_196_099_991;
+const EXPECTED_LAYOUT: u64 = 10_163_687_215_995_502_021;
 
 #[test]
 fn a_file_that_is_not_ours_is_damaged_not_a_crash() {
@@ -423,4 +424,36 @@ fn a_habitat_keeps_its_description_and_an_older_file_has_none() {
     assert_eq!(read.len(), 1, "it is still offered: the format number did not change");
     assert_eq!(read[0].description, "", "with nothing written about it");
     assert_eq!(read[0].name, "My Bog", "and everything else as it was");
+}
+
+#[test]
+fn the_save_written_last_is_found_without_opening_any() {
+    // Says that a file was written so many seconds after a fixed moment.
+    let written = |path: &std::path::Path, seconds: u64| {
+        let after = std::time::Duration::from_secs(2_000_000_000_u64.saturating_add(seconds));
+        let moment = std::time::UNIX_EPOCH.checked_add(after).expect("a moment");
+        fs::File::options()
+            .write(true)
+            .open(path)
+            .and_then(|file| file.set_modified(moment))
+            .expect("set the time of the file");
+    };
+    let scratch = Scratch::new("latest");
+    let library = Library::new(&scratch.0);
+    assert_eq!(library.latest_game(), None, "no save yet");
+    let first = library.save_game(&sample("Zebra")).expect("first");
+    let second = library.save_game(&sample("Aardvark")).expect("second");
+    written(&first, 60);
+    written(&second, 0);
+    assert_eq!(library.latest_game(), Some(first.clone()), "by time, not by name");
+    written(&second, 120);
+    assert_eq!(library.latest_game(), Some(second), "the other one, once it is newer");
+    // A broken file still counts: it is the load that says so.
+    fs::write(&first, b"not a save").expect("break");
+    written(&first, 180);
+    assert_eq!(library.latest_game(), Some(first), "written last, whatever is in it");
+    let notes = scratch.0.join("saves/notes.txt");
+    fs::write(&notes, b"mine").expect("write");
+    written(&notes, 240);
+    assert_ne!(library.latest_game(), Some(notes), "other files in the folder are not saves");
 }

@@ -8,6 +8,7 @@ use domain_i18n::{Locale, Msg};
 use domain_math::{Vec2, ratio};
 use domain_opening::{Feature, Step};
 
+use crate::keep::{Keep, keep};
 use crate::lab::Lab;
 use crate::lineage;
 use crate::readout::results;
@@ -69,6 +70,8 @@ fn trait_rows(values: [(f32, Option<f32>); 4], bars: Msg, locale: Locale) -> Vec
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Portrait {
     pub(crate) sheltered: bool,
+    /// How many motor genes it has: its form follows from them.
+    pub(crate) genes: usize,
     pub(crate) state: String,
     pub(crate) lines: Vec<String>,
 }
@@ -91,6 +94,8 @@ pub(crate) struct Sidebar {
     pub(crate) family: Vec<String>,
     /// Its ancestors can be stepped through.
     pub(crate) steps: bool,
+    /// The switch that preserves a generation, where it is open.
+    pub(crate) keep: Option<Keep>,
 }
 
 /// A net push east and north as the four directions of a gene.
@@ -199,6 +204,7 @@ fn population(lab: &Lab, locale: Locale) -> Sidebar {
         family_title: String::new(),
         family: vec![Msg::InspectHint.text(locale).to_owned()],
         steps: false,
+        keep: Some(keep(lab, locale)),
     }
 }
 
@@ -223,6 +229,7 @@ pub(crate) fn sidebar(lab: &Lab, locale: Locale) -> Sidebar {
             family_title: Msg::FamilyLine.text(locale).to_owned(),
             family: lines,
             steps,
+            keep: Some(keep(lab, locale)),
         };
     }
     let generation = lab.generation();
@@ -256,7 +263,12 @@ pub(crate) fn sidebar(lab: &Lab, locale: Locale) -> Sidebar {
     Sidebar {
         title,
         selected: true,
-        portrait: Some(Portrait { sheltered, state: state.text(locale).to_owned(), lines }),
+        portrait: Some(Portrait {
+            sheltered,
+            genes: evoly.genome().motor().len(),
+            state: state.text(locale).to_owned(),
+            lines,
+        }),
         lines: Vec::new(),
         genes,
         traits,
@@ -265,6 +277,7 @@ pub(crate) fn sidebar(lab: &Lab, locale: Locale) -> Sidebar {
         family_title: Msg::FamilyLine.text(locale).to_owned(),
         family,
         steps,
+        keep: Some(keep(lab, locale)),
     }
 }
 
@@ -279,6 +292,7 @@ pub(crate) fn opened(sidebar: Sidebar, step: Step) -> Sidebar {
         family: if inspector { sidebar.family } else { Vec::new() },
         legend: sidebar.legend.filter(|_| inspector),
         traits: if temperament { sidebar.traits } else { Vec::new() },
+        keep: sidebar.keep.filter(|_| step.opens(Feature::ChangeHabitat)),
         ..sidebar
     }
 }
