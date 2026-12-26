@@ -52,6 +52,11 @@ Every built-in habitat gets a **complexity** - one of six fixed levels (Easy, Mo
 Medium, Hard, Very hard, Ultra), each with a translated name and an icon on the habitat's
 card - and, like custom habitats since this change, a short description.
 
+A seventh level, **Deadly**, is **[planned M7]**: its icon is a skull, it opens when an Ultra
+habitat is mastered, and mastering one earns *Extremophile*. It needs a habitat first, filed
+by the same test as the others: shown to be harder than Ultra, and still to be mastered by a
+lineage. Until then the level is not shown.
+
 | Complexity | Habitat | What it asks for | Status |
 |---|---|---|---|
 | Easy | Open Plain | move east at all | [built] |
@@ -189,6 +194,7 @@ enum **without a catch-all arm**, which does not compile when an achievement is 
 - one per built-in habitat: mastering it;
 - *Cosmopolitan*: every built-in habitat mastered (already listed in
   [09](09-achievements.md));
+- *Extremophile* **[planned M7]**: a Deadly habitat mastered (section 2);
 - *Ontogeny*: the beginning is behind you - every step of section 3 is open;
 - **[planned M7]** candidates once lineages exist: a lineage that mastered three habitats in a row; a hard
   habitat mastered with founders from a save.

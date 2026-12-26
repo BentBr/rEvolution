@@ -58,25 +58,29 @@ Every form folder holds the same files, with the same cells as today's sheets:
 - **Memory:** all forms together are about 110 MB of video memory. Load the folder of a form
   when the first Evoly reaches it, and the 512 px portraits only for the sidebar.
 
-## 2. Six levels
+## 2. Seven levels
 
 Pictures in `assets/levels`, 128 px, drawn to be shown between 24 and 84 px. A pebble grows into a sea
 urchin: more spikes, more dots (one to six), another colour. Any one of the three is enough
-to tell them apart. Colours: `level-easy` to `level-ultra` in `docs/design/tokens.json`.
+to tell them apart. Colours: `level-easy` to `level-deadly` in `docs/design/tokens.json`.
 The name of a level is always set in `shell`, never in the colour of the level.
 
-| | 1 | 2 | 3 | 4 | 5 | 6 |
-|---|---|---|---|---|---|---|
-| `en` | Easy | Moderate | Medium | Hard | Very hard | Ultra |
-| `de` | Leicht | Mäßig | Mittel | Schwer | Sehr schwer | Ultra |
-| `fr` | Facile | Modéré | Moyen | Difficile | Très difficile | Ultra |
-| `es` | Fácil | Moderado | Medio | Difícil | Muy difícil | Ultra |
-| `it` | Facile | Moderato | Medio | Difficile | Molto difficile | Ultra |
-| `pt` | Fácil | Moderado | Médio | Difícil | Muito difícil | Ultra |
-| `nl` | Makkelijk | Matig | Gemiddeld | Moeilijk | Zeer moeilijk | Ultra |
-| `sv` | Lätt | Måttlig | Medel | Svår | Mycket svår | Ultra |
-| `pl` | Łatwy | Umiarkowany | Średni | Trudny | Bardzo trudny | Ultra |
-| `uk` | Легкий | Помірний | Середній | Складний | Дуже складний | Ультра |
+**Deadly**, the seventh level, breaks the row on purpose: the urchin has become a skull,
+`assets/levels/deadly.png`. It has no dots. Not wired yet: `Level` ends at Ultra and no
+built-in habitat is that hard.
+
+| | 1 | 2 | 3 | 4 | 5 | 6 | 7 |
+|---|---|---|---|---|---|---|---|
+| `en` | Easy | Moderate | Medium | Hard | Very hard | Ultra | Deadly |
+| `de` | Leicht | Mäßig | Mittel | Schwer | Sehr schwer | Ultra | Tödlich |
+| `fr` | Facile | Modéré | Moyen | Difficile | Très difficile | Ultra | Mortel |
+| `es` | Fácil | Moderado | Medio | Difícil | Muy difícil | Ultra | Mortal |
+| `it` | Facile | Moderato | Medio | Difficile | Molto difficile | Ultra | Mortale |
+| `pt` | Fácil | Moderado | Médio | Difícil | Muito difícil | Ultra | Mortal |
+| `nl` | Makkelijk | Matig | Gemiddeld | Moeilijk | Zeer moeilijk | Ultra | Dodelijk |
+| `sv` | Lätt | Måttlig | Medel | Svår | Mycket svår | Ultra | Dödlig |
+| `pl` | Łatwy | Umiarkowany | Średni | Trudny | Bardzo trudny | Ultra | Zabójczy |
+| `uk` | Легкий | Помірний | Середній | Складний | Дуже складний | Ультра | Смертельний |
 
 ## 3. Tar pit
 
@@ -85,7 +89,7 @@ other pieces: nearly black, glossy, with a mauve edge (`tar`, `tar-deep`). The d
 tint of the impediment is no longer needed. Its tool in the creator has an icon of its own:
 `assets/icons/tar_pit.png`.
 
-## 4. Eleven badges
+## 4. Twelve badges
 
 192 px in `assets/badges`. A habitat badge shows the map of the habitat and the way through
 it; its rim has the colour of the level. Locked ones keep the padlock.
@@ -95,8 +99,14 @@ it; its rim has the colour of the level. Locked ones keep the padlock.
 | `open_plain`, `the_mire`, `the_wall`, `chicane`, `the_island`, `the_maze`, `tar_fields`, `the_gauntlet`, `the_labyrinth` | that habitat is mastered |
 | `cosmopolitan` | every built-in habitat is mastered |
 | `ontogeny` | every step of the opening is open |
+| `extremophile` | any Deadly habitat is mastered; not wired yet |
 
-With these there are 34 achievements. The page scrolls and has two groups, "Habitats" and
+`extremophile` is life where everything else dies: a sheltered Evoly swims out of the eye of
+the skull. Text: "Master a Deadly habitat", "Ein tödliches Habitat meistern". The name in the
+other languages: de Extremophiler, fr Extrêmophile, es Extremófilo, it Estremofilo,
+pt Extremófilo, nl Extremofiel, sv Extremofil, pl Ekstremofil, uk Екстремофіл (drafts).
+
+With these there are 35 achievements. The page scrolls and has two groups, "Habitats" and
 "Milestones", six cards abreast.
 
 ## 5. Icons
