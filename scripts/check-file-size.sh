@@ -19,8 +19,12 @@ while IFS= read -r f; do
     fi
     continue
   fi
-  # Strip the test module (from the line `#[cfg(test)]` to end of file).
-  lines=$(awk 'BEGIN{p=1} /^#\[cfg\(test\)\]/{p=0} p{print}' "$f" | wc -l)
+  # Strip the test module: from the `#[cfg(test)]` that stands right above `mod tests`
+  # to the end of the file. Any other `#[cfg(test)]` (a test-only `mod` or `use` further
+  # up) is a line like every other, and what follows it counts.
+  lines=$(awk 'marker && /^mod tests/ {print NR - 2; found = 1; exit}
+               {marker = /^#\[cfg\(test\)\]/}
+               END {if (!found) print NR}' "$f")
   if (( lines > HARD )); then
     echo "ERROR: $f has $lines lines (hard limit $HARD)" >&2
     EXIT=1
