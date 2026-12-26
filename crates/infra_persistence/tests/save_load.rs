@@ -204,12 +204,9 @@ fn the_binary_layout_is_pinned_to_the_save_format() {
         ..SaveGame::new("Layout", experiment, in_progress, BTreeSet::new())
     };
     let saved = postcard::to_allocvec(&game).expect("encode");
-    // Founders were appended within format 9 (`tests/founders.rs`): the rest stays put.
-    let (founders, saved) = saved.split_last().expect("not empty");
-    assert_eq!(*founders, 0, "no founders: one byte at the end, after everything else");
     assert_eq!(
-        (SAVE_FORMAT, fingerprint(saved)),
-        (9, EXPECTED_LAYOUT),
+        (SAVE_FORMAT, fingerprint(&saved)),
+        (10, EXPECTED_LAYOUT),
         "the stored layout changed: raise SAVE_FORMAT and update EXPECTED_LAYOUT"
     );
     // The achievements and the career have formats of their own.
@@ -232,7 +229,7 @@ fn the_binary_layout_is_pinned_to_the_save_format() {
     );
 }
 
-const EXPECTED_LAYOUT: u64 = 15_264_146_665_844_422_830;
+const EXPECTED_LAYOUT: u64 = 9_506_377_178_184_127_377;
 
 #[test]
 fn a_file_that_is_not_ours_is_damaged_not_a_crash() {
@@ -341,10 +338,6 @@ fn files_of_another_version_are_removed_and_everything_else_stays() {
     library.save_habitat("My Bog", "", &HabitatId::TheMire.build()).expect("habitat");
     assert_eq!(library.discard_outdated().expect("all current"), Vec::<PathBuf>::new(), "all fine");
 
-    // What the versions before the binary format left behind.
-    for old in ["saves/old.json", "saves/older.json.gz", "achievements.json"] {
-        fs::write(scratch.file(old), r#"{"format":1}"#).expect("write");
-    }
     // A binary save of another format, and one that only carries our name.
     let mut other = fs::read(&current).expect("read");
     other[4] = 1;
@@ -375,14 +368,7 @@ fn files_of_another_version_are_removed_and_everything_else_stays() {
     removed.sort();
     assert_eq!(
         removed,
-        [
-            "achievements.json",
-            "career.revo",
-            "saves/fake.revo",
-            "saves/old.json",
-            "saves/older.json.gz",
-            "saves/other.revo"
-        ],
+        ["career.revo", "saves/fake.revo", "saves/other.revo"],
         "exactly what this version can never read"
     );
     assert!(removed.iter().all(|path| !scratch.file(path).exists()), "and it is gone");

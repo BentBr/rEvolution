@@ -93,14 +93,11 @@ pub struct ExperimentConfig {
     pub lifespan_seconds: u32,
     pub reproduction: Reproduction,
     /// What is remembered about descent. It never influences the evolution itself.
-    #[serde(default)]
     pub ancestry: AncestryRecord,
     /// Top speed, and how much of it is left inside the refuge.
-    #[serde(default)]
     pub motion: Motion,
     /// How much each trait of the temperament counts during a lifespan. What
     /// erraticism does to mutation is `reproduction.erraticism`.
-    #[serde(default)]
     pub traits: TraitImpact,
 }
 

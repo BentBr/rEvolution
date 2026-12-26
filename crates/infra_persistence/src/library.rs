@@ -78,12 +78,6 @@ pub(crate) fn has_extension(path: &Path, extension: &str) -> bool {
     path.extension().is_some_and(|found| found == extension)
 }
 
-/// A save as versions before the binary format wrote it: `name.json` or `name.json.gz`.
-fn is_legacy_save(path: &Path) -> bool {
-    has_extension(path, JSON)
-        || (has_extension(path, "gz") && has_extension(&path.with_extension(""), JSON))
-}
-
 /// The files directly in `folder` that `wanted` accepts, sorted by name. A missing
 /// folder is empty.
 pub(crate) fn files(
@@ -162,27 +156,24 @@ impl Library {
     }
 
     /// Removes what this version can never read: saves, achievements and the career
-    /// written in another format (each kind has its own), the JSON files of the versions
-    /// before the binary format among them. Custom habitats and the settings are never
-    /// touched. Returns what was removed.
+    /// written in another format (each kind has its own). Custom habitats and the
+    /// settings are never touched. Returns what was removed.
     ///
     /// # Errors
     /// [`PersistenceError::Io`] when a folder cannot be read or a file not removed.
     pub fn discard_outdated(&self) -> Result<Vec<PathBuf>, PersistenceError> {
         let own = [
-            (self.own(ACHIEVEMENTS, JSON), None),
-            (self.own(ACHIEVEMENTS, BINARY), Some(ACHIEVEMENTS_FORMAT)),
-            (self.own(CAREER, BINARY), Some(CAREER_FORMAT)),
+            (self.own(ACHIEVEMENTS, BINARY), ACHIEVEMENTS_FORMAT),
+            (self.own(CAREER, BINARY), CAREER_FORMAT),
         ];
         let mut outdated: Vec<PathBuf> = own
             .into_iter()
-            .filter(|(path, format)| format.is_none_or(|format| binary::is_outdated(path, format)))
+            .filter(|(path, format)| binary::is_outdated(path, *format))
             .map(|(path, _)| path)
             .filter(|path| path.is_file())
             .collect();
         outdated.extend(files(&self.root.join(SAVES), |path| {
-            is_legacy_save(path)
-                || (has_extension(path, BINARY) && binary::is_outdated(path, SAVE_FORMAT))
+            has_extension(path, BINARY) && binary::is_outdated(path, SAVE_FORMAT)
         })?);
         for path in &outdated {
             fs::remove_file(path)?;

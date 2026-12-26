@@ -59,7 +59,6 @@ pub struct Evoly {
     pub(crate) kills: u32,
     /// Which parent of the generation before it was born of; `None` for a founder.
     /// Those of the same parent are siblings and do not attack each other.
-    #[serde(default)]
     pub(crate) brood: Option<u32>,
     #[serde(skip)]
     plan: Plan,

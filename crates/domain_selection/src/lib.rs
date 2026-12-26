@@ -23,11 +23,9 @@ pub struct Reproduction {
     pub max_brood: u32,
     pub mutation: MutationConfig,
     /// Whether and how children gain motor genes. Off unless set.
-    #[serde(default)]
     pub growth: Growth,
     /// Probability that a mutating child loses one motor gene at its birth. Off
     /// unless set.
-    #[serde(default)]
     pub deletion: f32,
     /// How much a parent's erraticism counts for the reach of its children's
     /// mutations, `0.0..=1.0`: see [`MutationConfig::of_parent`].

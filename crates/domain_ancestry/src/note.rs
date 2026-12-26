@@ -23,17 +23,14 @@ pub struct Ancestry {
     changed_temperament: bool,
     /// How many more motor genes than the parent it has (gene duplication). The
     /// genes then no longer line up, so `changed_genes` stays empty.
-    #[serde(default)]
     gained: u8,
     /// How many fewer motor genes than the parent it has (gene deletion). The
     /// genes then no longer line up either.
-    #[serde(default)]
     lost: u8,
 }
 
 impl Ancestry {
-    /// A line whose founder was never recorded (an experiment saved before
-    /// ancestry existed). Everything from here on is still counted.
+    /// A line whose founder is not known. Everything from here on is still counted.
     pub const UNKNOWN: Self = Self {
         founder: 0,
         generations: 0,
@@ -240,8 +237,6 @@ mod tests {
             0,
             "a copy gains nothing"
         );
-        let old = r#"{"founder":1,"generations":2,"mutations":1,"changed_genes":4,"changed_temperament":false}"#;
-        assert_eq!(serde_json::from_str::<Ancestry>(old).unwrap().gained(), 0, "an older save");
     }
 
     #[test]

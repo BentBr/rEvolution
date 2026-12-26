@@ -25,7 +25,7 @@ use std::path::Path;
 
 pub use binary::BINARY;
 use domain_achievements::AchievementId;
-use domain_experiment::{Experiment, ExperimentConfig, Founders, limits};
+use domain_experiment::{Experiment, ExperimentConfig};
 use domain_habitat::HabitatId;
 use domain_simulation::Generation;
 pub use library::{Library, SavedHabitat, Unlocked, file_stem};
@@ -41,7 +41,7 @@ use thiserror::Error;
 /// **Raise it with every change to a stored type** - a field added, removed,
 /// reordered or retyped anywhere inside a saved experiment. Files of another format
 /// are refused and removed. A test pins the layout and fails when this was forgotten.
-pub const SAVE_FORMAT: u32 = 9;
+pub const SAVE_FORMAT: u32 = 10;
 /// Layout version of the achievements file.
 ///
 /// It has its own number so that a new layout of the saves does not cost the player
@@ -77,38 +77,9 @@ pub struct SaveGame {
     /// The generation that was on screen, if the save was made mid-lifespan.
     pub in_progress: Option<Generation>,
     pub achievements: BTreeSet<AchievementId>,
-    /// The Evolies the experiment was founded by, if they were not random ones, with
-    /// the name of the save they came from: they found the habitat again after an
-    /// extinction. Appended to the layout of format 9: a save written before it
-    /// existed has none and is still read (see [`load`]).
-    pub founders: Option<Founders>,
-}
-
-/// A save as it was written before the founders were kept: the same, without them.
-#[derive(Deserialize)]
-struct SaveGameBefore {
-    format: u32,
-    game_version: String,
-    name: String,
-    generations: u32,
-    experiment: Experiment,
-    in_progress: Option<Generation>,
-    achievements: BTreeSet<AchievementId>,
-}
-
-impl From<SaveGameBefore> for SaveGame {
-    fn from(before: SaveGameBefore) -> Self {
-        Self {
-            format: before.format,
-            game_version: before.game_version,
-            name: before.name,
-            generations: before.generations,
-            experiment: before.experiment,
-            in_progress: before.in_progress,
-            achievements: before.achievements,
-            founders: None,
-        }
-    }
+    /// After an extinction of this experiment random founders take over without the
+    /// game asking again: what the player answered once, for this experiment.
+    pub random_for_good: bool,
 }
 
 impl SaveGame {
@@ -125,7 +96,7 @@ impl SaveGame {
             game_version: GAME_VERSION.to_owned(),
             name: name.into(),
             generations: experiment.chronicle().generations(),
-            founders: experiment.founders().cloned(),
+            random_for_good: false,
             experiment,
             in_progress,
             achievements,
@@ -241,9 +212,6 @@ fn sound(game: &SaveGame) -> Result<(), PersistenceError> {
     if game.in_progress.as_ref().is_some_and(|generation| !Experiment::admits(generation)) {
         return Err(PersistenceError::Damaged("the generation on screen is not valid".to_owned()));
     }
-    if game.founders.as_ref().is_some_and(|chosen| chosen.evolies.len() > limits::POPULATION) {
-        return Err(PersistenceError::Damaged("more founders than a habitat holds".to_owned()));
-    }
     if game.name.chars().count() > MOST_NAME || game.name.chars().any(char::is_control) {
         return Err(PersistenceError::Damaged("the name is not one the game gives".to_owned()));
     }
@@ -266,15 +234,7 @@ pub fn save(path: &Path, game: &SaveGame) -> Result<(), PersistenceError> {
 /// [`PersistenceError::Encoding`] when its content is not a valid save,
 /// [`PersistenceError::Incompatible`] when it was written in another format.
 pub fn load(path: &Path) -> Result<Option<SaveGame>, PersistenceError> {
-    let read = match binary::read::<SaveGame>(path, SAVE_FORMAT) {
-        // Written before the founders were kept: the file ends where they would begin.
-        Err(PersistenceError::Encoding(_)) => binary::read::<SaveGameBefore>(path, SAVE_FORMAT)?
-            .map(|(before, size)| (SaveGame::from(before), size)),
-        other => other?,
-    };
-    let Some((mut game, _)) = read else { return Ok(None) };
-    // The experiment does not store its founders itself: they stand beside it.
-    game.experiment.found_again_by(game.founders.clone());
+    let Some((game, _)) = binary::read::<SaveGame>(path, SAVE_FORMAT)? else { return Ok(None) };
     sound(&game)?;
     Ok(Some(game))
 }

@@ -28,7 +28,6 @@ pub struct LocusSpread {
     pub share: Spread,
     /// How many genomes of the group have a gene at this locus at all. Genomes
     /// can differ in length; the spreads describe the carriers only.
-    #[serde(default)]
     pub carriers: u32,
 }
 

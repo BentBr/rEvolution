@@ -19,8 +19,15 @@ use crate::shell::Notice;
 /// Saves the lab under `name` exactly as it stands, mid-lifespan included.
 pub(crate) fn save_lab(library: &Library, name: &str, lab: &Lab) -> Notice {
     let achievements = earned(lab.experiment().chronicle());
-    let game =
-        SaveGame::new(name, lab.experiment().clone(), Some(lab.generation().clone()), achievements);
+    let game = SaveGame {
+        random_for_good: lab.quiet,
+        ..SaveGame::new(
+            name,
+            lab.experiment().clone(),
+            Some(lab.generation().clone()),
+            achievements,
+        )
+    };
     match library.save_game(&game) {
         Ok(path) => {
             let bytes = fs::metadata(path).map_or(0, |file| file.len());
@@ -33,7 +40,14 @@ pub(crate) fn save_lab(library: &Library, name: &str, lab: &Lab) -> Notice {
 /// Loads the save at `path` into a lab with the given id.
 pub(crate) fn load_lab(path: &Path, id: u32) -> Result<Lab, Notice> {
     match load(path) {
-        Ok(Some(game)) => Ok(Lab::restore(id, game.experiment, game.in_progress)),
+        Ok(Some(game)) => {
+            let mut lab = Lab::restore(id, game.experiment, game.in_progress);
+            // What the player answered after an extinction holds for this experiment.
+            if game.random_for_good {
+                lab.ask_no_more();
+            }
+            Ok(lab)
+        }
         Ok(None) => Err(Notice::LoadFailed(path.display().to_string())),
         Err(error) => Err(Notice::LoadFailed(error.to_string())),
     }
@@ -312,6 +326,20 @@ mod tests {
             matches!(save_habitat(&library, "x", "", &habitat), Notice::SaveFailed(_)),
             "habitat failure is shown"
         );
+    }
+
+    #[test]
+    fn the_answer_after_an_extinction_is_saved_with_the_experiment() {
+        // It lasted only until the experiment was loaded again: then the game asked anew.
+        let scratch = Scratch::new("answer");
+        let library = Library::new(&scratch.0);
+        let mut decided = lab();
+        decided.ask_no_more();
+        save_lab(&library, "Decided", &decided);
+        save_lab(&library, "Open", &lab());
+        let path = |name: &str| scratch.0.join("saves").join(name);
+        assert!(load_lab(&path("decided.revo"), 1).expect("loads").quiet, "kept");
+        assert!(!load_lab(&path("open.revo"), 2).expect("loads").quiet, "not made up");
     }
 
     #[test]

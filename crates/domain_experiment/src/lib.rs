@@ -46,39 +46,29 @@ pub struct Experiment {
     population: Vec<Genome>,
     chronicle: Chronicle,
     /// Census of the survivors of the latest generation; `None` before the first cull and after an extinction.
-    #[serde(default)]
     survivors: Option<Census>,
-    /// Where each member of `population` comes from, in the same order. Empty in an
-    /// experiment saved before ancestry was recorded.
-    #[serde(default)]
+    /// Where each member of `population` comes from, in the same order. Empty when
+    /// the experiment records no ancestry.
     ancestry: Vec<Ancestry>,
     /// The family tree of `population`, when the experiment keeps one.
-    #[serde(default)]
     pedigree: Option<Pedigree>,
     /// The parent of every member of `population`, as its rank among the survivors
     /// before; empty for founders. Siblings do not attack each other.
-    #[serde(default)]
     parents: Vec<usize>,
     /// What the generation begun last was born from.
-    #[serde(default)]
     born: Option<Start>,
     /// What the generation culled last was born from.
-    #[serde(default)]
     culled: Option<Start>,
     /// What the last generation everyone survived was born from - in this habitat,
     /// under these settings. It is the one preserving goes back to.
     full: Option<Start>,
     /// The generation that is preserved: born again and again while this is set.
-    #[serde(default)]
     kept: Option<Start>,
     /// Whether the generation begun last was a preserved one born again.
-    #[serde(default)]
     replaying: bool,
     /// The habitat the next generation is born into, if it is another one.
-    #[serde(default)]
     moving: Option<HabitatChoice>,
     /// How many generations were recorded before the population came to this habitat.
-    #[serde(default)]
     settled: u32,
     /// The settings the next generation is born under, if they are to change.
     retuning: Option<Box<ExperimentConfig>>,
@@ -87,8 +77,7 @@ pub struct Experiment {
     settling: Option<(String, Vec<Genome>)>,
     /// The Evolies this experiment was founded by, if they were not random ones, and
     /// the saved experiment they came from: after an extinction they found the habitat
-    /// again. Not part of the stored layout - a save keeps them beside the experiment.
-    #[serde(skip)]
+    /// again.
     founding: Option<Founders>,
     /// What the player did to this experiment, in order.
     history: Vec<Change>,
@@ -138,7 +127,7 @@ impl Experiment {
     }
 
     /// Where the Evoly born at `index` of the current generation comes from.
-    /// `None` when the experiment does not record it, or did not when it was saved.
+    /// `None` when the experiment does not record it.
     #[must_use]
     pub fn ancestry(&self, index: usize) -> Option<Ancestry> {
         self.ancestry.get(index).copied()
@@ -422,30 +411,6 @@ mod tests {
         }
         assert_eq!(plain.ancestry(0), None, "switched off: nothing is kept");
         assert!(noted.ancestry(0).is_some(), "switched on: a note");
-    }
-
-    #[test]
-    fn an_experiment_saved_without_ancestry_goes_on_without_it() {
-        let mut experiment = Experiment::new(small(HabitatId::OpenPlain));
-        experiment.advance();
-        let mut json: serde_json::Value = serde_json::to_value(&experiment).unwrap();
-        json.as_object_mut().unwrap().remove("ancestry");
-        json["config"].as_object_mut().unwrap().remove("ancestry");
-        let mut old: Experiment = serde_json::from_value(json).unwrap();
-        assert_eq!(old.ancestry(0), None, "the old save knows no lines");
-        let mut fresh = experiment.clone();
-        for _ in 0..25 {
-            let record = old.advance();
-            assert_eq!(record, fresh.advance(), "and evolves exactly as before");
-            if record.survivors == 0 {
-                assert!(
-                    old.ancestry(0).is_some_and(Ancestry::is_start),
-                    "new founders after an extinction are real founders"
-                );
-                return;
-            }
-            assert_eq!(old.ancestry(0), None, "a line cannot be made up afterwards");
-        }
     }
 
     #[test]

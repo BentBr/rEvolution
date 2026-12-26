@@ -110,11 +110,4 @@ impl Experiment {
     pub const fn founders(&self) -> Option<&Founders> {
         self.founding.as_ref()
     }
-
-    /// Says who founds the habitat again after an extinction, without changing who
-    /// lives in it now: what a save restores. `None` - or nobody - is random founders.
-    pub fn found_again_by(&mut self, founders: Option<Founders>) {
-        self.founding =
-            founders.and_then(|chosen| Founders::of(&self.config, &chosen.from, chosen.evolies));
-    }
 }

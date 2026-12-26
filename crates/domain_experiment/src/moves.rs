@@ -321,7 +321,6 @@ mod tests {
         waiting.unfound();
         waiting.advance();
         assert_eq!(waiting.founders(), None, "Evolies that only waited do not take over");
-        founded.found_again_by(None);
         founded.advance();
         assert_ne!(founded.genomes(), others.as_slice(), "without them: random ones again");
     }

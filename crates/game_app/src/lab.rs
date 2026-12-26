@@ -68,8 +68,8 @@ pub(crate) struct Lab {
     /// The generation on screen was founded after an extinction, and nobody has asked
     /// yet who should have founded it.
     died_out: bool,
-    /// Random founders after every extinction of this experiment, unasked.
-    quiet: bool,
+    /// Random founders after every extinction of this experiment, unasked. Saved.
+    pub(crate) quiet: bool,
     /// How the generation culled last on screen went. A preserved generation is not
     /// recorded, so the chronicle does not know it.
     seen: Option<GenerationRecord>,
