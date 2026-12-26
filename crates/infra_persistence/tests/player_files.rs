@@ -10,8 +10,8 @@ use domain_experiment::ExperimentConfig;
 use domain_habitat::HabitatId;
 use domain_i18n::{DateTime, Locale};
 use infra_persistence::{
-    AfterExtinction, Career, DisplayMode, Level, Library, PersistenceError, Settings, UI_SCALE_MIN,
-    Unlocked, fingerprint as fingerprint_of,
+    Career, DisplayMode, Level, Library, PersistenceError, Settings, UI_SCALE_MIN, Unlocked,
+    fingerprint as fingerprint_of,
 };
 
 /// A unique scratch folder per test, removed when the guard drops.
@@ -104,7 +104,6 @@ fn settings_default_until_saved() {
         ui_scale: 115,
         music: Level { percent: 35, muted: true },
         everything_open: true,
-        after_extinction: AfterExtinction::LastSave,
         ..Settings::default()
     };
     library.save_settings(chosen).expect("save");
@@ -116,9 +115,21 @@ fn settings_default_until_saved() {
             r#"{"format":1,"locale":"De","display":"borderless","resolution":[1920,1080],"#,
             r#""ui_scale":115,"overall":{"percent":80,"muted":false},"#,
             r#""music":{"percent":35,"muted":true},"effects":{"percent":70,"muted":false},"#,
-            r#""everything_open":true,"after_extinction":"last_save"}"#
+            r#""everything_open":true}"#
         ),
         "plain JSON, readable and editable"
+    );
+    // A file that still names what the game once remembered after an extinction: the
+    // answer belongs to one experiment now, and the rest of the file is read as it is.
+    fs::write(
+        scratch.0.join("fresh/settings.json"),
+        r#"{"format":1,"locale":"De","ui_scale":115,"after_extinction":"last_save"}"#,
+    )
+    .expect("write");
+    assert_eq!(
+        library.settings(),
+        Settings { locale: Locale::De, ui_scale: 115, ..Settings::default() },
+        "a line the game no longer knows spoils nothing"
     );
     // A file from before the window and sound settings existed.
     fs::write(scratch.0.join("fresh/settings.json"), r#"{"format":1,"locale":"De"}"#)

@@ -173,8 +173,6 @@ messages! {
         ExtinctRandom,
         ExtinctSaved,
         ExtinctAlways,
-        ExtinctSetting,
-        ExtinctAsk,
         ExtinctAlwaysHint,
         HistoryTitle,
         HistoryMoved,
