@@ -131,9 +131,12 @@ fn main() -> ExitCode {
 /// Whether all went well. What went wrong is written to `complaints`: a run without a
 /// window has nowhere else to say why it stopped.
 fn told(outcome: &io::Result<()>, complaints: &mut impl Write) -> bool {
-    if let Err(error) = outcome {
+    // A reader that has heard enough (`| head`) is no failure worth a word.
+    if let Err(error) = outcome.as_ref().map_err(|error| (error.kind(), error))
+        && error.0 != io::ErrorKind::BrokenPipe
+    {
         // Best effort: if stderr is gone there is nobody left to tell.
-        drop(writeln!(complaints, "{error}"));
+        drop(writeln!(complaints, "{}", error.1));
     }
     outcome.is_ok()
 }
@@ -170,5 +173,8 @@ mod tests {
         let mut quiet = Vec::new();
         assert!(told(&Ok(()), &mut quiet), "a run that went well");
         assert!(quiet.is_empty(), "has nothing to complain about");
+        let closed = Err(io::Error::from(io::ErrorKind::BrokenPipe));
+        assert!(!told(&closed, &mut quiet), "a reader that stopped listening ends the run");
+        assert!(quiet.is_empty(), "without a word: that is how pipes work");
     }
 }
