@@ -39,6 +39,13 @@ pub(crate) fn scrolled(now: f32, turned: f32, lines: bool, room: f32) -> f32 {
     (now - step).clamp(0.0, room.max(0.0))
 }
 
+/// Where a list scrolled to `kept` stands before the wheel is looked at. A list that was
+/// just redrawn has no height yet: it stays where the one before it was, or every click
+/// on a long page would throw it back to its top.
+pub(crate) fn settled(kept: f32, height: f32, room: f32) -> f32 {
+    if height > 0.0 { kept.min(room.max(0.0)) } else { kept }
+}
+
 /// What the wheel needs of something that scrolls.
 type Scrolled<'a> = (&'a mut ScrollPosition, &'a ComputedNode);
 
@@ -50,7 +57,7 @@ fn moved(
     node: &ComputedNode,
 ) -> f32 {
     let room = (node.content_size.y - node.size.y) * node.inverse_scale_factor;
-    let mut now = kept.min(room.max(0.0));
+    let mut now = settled(kept, node.size.y, room);
     for (y, lines) in turned {
         now = scrolled(now, *y, *lines, room);
     }
@@ -101,5 +108,15 @@ mod tests {
         assert!((scrolled(490.0, -9.0, true, 500.0) - 500.0).abs() < 1e-6, "nor past the last");
         assert!((scrolled(0.0, -7.5, false, 500.0) - 7.5).abs() < 1e-6, "a trackpad: pixels");
         assert!(scrolled(40.0, -3.0, true, -20.0).abs() < 1e-6, "a list that fits stays put");
+    }
+
+    #[test]
+    fn a_redrawn_page_stays_where_it_was_scrolled_to() {
+        // Bug: a click redraws the page, the new page has no height yet, and the place
+        // it was scrolled to was cut down to nothing - every click jumped to the top.
+        assert!((settled(300.0, 0.0, 0.0) - 300.0).abs() < 1e-6, "not laid out yet: kept");
+        assert!((settled(300.0, 600.0, 450.0) - 300.0).abs() < 1e-6, "laid out, in reach");
+        assert!((settled(300.0, 600.0, 120.0) - 120.0).abs() < 1e-6, "a shorter page: its end");
+        assert!(settled(300.0, 600.0, -40.0).abs() < 1e-6, "a page that fits: its top");
     }
 }
