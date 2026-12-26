@@ -34,7 +34,7 @@ The setting is `Reproduction::deletion` in `domain_selection`, applied after `mu
 splitting its own: the gene and a copy behind it each get half the original's time
 (`MotorGene::halved`), so the child moves exactly as before - a test compares the thrust over
 the whole lifespan. Never past `limit`. `Growth::NONE` (the
-default, also for older saves) and a genome at its limit draw **no** random number - that is
+default) and a genome at its limit draw **no** random number - that is
 what keeps experiments without growth replaying identically; a test asserts the untouched
 stream. Applied in `domain_selection::offspring` after `mutated`, never to the heir. Genomes
 in one population can therefore differ in length: anything that walks loci must not assume
@@ -55,8 +55,8 @@ one length (`domain_census` counts `carriers` per locus).
 ## Invariants
 
 - A `Genome` always has at least one motor gene (`Genome::new` substitutes a resting gene).
-- `mutated` preserves the locus count. Structural mutation (roadmap M6) will be a separate,
-  explicit operation - do not sneak length changes into `mutated`.
+- `mutated` preserves the locus count. Structural mutation is a separate, explicit
+  operation (`grown`, `pruned`) - do not sneak length changes into `mutated`.
 - Mutation draws from the `Prng` in a fixed order (motor genes in order: west, east, north,
   south, span; then vitality, aggression, community, erraticism). Reordering changes every seed's history.
 

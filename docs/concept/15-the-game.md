@@ -26,7 +26,7 @@ adds one thing to see or to set, and says why.
 | **Other founders for a running experiment.** The Evolies of a saved experiment take the place of the population, from the next birth on, and stay the founders from then on: "Founders from a saved experiment" in the pause menu and on the page "All settings", open from step 7. | [built]: `Experiment::resettle` |
 | **Changing the settings of a running experiment.** Reproduction, lifespan, mutation, top speed, the limit and gain of genes and what the traits count for can be changed, from the next birth on. What an experiment is stays: seed, habitat (it has its own page), founders, motor genes at the start, ancestry. "Change settings" in the pause menu and on the page "All settings", open from step 7. | [built]: `Experiment::retune` |
 | **The history of an experiment.** Every such deed is kept with the number of the generation born under it - a move, changed settings (before and after), other founders (the name of the save), preserving and back to nature - stored in the save and listed on the page "All settings" under "Changes to this experiment". | [built]: `Experiment::history` |
-| **Same seed, same history** still holds: a history is seed + settings + founders + the list of moves (generation, habitat). A founding population is part of the save. | [built]: the moves and the preserve switch are deterministic and stored in the save (format 9); they are not part of the settings code, which describes a start |
+| **Same seed, same history** still holds: a history is seed + settings + founders + the list of moves (generation, habitat). A founding population is part of the save. | [built]: the moves and the preserve switch are deterministic and stored in the save, like the chosen founders (format 10); they are not part of the settings code, which describes a start |
 | Genomes of different lengths, and settings that differ from those the lineage grew up with, are allowed: that is the experiment. | [built] |
 
 What this changes in the code: `Experiment` gets founders that can be given, and a habitat
@@ -46,7 +46,7 @@ generation is shown, not recorded: the chronicle and the count of generations st
 nothing is bred, and no achievement can be earned by waiting. Back to nature, the next cull
 counts again and its survivors breed with mutation as before. The switch is part of the
 history (generation and state), so a seed still replays. The experiment stores what the
-last generations were born from: save format 9.
+last generations were born from.
 
 ## 2. Habitats that build on each other
 
@@ -113,7 +113,7 @@ mutation, and masters it after 1815 generations; with 30 seconds no seed of 24 d
   while it is locked.
 - **Unlocking [built].** A complexity opens when one habitat of the complexity below is
   *mastered*: total adaptation reached there once. The career remembers the mastered
-  habitats (`career.revo`, format 2).
+  habitats (`career.revo`).
 - **Every built-in habitat is proven masterable [built].** A test runs a real experiment
   per habitat until every Evoly of a full population survives (`crates/game_app/src/reachable.rs`,
   `mastery`; no catch-all arm, so a new habitat needs its proof). The seeds are chosen, the
@@ -262,14 +262,15 @@ enum **without a catch-all arm**, which does not compile when an achievement is 
   then extinctions are what a beginner sees most; by then the player knows what to do.
   "Always, without asking" stays as the designer drew it. [built] The question comes at
   the start of the generation after the extinction, only once founding from a save is
-  open (step 7) and only while the experiment is watched: a fast-forward is never
-  interrupted and recolonises with random founders. The random founders are there
+  open (step 7) and only on the screen of the experiment: a fast-forward stops at such
+  an extinction so that the window can ask. The random founders are there
   already; choosing the save replaces them with its Evolies (as many as the carrying
   capacity holds), as founders of a new lineage - and of every lineage after it: an
   experiment that has chosen founders is not asked again, they come back by themselves. "The last save" is the file written
   last. The answer holds for the experiment on screen and no other: the Evolies of a save
   stay its founders by themselves, and with the box ticked random founders do too - the
-  experiment is not asked again (until it is loaded anew). It is not a setting of the
+  experiment is not asked again; the answer is saved with it, and going back to "Random"
+  founders takes it back. It is not a setting of the
   game: an answer given once must not turn the next experiment, started with random
   founders, into one founded from a save. In a running experiment the founders are
   changed on the page "Founders from a saved experiment", back to "Random" too; the

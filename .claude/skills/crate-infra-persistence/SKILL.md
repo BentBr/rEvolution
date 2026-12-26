@@ -11,38 +11,38 @@ Save and load of what outlives a session. Experiments, achievements and the care
 (`.revo`: `postcard`, gzip-compressed with `flate2`); custom habitats and the settings are
 JSON (decided 2026-12-23: JSON for simplicity where files are small). `SaveSummary::bytes` is the size on disk.
 Depends on experiment, simulation, habitat, achievements, i18n, `serde`, `serde_json`,
-`thiserror`, `dirs`. No engine.
+`postcard`, `flate2`, `thiserror`, `dirs`. No engine.
 
 | File | Responsibility |
 |---|---|
 | `crates/infra_persistence/src/lib.rs` | `SaveGame`, `SaveSummary`, `Career`, `fingerprint`, `SAVE_FORMAT`, `ACHIEVEMENTS_FORMAT`, `CAREER_FORMAT`, `HABITAT_FORMAT`, `SETTINGS_FORMAT`, `GAME_VERSION`, `save`, `load`, `summary`, `PersistenceError`; JSON for habitats and settings. |
-| `crates/infra_persistence/src/binary.rs` | The binary layout: header (`rEvo`, format, packed flag) + postcard body; `encode`, `read`, `write`, `is_outdated` - each takes the format number of the kind of file. |
+| `crates/infra_persistence/src/binary.rs` | The binary layout: header (`rEvo`, format, flags) + postcard body + seal; `encode`, `read`, `read_head`, `write`, `is_outdated` - each takes the format number of the kind of file. |
 | `crates/infra_persistence/src/library.rs` | `Library` (the data folder): `save_game`, `games`, `settings`, `save_settings`, `achievements`, `save_achievements`, `career`, `save_career`, `discard_outdated`; `Unlocked` (achievement -> moment); `file_stem`. |
 | `crates/infra_persistence/src/habitat_file.rs` | `HabitatFile`: a custom habitat as its JSON file holds it (game version, seal, mastered), `sealed` to write, `opened` to check and read; the habitats of a `Library`: `save_habitat`, `note_mastered`, `habitats`. |
 | `crates/infra_persistence/src/seal.rs` | `digest` (the checksum of every sealed file and of the settings code) and `replace`: write beside the file, read back, check, only then rename over it. |
-| `crates/infra_persistence/src/settings.rs` | `Settings`, `DisplayMode`, `Level`, `RESOLUTIONS`, `WINDOW_MIN`/`WINDOW_MAX`, `UI_SCALE_MIN`/`UI_SCALE_MAX`, `checked`. |
+| `crates/infra_persistence/src/settings.rs` | `Settings`, `DisplayMode`, `Volume`, `RESOLUTIONS`, `WINDOW_MIN`/`WINDOW_MAX`, `UI_SCALE_MIN`/`UI_SCALE_MAX`, `checked`. |
 | `crates/infra_persistence/tests/save_load.rs` | Integration tests against real files: saves, the pinned layout, habitats, removing other formats. |
 | `crates/infra_persistence/tests/player_files.rs` | The same for what belongs to the player: settings, achievements, career, fingerprint. |
+| `crates/infra_persistence/tests/founders.rs` | A save keeps the chosen founders (inside the experiment) and `random_for_good`. |
 
 ## What a save holds
 
-`SaveGame { format, game_version, name, generations, experiment, in_progress, achievements, founders }`.
-`founders` (the chosen founders of the experiment, which it does not store itself) was appended
-within format 9: `load` reads a file that ends before it as a save without founders, and hands
-founders it finds to `Experiment::found_again_by`.
+`SaveGame { format, game_version, name, generations, experiment, in_progress, achievements, random_for_good }`.
+`random_for_good` is the player's answer "random founders, without asking again" after an
+extinction of this experiment; `SaveGame::new` sets it to `false`, `game_app` fills it in.
 `experiment` is the whole `Experiment` (settings, habitat, random stream, waiting population,
-chronicle, survivor census); `in_progress` is the generation on screen at its tick. Loading
+chronicle, survivor census, the chosen founders); `in_progress` is the generation on screen at its tick. Loading
 both continues **exactly** as the unsaved experiment would have
 (`a_saved_lab_loads_back_at_the_same_tick_and_evolves_identically` in `game_app`).
 
 ## Versioning
 
-- **Every kind of binary file has its own format number**: `SAVE_FORMAT` (9) for saves,
+- **Every kind of binary file has its own format number**: `SAVE_FORMAT` (10) for saves,
   `ACHIEVEMENTS_FORMAT` (2) for `achievements.revo`, `CAREER_FORMAT` (3) for `career.revo`.
   Raising one does not touch the other kinds: a change to what a save holds keeps the
   unlocked achievements.
 - `SAVE_FORMAT` says whether a save can be read. `load` refuses another format
-  with `PersistenceError::Incompatible { found, supported, game_version }` - never a guess.
+  with `PersistenceError::Incompatible { found, supported }` - never a guess.
 - `GAME_VERSION` is `CARGO_PKG_VERSION`: the workspace version in the root `Cargo.toml`,
   maintained by release-please (`git` skill). It is recorded for the player and for support;
   it does not decide compatibility.
@@ -81,7 +81,7 @@ dash - so a typed name can never leave the folder. Same stem = same file = repla
   `#[serde(default)]`, `flatten` and `untagged` do nothing or fail here - do not rely on them.
 - **Another format is removed, not migrated.** `Library::discard_outdated` (called once at
   start by `game_app`) deletes saves, achievements and the career that are not in the
-  current format of their kind, the JSON files of earlier versions included. It never touches habitats, settings or files
+  current format of their kind. It never touches habitats, settings or files
   that are not ours. This is a decision, not an accident: see the concept.
 - `SaveSummary` is read as the leading part of a save (`format`, `game_version`, `name`,
   `generations`): keep those four fields first in `SaveGame`. `binary::read_head` unpacks
@@ -104,7 +104,7 @@ dash - so a typed name can never leave the folder. Same stem = same file = repla
 - Habitats and settings (JSON): field and variant names are the format; `HABITAT_FORMAT`
   and `SETTINGS_FORMAT` guard it.
 - `Settings` (`crates/infra_persistence/src/settings.rs`: language, `DisplayMode`,
-  window size, interface scale, three sound `Level`s) is `#[serde(default)]`: a new
+  window size, interface scale, three sound `Volume`s) is `#[serde(default)]`: a new
   setting needs a default and no format bump, older files keep loading. `settings()`
   returns them `checked()` - every value inside what the game offers (a window size
   between `WINDOW_MIN` and `WINDOW_MAX` - one of `RESOLUTIONS` or the size of a window

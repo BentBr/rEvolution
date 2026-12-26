@@ -41,9 +41,9 @@ In a running experiment:
 | click an Evoly | its state, current action, whole genome and family line; the cross closes it |
 | buttons below the habitat | the same as Space and 1-7 |
 | setup screen | rest the pointer on a line for an explanation; click the habitat name for pictures of all habitats |
-| Esc | pause menu: resume, save under a name, main menu |
+| Esc | pause menu: resume, save under a name, the settings of the experiment, change habitat, change settings, founders from a saved experiment, main menu |
 
-In the habitat creator: pick a tool (nursery, refuge, barrier, impediment, move, erase) and
+In the habitat creator: pick a tool (nursery, refuge, barrier, impediment, tar pit, move, erase) and
 drag on the canvas. A valid habitat can be saved and then appears in the experiment setup.
 **Load habitat** puts a saved or built-in habitat on the canvas to change it; a built-in one
 has to be saved under a name of its own. **Reset** starts over.
@@ -53,7 +53,7 @@ define headless runs:
 
 | Flag | Meaning | Default |
 |---|---|---|
-| `--habitat <name>` | `open-plain`, `the-mire`, `the-wall`, `chicane`, `the-island`, `the-maze`, `tar-fields` | `the-wall` |
+| `--habitat <name>` | `open-plain`, `the-mire`, `the-wall`, `chicane`, `the-island`, `the-maze`, `tar-fields`, `the-gauntlet`, `the-labyrinth`, `the-warren`, `the-catacombs`, `the-minotaur` | `the-wall` |
 | `--seed <seed>` | up to 10 letters and digits; the same seed replays the same evolution | `0000000001` |
 | `--loci <n>` | motor genes per Evoly (degrees of freedom), 1–100 | `4` |
 | `--lifespan <secs>` | length of one generation | `20` |
@@ -68,7 +68,7 @@ define headless runs:
 | `--unlocked` | in the window: everything is open for this start (the game otherwise opens step by step) | off |
 | `--locale <code>` | `en`, `de`, `fr`, `es`, `it`, `pt`, `nl`, `sv`, `pl` or `uk` | as chosen in the menu |
 | `--data-dir <dir>` | folder for saves, habitats, settings and achievements | see below |
-| `--start <screen>` | open on `menu`, `setup`, `load`, `lab`, `creator`, `habitats` or `achievements` | `menu` |
+| `--start <screen>` | open on `menu`, `setup`, `picker`, `load`, `lab`, `creator`, `habitats`, `achievements`, `settings` or `credits`; `overview`, `retune`, `founders`: a page over a running experiment; `extinct`: the question after an extinction (needs a save) | `menu` |
 | `--screenshot <file>` | render a few seconds, save a PNG of the window, exit | — |
 
 ```bash
@@ -76,7 +76,7 @@ define headless runs:
 cargo run -p game_app --release -- --headless 10000 --habitat chicane --seed 3
 ```
 
-Saves, custom habitats, unlocked achievements and the language setting are stored in
+Saves, custom habitats, unlocked achievements and the settings are stored in
 
 | System | Folder |
 |---|---|
@@ -140,7 +140,7 @@ crates/
   arch_tests                                                     repository rules as tests
 docs/concept/                                                    the design
 docs/design/                                                     the look, and how to build it in Bevy
-assets/                                                          pictures and fonts
+assets/                                                          pictures, fonts and music
 packaging/                                                       app icons, Steam pictures
 .claude/                                                         skills and agents for Claude Code
 ```

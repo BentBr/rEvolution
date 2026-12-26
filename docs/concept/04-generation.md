@@ -25,8 +25,9 @@ A habitat is 1600 × 900 units; `+x` is east, `+y` is north. It consists of:
   all visits and all pits) dies on the spot: it is **mired**. Vitality scales that time like
   the pace: 1 second for the least vital, 3 for the most, where vitality counts fully. A mired Evoly stays where it
   died and does not count as a survivor, even if the tar lies inside the refuge. This is a
-  plain rule of the habitat that every Evoly meets alike - no score, no closeness. None of
-  the built-in habitats has a tar pit; they are drawn in the habitat creator.
+  plain rule of the habitat that every Evoly meets alike - no score, no closeness. Of
+  the built-in habitats Tar Fields and The Gauntlet have tar pits; in the habitat creator
+  they are drawn like any piece.
 
 ### Built-in habitats
 
@@ -37,9 +38,12 @@ A habitat is 1600 × 900 units; `+x` is east, `+y` is north. It consists of:
 | **The Wall** | One wall across the middle, open only in the south. | A detour: south, then east. Two effective motor genes. |
 | **Chicane** | Two staggered walls: gap in the north, then gap in the south. | A weave. Three or more effective motor genes. |
 
+These are the four starter habitats; the eight that follow them, with their levels, are in
+[15 — From simulator to game](15-the-game.md).
+
 In all four the refuge reaches the east edge, so an Evoly that keeps running east ends up
-inside it. Habitats with a **free-standing refuge** — where you must *stop* in time or run
-out the far side — are a deliberate later difficulty step [planned M5].
+inside it. A **free-standing refuge** — where you must *stop* in time or run
+out the far side — is a deliberate later difficulty step: The Island [built].
 
 ## One tick, per Evoly [built]
 

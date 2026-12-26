@@ -28,7 +28,7 @@ Concept: `docs/concept/04-generation.md`.
 - A **tar pit** is a second list of rectangles (`tar_pits`). It slows exactly like an
   impediment (`impedes` and `pace_factor` include it) and `harms(point)` is true inside
   one. `TAR_PIT_SECONDS` (2) is how long an Evoly lasts in tar; the counting and the death
-  are `domain_simulation`'s business. No built-in habitat has one.
+  are `domain_simulation`'s business. Of the built-in habitats Tar Fields and The Gauntlet have them.
 - The draft knows the piece as `PieceKind::TarPit`: placed, moved, erased and built like an
   impediment.
 - `spawn_point` draws two `unit()` values (u then v). It is the game's *environmental

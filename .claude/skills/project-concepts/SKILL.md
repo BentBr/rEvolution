@@ -71,10 +71,10 @@ A genuinely new function of the game gets a **new crate** (plus its rule in
 
 ## What exists today vs. planned
 
-Built: genome, mutation, four habitats with impediments, tar pits (in custom habitats), a
+Built: genome, mutation, twelve built-in habitats in seven levels, impediments, tar pits, a
 habitat creator, menus in ten languages, setup screen, named versioned saves,
 fast-forward on a worker thread (key 6 to the next total adaptation, key 7 a number of
-generations), Evoly inspector, census, the survival chart, settings, 23 achievements shown in
+generations), Evoly inspector, census, the survival chart, settings, 38 achievements shown in
 the window (some belong to the player, not to one experiment), the app icon.
 Foundation (roadmap M0): movement, cull, fair-share reproduction
 with heirs, recolonisation, chronicle, window with speeds 1x-100x, headless

@@ -38,7 +38,8 @@ Not in M0: predation, energy, background fast-forward, any menu or chart.
   experiments counted across experiments, one hour without a pause).
 - Tar pits: impediments that kill after 2 seconds inside; deaths in them are counted.
 - App icon: in the Windows `.exe`, on the running window, and in a macOS application bundle.
-- Workspace now 14 crates (`domain_census`, `domain_i18n` added).
+- Workspace of 14 crates then (`domain_census`, `domain_i18n` added); 16 today, with
+  `domain_ancestry` and `domain_opening`.
 
 ## M1 — Make it readable
 
@@ -69,10 +70,10 @@ Done [built], rules in [03](03-evoly.md) and [04](04-generation.md):
   the refuge and the first second of a lifespan are safe. `eaten` is real.
 - Sidebar: energy, kills, "Killed by another Evoly"; the killed are drawn pale red. Headless
   lines name the killed and the mired and the survivors' average temperament.
+- Siblings are spared: no attack on an Evoly of the same parent (decided 2026-12-26).
 
 Not done:
 
-- Siblings are spared: no attack on an Evoly of the same parent (decided 2026-12-26).
 - Hunger, so that vitality and aggression do not simply end at the top and holding together
   is a way of its own (decided 2026-12-26; the mechanism is to be found by experiment).
 - Crowding ([14](14-crowding-plan.md)) is dropped for now (decided 2026-12-26).
@@ -99,7 +100,7 @@ This is the riskiest milestone: the rules are a design hypothesis. Budget time t
 
 ## M5 — Depth
 
-- Habitats: The Island, The Maze, The Gauntlet. Habitat ladder with unlocking.
+- ✅ Habitats: The Island, The Maze, The Gauntlet. Habitat ladder with unlocking (built with M7).
 - Replicates: N seeds in parallel, distributions instead of anecdotes.
 - Investigations (guided research goals) with finish lines.
 - "End on extinction" mode.
@@ -107,7 +108,8 @@ This is the riskiest milestone: the rules are a design hypothesis. Budget time t
 
 ## M6 — Open-ended evolution
 
-- Structural mutation: gene duplication and deletion; locus count becomes a ceiling.
+- ✅ Structural mutation: gene duplication and deletion; locus count becomes a ceiling
+  ([05](05-selection-and-reproduction.md)).
 - Changing habitats: the world shifts every N generations.
 - Sexual reproduction with crossover [if it earns its complexity].
 
@@ -137,13 +139,14 @@ The plan is [15 — From simulator to game](15-the-game.md); its build order in 
   ✅ A habitat of the player's own shows that it was mastered.
   ✅ The Minotaur: a real maze (Deadly), mastered by a trained lineage with a long life.
   ✅ Chosen founders stay the founders: their children come back after every extinction.
-- Evolies that look different with the number of their motor genes.
+- ✅ Evolies that look different with the number of their motor genes: ten forms, a new
+  one every ten genes.
 
 ## Cross-cutting, any time
 
-- **CI** on macOS + Windows running `scripts/gate.sh` — recommended now that the repository
-  has a remote. Today the Windows build is only checked by hand. The release-please
-  workflow belongs to the same step (its config is already in the repository).
+- **CI** runs `scripts/gate.sh` on macOS + Windows (`.github/workflows/ci.yml`); the macOS
+  job currently gets no runner. The release-please workflow is still to be added (its
+  config is already in the repository).
 - **Localisation** of the command-line output, if wanted.
 - **Sound** — music and the sounds of the buttons are built (see `docs/design/music.md`);
   sounds for the cull and for total adaptation are optional and late.

@@ -20,15 +20,16 @@ builds, change files, or write report files.
 - **Lint regime:** no `#[allow]`; every `#[expect]` names its lint and a real reason. No
   `unwrap`/`expect`/`panic`/indexing/`as`/unchecked integer arithmetic/`println!` outside tests.
 - **Determinism:** nothing in `domain_*` uses platform math functions (`sin`, `cos`, `ln`,
-  `powf`, `hypot`), the clock, the environment, or `HashMap` iteration order. Randomness only
+  `powf`, `hypot`), the clock, the environment, files, threads, or `HashMap`/`HashSet`. Randomness only
   via a passed-in `Prng`. If the order or number of `prng` calls changed, is that stated?
 - **Honest evolution:** no hidden fitness score, no goal-directed mutation, no soft survival
   rule smuggled in. Survival stays binary.
 - **Boundaries:** no engine types outside `game_app`; no new exception in
   `crates/arch_tests/src/rules.rs` without a stated reason; game rules not implemented inside
   Bevy systems.
-- **Save compatibility:** no renamed or removed field in `GenerationRecord`/`Chronicle`, no
-  renamed or removed `AchievementId` variant.
+- **Save compatibility:** a field added, removed, moved or retyped in any type a save holds
+  (the whole `Experiment`) raises `SAVE_FORMAT` in the same commit, marked breaking; no
+  reordered, renamed or removed `AchievementId` or `HabitatId` variant (append only).
 - **Vocabulary:** new names follow `docs/concept/02-glossary.md` (generation not run, compass
   directions, fitness never for strength).
 - **Docs:** when a rule, setting, command or crate changed, the concept file (and its status

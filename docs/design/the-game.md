@@ -3,7 +3,10 @@
 The look of the plan in `docs/concept/15-the-game.md`. The playable screens are on the page
 "From simulator to game" of <https://claude.ai/artifact/49LBDZxiqKySSnHHMES2X8>.
 
-**Status:** pictures are in `assets/`, nothing is wired into the game yet.
+**Status:** pictures are in `assets/`. Wired into the game: the forms and their spots, the
+levels, the tar pit, the badges, the callouts and what `docs/concept/15-the-game.md` marks
+[built] of the screens in section 7. Not used yet:
+the cells for exhausted, dazed and attacking, `assets/evoly/effects` and the sibling ring.
 
 ## 1. The ten forms of an Evoly
 
@@ -37,8 +40,9 @@ Every form folder holds the same files, with the same cells as today's sheets:
 | `portrait.png`, `portrait_sheltered.png` | one, 512 px | the sidebar |
 | `lod.png` | one, 32 px | white silhouette for very large populations |
 
-- **Form 1 is today's Evoly.** `assets/evoly/swim.png` and its neighbours are what the code
-  loads now; delete them once the code reads the form folders.
+- **Form 1 is the Evoly as it was before the forms.** The code reads the form folders;
+  the sheets directly in `assets/evoly` (`hatch.png`, `rest.png`, `portrait.png` and their
+  neighbours) are no longer loaded.
 - **Growth within a form:** `assets/evoly/marks.png`, 9 x 3 cells: 1 to 9 spots x vitality.
   Column `spots - 1`, drawn on top of the body as a second sprite with the same size and
   rotation; none at 0 spots. Tint `#7d3f0a` on amber, `#1f6b42` in the refuge. Leave it out
@@ -150,7 +154,7 @@ One callout explains one step. It never appears twice for the same step.
 - **First setup:** one habitat, large, and "Start experiment". No settings panel.
 - **First experiment:** no sidebar with genes yet. A narrow panel names the goal and the
   result of the last generation. Speeds 1x, 3x, 5x.
-- **Habitat picker:** nine cards and a panel for the chosen one. *Mastered*: medal and word
+- **Habitat picker:** a card per habitat (twelve built-in ones) and a panel for the chosen one. *Mastered*: medal and word
   in `kelp`. *Open*: picture and word. *Locked*: padlock instead of the map, level and name
   stay visible, and the panel says what opens it.
 - **Paused:** the menu on the left; on the right "From the next generation on" with "Change
@@ -190,9 +194,9 @@ in generation 1; wait for generation 2, when its four children are easy to click
 
 ## 10. Open
 
-- `docs/concept/15-the-game.md` names no step for the group "Life and record" (lifespan, ancestry). The screens
-  show it from step 7 on.
-- When the question after an extinction appears. Proposal: from step 7 on, only if there is
-  a save and the line lived for at least 10 generations.
-- The maps of the five planned habitats. The badges and the picture of The Island show an idea of them, not a decided
-  geometry.
+Nothing at the moment. Where the game differs from the screens, `docs/concept/15-the-game.md`
+("Decided") holds: the group "Life and record" (lifespan, ancestry) opens with step 6, and
+the question after an extinction comes from the tenth extinction of an experiment on, from
+step 7 and only if there is a save.
+
+- The badges of The Warren, The Catacombs and The Minotaur are still to be drawn (section 4).

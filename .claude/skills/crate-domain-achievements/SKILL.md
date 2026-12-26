@@ -7,20 +7,21 @@ paths:
 
 # crate-domain-achievements (`domain_achievements`)
 
-Milestones and when they unlock. Depends on `domain_chronicle` and `serde`. The rules are
+Milestones and when they unlock. Depends on `domain_chronicle`, `domain_habitat` and `serde`. The rules are
 in `crates/domain_achievements/src/lib.rs`, `AchievementId` with its titles in
 `crates/domain_achievements/src/id.rs` (re-exported from the crate root). Full list, built and planned:
 `docs/concept/09-achievements.md`.
 
-23 achievements of two kinds (`AchievementId::is_of_the_player` tells them apart):
+38 achievements of two kinds (`AchievementId::is_of_the_player` tells them apart):
 
 - **Of an experiment**: `earned(&Chronicle) -> BTreeSet<AchievementId>` returns everything the
   chronicle has earned. `Progress` is the same, kept up to date: `Progress::of(chronicle)`,
   then `observe(record)` for every further generation and `earned()` - so a long experiment
   is not read again from the start after each generation. `is_adapted()` says whether a
   total adaptation was seen.
-- **Of the player**: `earned_by_player(&Player, &unlocked)`. `Player { habitats, adapted,
-  unpaused_seconds }` is what the window knows beyond one experiment: saved custom habitats,
+- **Of the player**: `earned_by_player(&Player, &unlocked)`. `Player { mastered, opened, habitats, adapted,
+  unpaused_seconds }` is what the window knows beyond one experiment: the built-in habitats
+  mastered, whether the whole game is open, saved custom habitats,
   experiments that reached total adaptation, seconds of simulating without a pause.
   *Tree of Life* is earned when every other variant of `ALL` is unlocked or earned now.
 

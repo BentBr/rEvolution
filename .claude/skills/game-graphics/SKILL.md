@@ -21,7 +21,7 @@ Bevy facts are in the `crate-game-app` skill.
 | `crates/game_app/src/plugins/widgets.rs` | `Kit`, `Tone`, `look` (icon and main action of a `UiAction`), button, icon button, progress bar. |
 | `crates/game_app/src/plugins/stepper.rs` | The stepper of the setup form: name, value (clickable where it can be typed, with a caret), "less" and "more" - or, for the seed, one button with `Icon::Dice`. |
 | `crates/game_app/src/plugins/cards.rs` | Cards: habitat with picture, achievement with the badge above its centred texts, list line. `badge_path`. |
-| `crates/game_app/src/plugins/screens.rs` | One layout function per `Layout`: page, dialog, top bar. `card_width`: badges five abreast, habitats three or four, list lines two. |
+| `crates/game_app/src/plugins/screens.rs` | One layout function per `Layout`: page, dialog, top bar. `card_width`: badges six abreast, habitats three or four, list lines two. |
 | `crates/game_app/src/plugins/opening.rs` | The main menu and the setup screen. |
 | `crates/game_app/src/plugins/bars.rs` | The bars around a running experiment: counters, controls, the fast-forward screen (texts: `crates/game_app/src/plugins/hud.rs`, chart: `crates/game_app/src/plugins/chart.rs`). |
 | `crates/game_app/src/plugins/sidepanel.rs` | The sidebar: population or one Evoly, gene rows with arrow pictures and W E N S meters. |
@@ -61,9 +61,9 @@ Bevy facts are in the `crate-game-app` skill.
   after a rebuild. A path that does not exist shows nothing and prints no error: the tests
   in `theme.rs` and `cards.rs` check that every icon, font and badge file exists.
 - Every sprite faces east; habitat surfaces tile at two pixels per habitat unit (`Layer::tile`).
-- **The achievements page holds 25 cards without scrolling**: five lines of five, sized so
-  that the 23 built ones fit a 1512 x 855 window with German two-line texts. A longer text
-  or a larger badge pushes the last line out: check with every achievement unlocked.
+- **The achievements page scrolls**: 38 cards in two groups (the built-in habitats, the
+  milestones), six badges abreast. Check a longer text or a larger badge with every
+  achievement unlocked and German two-line texts.
 - **A tar pit** has its own tile and frame (`assets/habitat/tar_pit_tile.png`), drawn just
   above the impediments (`Layer::TarPit`).
 - **An Evoly's picture follows its motor genes** (`crates/game_app/src/plugins/form.rs`,
@@ -89,5 +89,6 @@ cargo build --release -p game_app
 ./target/release/game_app --start setup --screenshot /tmp/setup.png
 ```
 
-`--start menu|setup|picker|load|lab|creator|habitats|achievements|settings|credits`,
-`--locale de` for the longer German texts, `--lifespan 1` on `lab` to see the pop-up.
+`--start menu|setup|picker|load|lab|creator|habitats|achievements|settings|credits`
+(`overview|retune|founders` for a page over a running experiment, `extinct` for the
+question after an extinction - it needs a save), `--locale de` for the longer German texts, `--lifespan 1` on `lab` to see the pop-up.

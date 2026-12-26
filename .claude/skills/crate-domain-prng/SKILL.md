@@ -16,6 +16,7 @@ SplitMix64, in `crates/domain_prng/src/lib.rs`.
 | `next_u64()` | Raw 64 bits. |
 | `unit()` | Uniform `f32` in `[0, 1)` (24 random bits, exact in f32). |
 | `range(low, high)` | Uniform in `[low, high)`. |
+| `below(bound)` | Uniform whole number in `0..bound`. |
 | `chance(p)` | `true` with probability `p`. |
 | `bell()` | Mean 0, variance 1, bounded to about +-3.46 (sum of four uniforms). |
 | `fork()` | An independent stream derived from this one. |

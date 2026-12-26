@@ -10,7 +10,7 @@ An experiment is fully defined by these values. Same values → same history.
 | Setting | Default | Range | Status |
 |---|---|---|---|
 | **Seed** | a random one for every new experiment (headless: `0000000001`) | 10 characters, digits and the letters A-Z | [built] |
-| **Habitat** | The Wall | Open Plain, The Mire, The Wall, Chicane, any saved custom habitat | [built] |
+| **Habitat** | The Wall | the twelve built-in habitats ([levels](15-the-game.md)), any saved custom habitat | [built] |
 | **Lifespan** | 20 s | 5–120 s in the setup screen | [built] |
 | **Locus count at start** (degrees of freedom) | 4 | 1–100 | [built] |
 | **Locus count at most** | same as at start (no growth) | start–100 | [built] |
@@ -62,8 +62,9 @@ clock - the only thing the clock decides; a seed given with `--seed` is kept. Th
 no "less" and "more": one button with a die beside it draws another random seed.
 
 A **settings code** [built] is every line of the form as one base64 string. Codes are of
-version 3 (17 typed lines, the four trait weights last); codes of versions 1 and 2 are still
-read, and what they do not know stays standard. A box below the
+version 4 (17 typed lines, the four trait weights last, with the game version that wrote
+the code and a checksum over all of it); a code of an earlier version is refused like
+anything that is no code. A box below the
 habitat takes it: click, paste (Cmd/Ctrl+V), Enter - and all settings are taken over at
 once. Each value passes the same check as a typed one; what is no code, or holds a value no
 experiment can have, is refused with a message and changes nothing. A habitat of the
@@ -77,7 +78,7 @@ mutation have no flags.
 ## Menus [built]
 
 - **Main menu**: new experiment, load experiment, habitat creator, achievements (with how
-  many are unlocked of how many there are, e.g. "3/23"), settings, quit; in a corner the
+  many are unlocked of how many there are, e.g. "3/38"), settings, quit; in a corner the
   version of the game. Behind it lies the open plain with a few
   Evolies drifting east: decoration, not an experiment.
 - **Settings** [built]: the language - a button with flag and name that opens the list of
@@ -116,7 +117,8 @@ mutation have no flags.
   area, one TOML file per language); the
   command-line output is English only.
 - **Esc** in a running experiment opens the pause menu: resume, save, the settings of this
-  experiment, main menu.
+  experiment, change habitat, change settings, founders from a saved experiment (each once
+  it is open, [15](15-the-game.md)), main menu.
 - **Settings of this experiment** [built]: every line of the setup form with the value the
   running experiment was started with, to read only. Opened from the pause menu or with
   "All settings" below the habitat; leaving the experiment's screen counts as a pause.
@@ -140,7 +142,7 @@ leave the experiment in exactly the same state.
 
 ### 1. Watch [built]
 
-Real time and faster: **1×, 3×, 5×, 10×, 20×**. The simulation always ticks 30 times per
+Real time and faster: **1×, 3×, 5×, 10×, 20×, 50×, 100×**. The simulation always ticks 30 times per
 simulated second; the speed is how many ticks are computed per rendered step. Evolies are
 drawn every frame. Pause with Space; speeds 1x, 3x, 5x, 10x, 20x on keys 1–5, 50x and 100x on 8 and 9.
 Every key of the run has a button
@@ -257,8 +259,9 @@ seeds can always run side by side — see [measurement](07-measurement.md).
   short header (kind of file, format number), then the data, compressed. Each kind has its
   own format number.
   Compact and fast, but tied to the exact layout of what is stored: any change to it makes
-  older files unreadable. Saved experiments are of format 9 (`SAVE_FORMAT`): the
-  history of an experiment is stored now, with settings and founders that wait for the next birth.
+  older files unreadable. Saved experiments are of format 10 (`SAVE_FORMAT`): the
+  founders an experiment has chosen are part of it, and the answer "always random founders"
+  after an extinction is stored with the experiment it was given for.
 - **Sealed and checked** [built]: every file the game writes carries a checksum over its
   content (binary files as their last 8 bytes, a habitat file as `seal` beside the game
   version that wrote it, a settings code as its second part). A file or code that was cut
@@ -267,8 +270,8 @@ seeds can always run side by side — see [measurement](07-measurement.md).
   save, a habitat or a code from somebody else harmless is that everything read is checked
   before it is used: every setting within the bounds of the setup, every habitat valid, no
   population or genome larger than the game makes them, no file larger than the game
-  writes. Files and codes written before the seal existed are still read, and checked the
-  same way.
+  writes. Files written before the seal existed are still read, and checked the
+  same way; a settings code from before it is refused.
 - **Written safely** [built]: a file is first written beside the one it replaces, read
   back and checked; only then does it take its place. A save that fails leaves the old
   save untouched.

@@ -53,7 +53,7 @@ compile into the tests without them:
   with its badge. The unlocked ones show name, reason and the date and time they were
   unlocked, the others a padlock and their name only: what it takes to earn them stays
   hidden. A bar shows how many are unlocked; the entry in the main menu shows the same
-  count ("3/23").
+  count ("3/38").
 - The date is written the way the language does it: `23.12.2026 18:04` in German,
   `23/12/2026 18:04` in English (UK). The pattern is itself a text of the translation files
   (`date_time` in `crates/domain_i18n/i18n/formats/en.toml`): `Y` year, `m` month, `d` day,
@@ -61,7 +61,7 @@ compile into the tests without them:
 - **Reset achievements** on that screen removes them all, after a question that has to be
   confirmed. It is offered only when something is unlocked.
 - Names and reasons are translated (`crates/domain_i18n/i18n/achievements/en.toml` and
-  `de.toml` beside it).
+  the files of the nine other languages beside it).
 
 ## Built
 
@@ -163,10 +163,9 @@ fast-forward is announced when it ends.
 
 ## Rules for adding one
 
-1. Add the variant to `AchievementId` and to `AchievementId::ALL` — the serialized variant
-   name is the save-file key, so **never rename an existing one**. `achievements.revo` is
-   binary and stores the *position* of a variant: **append new variants at the end** and never
-   reorder them. The order on the screen comes from `ALL` and is free.
+1. Add the variant to `AchievementId` and to `AchievementId::ALL`. `achievements.revo` and the saves are
+   binary and store the *position* of a variant: **append new variants at the end** and never
+   reorder or remove one. The order on the screen comes from `ALL` and is free.
 2. Add its unlock rule to the exhaustive `match` (the compiler insists); an achievement of
    the player gets its rule in `earned_by_player` instead.
 3. Test both sides of its threshold.

@@ -78,12 +78,15 @@ skill - not a new module somewhere convenient.
   first.
 - **Determinism.** Same seed + settings = identical history on every machine. In `domain_*`:
   no platform math functions (`sin`, `cos`, `ln`, `powf`, `hypot`), no clock, no environment,
+  no files or threads, no `HashMap`/`HashSet`,
   randomness only through a passed-in `domain_prng::Prng`. Changing the number or order of
   random draws changes every seed's history - do it knowingly and say so.
 - **No faked evolution.** Survival is binary. Never add a hidden fitness score, goal-directed
   mutation or a "closest ones survive" rule. A habitat nobody adapts to is a finding to report.
 - **Crate boundaries** are in `crates/arch_tests/src/rules.rs`: `domain_*` is pure, only
-  `game_app` touches Bevy. Change a rule deliberately with a reason - never add an exception
+  `game_app` touches Bevy. A `domain_*` crate takes only `serde` from outside (`rayon` for
+  the simulation, `toml` for the texts), and `crates/arch_tests/src/purity.rs` reads its
+  sources for what the determinism rule forbids. Change a rule deliberately with a reason - never add an exception
   to get green.
 - **Bevy systems stay thin.** Logic goes into the pure modules of `game_app` (`lab.rs`,
   `shell/`, `texts.rs`, `session.rs`) or a tested helper beside the system.

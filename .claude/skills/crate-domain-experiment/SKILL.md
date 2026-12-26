@@ -81,8 +81,8 @@ founders (`crates/domain_experiment/src/founding.rs`, `Founders { from, evolies 
 `Experiment::founders()`): after every extinction their children found the habitat again -
 `offspring` of the founders as they were chosen (no more than the habitat carries by then),
 never of the generation that failed; children of one founder are siblings. The field
-`founding` is `#[serde(skip)]` - the layout of `Experiment` is unchanged; a save keeps the
-founders beside the experiment and gives them back with `Experiment::found_again_by`. `tests/evolution.rs` founds The Maze with Evolies raised on the Chicane.
+`founding` is stored like every other field of `Experiment`: a save keeps the founders
+inside the experiment. `tests/evolution.rs` founds The Maze with Evolies raised on the Chicane.
 
 ## Preserving a generation
 
@@ -119,9 +119,9 @@ running config whatever is passed: they are what the experiment is.
 
 `begin` calls `arrange()` first: it applies `moving`, `retuning` and `settling`, and notes
 each as a `Change { generation, deed }` in `history()` (`crates/domain_experiment/src/history.rs`:
-`Deed::Moved`, `Retuned { before, after }`, `Refounded { from }`, `Preserved(bool)`; `Place`
+`Deed::Moved`, `Retuned { before, after }`, `Refounded { from }`, `Preserved(bool)`, `Unfounded`; `Place`
 names a habitat without its geometry). `preserve` notes itself, only on a real change. All of
-it is stored (`SAVE_FORMAT` 8). `move_to`, `adapted_here`, `retune`, `resettle` and `arrange`
+it is stored. `move_to`, `adapted_here`, `retune`, `resettle` and `arrange`
 live in `crates/domain_experiment/src/moves.rs`, preserving in
 `crates/domain_experiment/src/preserve.rs`.
 

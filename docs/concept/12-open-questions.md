@@ -11,7 +11,7 @@ Kept here so the reasoning is not lost; the rules themselves are in the files na
 |---|---|---|
 | Names | The vocabulary of the glossary stands: generation, lifespan, habitat, nursery, refuge, cull, locus, vitality, aggression, community, erraticism, chronicle. | [02](02-glossary.md) |
 | Founders and capacity | 100 founders, and 100 is also the ceiling. Founders, capacity and growth (offspring per survivor) are chosen when an experiment is started. | [06](06-experiment-and-playback.md) |
-| Extinction | Recolonise with fresh founders; the generation count starts again at 1 and an extinction counter goes up. | [05](05-selection-and-reproduction.md) |
+| Extinction | Recolonise with fresh founders - or, where the experiment has chosen founders, with their children; the generation count starts again at 1 and an extinction counter goes up. | [05](05-selection-and-reproduction.md), [15](15-the-game.md) |
 | Languages | Everything in the window in ten languages, chosen from a list in the settings. | [06](06-experiment-and-playback.md) |
 | Licence | Business Source License 1.1: free for personal, non-commercial use; each release becomes Apache 2.0 four years later. Everything used is credited in `CREDITS.md` and in the game. | `LICENSE` |
 | Delivery | One file: pictures and fonts are compiled into the binary (decided 2026-12-23). | `crates/game_app/src/main.rs` |
@@ -24,7 +24,7 @@ Kept here so the reasoning is not lost; the rules themselves are in the files na
 | Kin (2026-12-26) | An Evoly never attacks one born of the same parent. Founders have no parent and no kin. [built]; the measurements are in 13. | [13](13-predation-plan.md) |
 | Hunger (2026-12-26) | Hunger is to be built so that vitality and aggression do not simply end at the top after some generations, and so that holding together is a way to survive of its own. The mechanism is to be found by experiment. [planned M3] | [13](13-predation-plan.md) |
 | Crowding (2026-12-26) | Dropped for now: it costs performance on every core and adds nothing to the game. The plan stays on file. | [14](14-crowding-plan.md) |
-| Preserving a population (2026-12-26) | A switch during an experiment: while it is on, nobody mutates and every generation starts identically, so a total adaptation once reached repeats; switched off ("back to nature"), mutation and random placement go on as before. With a tooltip. [planned M7] | [15](15-the-game.md) |
+| Preserving a population (2026-12-26) | A switch during an experiment: while it is on, nobody mutates and every generation starts identically, so a total adaptation once reached repeats; switched off ("back to nature"), mutation and random placement go on as before. With a tooltip. [built] | [15](15-the-game.md) |
 
 ## To be decided
 
@@ -63,9 +63,9 @@ The window is translated; `--headless` output and `--help` are English only.
 **Current default:** leave it - the output is also parsed by scripts.
 
 ### 7. Packaging
-The game is one file (see Decided). Still open: an app bundle and signing for macOS, a zip
-or an installer for Windows. **Current default:** nothing is packaged; the binary is run
-as it is built.
+The game is one file (see Decided). `scripts/bundle-macos.sh` builds an unsigned macOS
+application bundle with the icon. Still open: signing for macOS, a zip or an installer for
+Windows. **Current default:** nothing else is packaged; the binary is run as it is built.
 
 ## To be settled by experiment
 
@@ -95,9 +95,11 @@ Decided and built (2026-12-23): fast-forward runs on its own thread, and a gener
 several cores. See [06](06-experiment-and-playback.md).
 
 ### 13. Migrating old saves
-A save in another format is refused. Once a format change actually happens, decide whether to
-write a migration or to keep refusing - and tie the PRNG golden-value test to the format
-number, since changing the random stream invalidates every saved experiment.
+A save in another format is refused, and removed when the game starts
+([06](06-experiment-and-playback.md)); so far every format change was handled that way.
+Still to decide: whether to write migrations instead [planned M4] - and to tie the PRNG
+golden-value test to the format number, since changing the random stream invalidates
+every saved experiment.
 
 ### 14. Pointer input is not covered by automated tests
 Menus, the setup form, the creator and the inspector are tested as pure state machines; the
@@ -105,8 +107,8 @@ thin Bevy systems that feed them clicks and drags are only checked by hand and b
 screenshots. A scripted-input test harness would close that gap.
 
 ### 15. Windows verification
-The code is platform-neutral, but nothing has been built on Windows yet. First Windows
-checkout should run the full gate; any difference in the chronicle for the same seed is a
+The code is platform-neutral, and CI runs the full gate on Windows for every push to
+`main` (`.github/workflows/ci.yml`). Any difference in the chronicle for the same seed is a
 determinism bug and a blocker. Texts use the fonts compiled into the game - check the umlauts there.
 
 ### 16. SHA-256 repository

@@ -8,7 +8,7 @@
 - Every menu is drawn from the design: main menu over a pool with drifting Evolies, setup with the habitat picture and grouped settings, habitat picker and habitat list as picture cards, achievements as badge cards with a progress bar, load, settings, credits, the dialogs, the creator's tool bar (`crates/game_app/src/plugins/screens.rs`, `crates/game_app/src/plugins/opening.rs`, `crates/game_app/src/plugins/cards.rs`, `crates/game_app/src/plugins/widgets.rs`).
 - A running experiment has opaque panels around the habitat: top bar with counters and the lifespan bar, sidebar, bottom bar with the run controls and the survival chart of all generations; the camera fits the habitat into what is left (`crates/game_app/src/plugins/bars.rs`, `crates/game_app/src/plugins/stage.rs`).
 - Tooltip and achievement pop-up (with the badge) use the design's colours and fonts.
-- Run controls to click: pause, the five speeds, "until all survive", "skip generations" (`crates/game_app/src/plugins/press.rs`).
+- Run controls to click: pause, the seven speeds, "until all survive", "skip generations" (`crates/game_app/src/plugins/press.rs`).
 - The sidebar as designed: population or selected Evoly, gene arrows as pictures, the active gene in amber, family line with buttons (`crates/game_app/src/plugins/sidepanel.rs`).
 - The fast-forward screen with its large counter, the results and the chart.
 - Settings for display mode, window size, interface scale (70 to 120 %) and three sound levels with mute (`crates/game_app/src/shell/prefs.rs`, `crates/game_app/src/plugins/controls.rs`, `crates/game_app/src/plugins/display.rs`).
@@ -16,8 +16,8 @@
 ## 2. What is open
 
 - Habitat pictures in the load list (a save's summary does not carry its habitat yet).
-- Sound itself: the settings keep three levels, but the game is built without audio and has no sound files. "Keep this resolution?" after a change. Highlighting in the creator.
-- A page shows about twelve cards; more need scrolling.
+- "Keep this resolution?" after a change. Highlighting in the creator.
+- Sounds for what happens in an experiment (the cull, total adaptation): music and the sounds of the buttons are built, see `docs/design/music.md`.
 
 ## 3. How rotation works
 
@@ -181,7 +181,7 @@ Add the new values to `Settings` in `infra_persistence` with `#[serde(default)]`
 
 ## 11. Sound
 
-Bevy is built without audio today. Add `"bevy_audio"` and `"vorbis"` to its features in the workspace `Cargo.toml`. For the MP3 tracks add `"mp3"` as well. `GlobalVolume` does not reach music that is already playing, so set the volume on the `AudioSink` as in section 10.
+Bevy is built with `"bevy_audio"` and `"vorbis"` (its features in the workspace `Cargo.toml`); every track and sound is Ogg Vorbis, so `"mp3"` is not needed. Which track plays where is `crates/game_app/src/soundtrack.rs`, carried out by `crates/game_app/src/plugins/music.rs`. `GlobalVolume` does not reach music that is already playing, so set the volume on the `AudioSink` as in section 10.
 
 ```rust
 fn play(commands: &mut Commands, server: &AssetServer, track: &'static str, volume: f32) {

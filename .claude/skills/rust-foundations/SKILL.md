@@ -49,8 +49,9 @@ What to write instead:
 
 Suppressing a lint: **`#[allow]` is itself denied.** Use
 `#[expect(clippy::the_lint, reason = "why it cannot be fixed")]`. An `expect` that stops
-firing is an error, so suppressions cannot go stale. Fix the code first; there are four
-expects in the whole workspace and each new one needs a real reason.
+firing is an error, so suppressions cannot go stale. Fix the code first; apart from the
+module-level `needless_pass_by_value` of the Bevy plugin files there are five expects in
+the whole workspace and each new one needs a real reason.
 
 Also: `#[must_use]` on pure getters and constructors; `const fn` wherever the compiler allows
 (clippy insists); `pub(crate)` rather than `pub` for anything not exported; every public type
@@ -63,11 +64,18 @@ only for values that were never computed; otherwise compare with a tolerance.
 
 Same inputs -> same result on every machine. So in `domain_*`:
 
-- no `sin`/`cos`/`ln`/`powf`/`hypot`/`sqrt`-via-libm; only `+ - * /`, `mul_add`, `clamp`, `min`/`max`;
+- no `sin`/`cos`/`ln`/`powf`/`hypot` or any other function of the platform's math library;
+  only `+ - * /`, `mul_add`, `clamp`, `min`/`max` (`sqrt` is exact and allowed);
 - randomness only via a `&mut domain_prng::Prng` parameter;
 - no `Instant::now`, `SystemTime::now`, `chrono::Local::now`, `std::env::var` (banned in
-  `clippy.toml`; the one exception stamps an unlocked achievement in `game_app`);
-- no result that depends on `HashMap` iteration order or on threads.
+  `clippy.toml`; the two exceptions are in `game_app`: the stamp of an unlocked achievement
+  and the seed of a new experiment);
+- no `HashMap`/`HashSet`, and no result that depends on threads;
+- no `std::fs`/`net`/`process`/`thread`/`time`/`env`, and from outside the workspace only
+  `serde` (`rayon` for the simulation, `toml` for the texts).
+
+`cargo test -p arch_tests` reads the sources and the dependencies of every `domain_*`
+crate for these (`crates/arch_tests/src/purity.rs`, `crates/arch_tests/src/rules.rs`).
 
 ## Tests
 
@@ -87,7 +95,8 @@ Same inputs -> same result on every machine. So in `domain_*`:
 
 ## Files and dependencies
 
-- Source files: soft limit 300 lines, hard 500, test module excluded (`scripts/check-file-size.sh`).
+- Source files: soft limit 300 lines, hard 500, test module excluded (`scripts/check-file-size.sh`:
+  a file counts up to the `#[cfg(test)]` directly above `mod tests`).
   A file near the limit wants to be two modules.
 - Dependencies are declared once in `[workspace.dependencies]`; crates use `name.workspace = true`.
   `cargo machete` fails the gate on an unused one. A changed dependency means a `Cargo.lock`

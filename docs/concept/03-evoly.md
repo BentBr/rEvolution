@@ -94,10 +94,11 @@ Measured (default settings, all traits at 100 %, 3 000 generations, seeds 1 and 
 Nothing in this table is inherited. An Evoly that learned the way dies with that knowledge;
 only its genome goes on.
 
-## Identity and ancestry [planned M4]
+## Identity and ancestry
 
-Each Evoly gets an `id`, its `parent` id and the id of its founder ancestor (`lineage`), plus
-the number of mutations separating it from that founder. This powers the lineage view ("which
+[built]: each Evoly can carry a note - the number of its founder, the births between them
+and how many of those mutated - and the experiment can keep the family tree of the living
+([05](05-selection-and-reproduction.md), "Ancestry"). [planned M4]: the lineage view ("which
 founder's descendants took over?") and colouring Evolies by lineage.
 
 ## Same genome, different life

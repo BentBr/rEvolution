@@ -41,7 +41,7 @@ The single source of truth is the matrix in `crates/arch_tests/src/rules.rs`. In
 Why so strict: the whole value of the game is that evolution is *real and reproducible*. If
 simulation code could reach for the engine's clock, a frame-rate hiccup would change history.
 Keeping the rules in pure crates also makes them testable in milliseconds and usable from the
-headless runner and a future worker thread without change.
+headless runner and the fast-forward worker thread without change.
 
 ## Determinism contract
 
@@ -52,14 +52,19 @@ machine. Concretely:
   `ln`/`powf`/`hypot` (platform math libraries differ in the last bit).
 - Randomness: only through `domain_prng::Prng`, passed in explicitly. Its output is pinned by
   a golden-value test and by the published xoshiro256++ reference vector.
-- No wall clock, no environment variables, no thread-dependent ordering, no `HashMap`
-  iteration order in anything that affects results. Threads are allowed where the result
+- No wall clock, no environment variables, no files, no thread-dependent ordering, no
+  `HashMap` or `HashSet` (their order differs from start to start). Threads are allowed where the result
   cannot depend on them: `domain_simulation` runs independent Evolies on several cores
   (`rayon`), and a test compares that with stepping on one.
 - Integer ↔ float conversion goes through `domain_math::ratio` / `count` — the one place an
   `as` cast is allowed.
 
-`clippy.toml` bans `Instant::now`, `SystemTime::now` and `std::env::var` workspace-wide.
+`clippy.toml` bans `Instant::now`, `SystemTime::now`, `chrono::Local::now` and
+`std::env::var` workspace-wide. `arch_tests` reads the sources of every `domain_*` crate
+for the rest (`crates/arch_tests/src/purity.rs`: no `std::fs`/`net`/`process`/`thread`/
+`time`/`env`, no `HashMap`/`HashSet`, no platform math) and lets a `domain_*` crate take
+only `serde` from outside the workspace - `rayon` for the simulation and `toml` for the
+texts are the two named exceptions.
 
 ## Strictness
 
@@ -84,7 +89,8 @@ off because it contradicts rustc's `unreachable_pub`.
 | **Unit** | `#[cfg(test)] mod tests` beside the code, in every crate | Each rule in isolation: main path, boundaries, error cases. |
 | **Integration** | `crates/domain_experiment/tests/evolution.rs` | The crates together: same seed replays, survival actually rises, capacity is never exceeded, every habitat can be adapted to. |
 | **Integration** | `crates/infra_persistence/tests/save_load.rs` | Real files: round trip, mid-lifespan saves, versions, the library folder, missing, corrupt, unwritable. |
-| **Architecture** | `crates/arch_tests/tests/repo_rules.rs` | Dependency matrix; every crate has a skill; docs quote only paths that exist. |
+| **Integration** | `crates/domain_experiment/tests/training.rs` | The corridor mazes and The Minotaur: nobody gets through untrained, a trained lineage masters them. |
+| **Architecture** | `crates/arch_tests/tests/repo_rules.rs` | Dependency matrix; every crate has a skill; docs quote only paths that exist; the pure crates touch nothing outside. |
 | **Visual** | `game_app --screenshot file.png` | The app captures its own window and exits — for checking rendering where screen capture is unavailable. |
 
 Bevy systems are kept thin: each plugin file holds its systems *and* the pure helper functions
@@ -106,8 +112,8 @@ request and every push to `main`:
 4. `cargo machete` (unused dependencies)
 5. `scripts/check-file-size.sh` (source soft 300 / hard 500 lines)
 
-Recommended once the project is pushed somewhere: run the same script in CI on macOS and
-Windows runners — Windows especially, since that build is otherwise only checked by hand.
+The macOS job currently gets no runner: the pre-push gate on a Mac and the Windows job are
+what count.
 
 ## Platforms
 

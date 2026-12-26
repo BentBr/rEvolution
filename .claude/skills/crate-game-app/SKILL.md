@@ -23,7 +23,7 @@ it. It contains **no rules of evolution**.
 | `crates/game_app/src/shell/form.rs` | `SetupForm`: the new-experiment settings in whole steps (`adjust`; the seed is not stepped), `config()`, `Refused`. Percentages (`growth`, `rate`, `step`, `loss`, `speed`, `slow`) are kept in hundredths of a percent; `loss_on`/`slow_on` are the two switches - a value counts only while its switch is on. |
 | `crates/game_app/src/shell/entry.rs` | What the form takes when typed: limits (`range`), `enter` takes a value or refuses it, `reseed`. `is_share`, `written`, `hundredths`: percentages take a whole number or two decimals (point or comma). `is_on`, `toggle`, `settle`: the switches. |
 | `crates/game_app/src/shell/typing.rs` | Typing into the setup form: `Editing` (`field: None` is the settings code), `Shell::edit`, `edit_code`, `type_value`, `erase_value`, `commit` (refused: a `Notice`, and the value stays open); `setup_action` (adjust, edit, `Reseed`, `Copy`, start, pick habitat) and the code box `code_entry` (`Row::Entry`). |
-| `crates/game_app/src/shell/code.rs` | The settings code: `code(config)` writes every setting as one base64 string (own base64, version prefix `1`), `form(code, customs)` reads it back through `SetupForm::enter` or says why not (`BadCode`). A custom habitat travels by name and must be saved locally. Version prefix is now `4`: `4.<checksum>.<game version>.<lines>` - the checksum (`infra_persistence::digest`, 16 hex digits) covers everything after it, a code that does not fit is `Unreadable`; prefix `3` is the same without checksum and version and is still read. 17 typed lines (`TYPED`), the four trait weights last; decimals with a comma because the point parts the lines. Codes with prefix `1` (10 lines) and `2` (13 lines: plus deletion, top speed, refuge slow-down) are still read; what they do not know stays standard. |
+| `crates/game_app/src/shell/code.rs` | The settings code: `code(config)` writes every setting as one base64 string (own base64), `form(code, customs)` reads it back through `SetupForm::enter` or says why not (`BadCode`). A custom habitat travels by name and must be saved locally. The code is `4.<checksum>.<game version>.<lines>` (`VERSION` = `4`) - the checksum (`infra_persistence::digest`, 16 hex digits) covers everything after it; a code that does not fit, or one with another prefix (the earlier kinds `1`, `2`, `3`), is `Unreadable`. 17 typed lines (`TYPED`), the four trait weights last, then burst, ancestry and habitat; decimals with a comma because the point parts the lines. |
 | `crates/game_app/src/shell/overview.rs` | `value`: one setting of a running experiment as text; `experiment_settings`: the read-only `Screen::ExperimentSettings` (`Row::Facts`) with the buttons that copy the seed and the settings code (`UiAction::Copy` -> `Effect::Copy`, `Notice::Copied`). |
 | `crates/game_app/src/shell/field.rs` | `Field` (one line of the form), its label and tooltip text, `Step`, names of the built-in habitats. `Switch` (`Deletion`, `RefugeSlow`) and `Field::switch`: a line that is shown only while its switch is on (`Row::Check`, `UiAction::Toggle`). The group "Traits" has four lines (`ImpactVitality`, `ImpactErraticism`, `ImpactCommunity`, `ImpactAggression`): 0-100 % with two decimals, in steps of 5. |
 | `crates/game_app/src/shell/panel.rs` | What a screen is made of: `Panel`, `Layout`, `Row`, `Card`, `Picture`. |
@@ -45,7 +45,7 @@ it. It contains **no rules of evolution**.
 
 | File | Responsibility |
 |---|---|
-| `crates/game_app/src/main.rs` | CLI dispatch, library folder, window, resources. |
+| `crates/game_app/src/main.rs` | CLI dispatch, library folder, window, resources. A run that fails (headless: a save that cannot be read or written) says why on stderr (`told`) and exits with failure. |
 | `crates/game_app/build.rs` | For Windows targets only: embeds `packaging/icon/revolution.ico` in the `.exe` (`winresource`). |
 | `crates/game_app/src/plugins/mod.rs` | The one place that orders all systems; `font`. |
 | `crates/game_app/src/plugins/pointer.rs` | Pointer position in habitat coordinates. |
@@ -70,8 +70,9 @@ it. It contains **no rules of evolution**.
 | `crates/game_app/src/plugins/selection.rs` | The selected Evoly: `select` by click, the ring (`mark_selected`), the arrow keys along its line (`trace`). |
 | `crates/game_app/src/plugins/stage.rs` | Pure: what is drawn of a habitat (`Layer`, `Patch`, `stage`) and `framing` - the habitat fitted into what the panels leave free. `SLAIN`: the colour of an Evoly killed by another, pale red and half see-through (`TAR` for a mired one). |
 | `crates/game_app/src/plugins/hit.rs` | `under(node, transform, clip, cursor)`: the one hit test of every hand-made button, tooltip row and slider - inside the node's rectangle and inside everything that clips it, so what a page scrolled out of sight takes no click. |
-| `crates/game_app/src/plugins/turning.rs` | Pure: `facing` (where a thrust points), `turned` (the short way round), `turn_in(seconds)` (15 rad/s: by time, not by frame). |
+| `crates/game_app/src/turning.rs` | Pure, measured by coverage: `facing` (where a thrust points), `turned` (the short way round), `turn_in(seconds)` (15 rad/s: by time, not by frame). |
 | `crates/game_app/src/plugins/art.rs` | `Art`: every picture of the habitat view. Pure helpers: `Pose`, frame and body build (slim, medium, stout by vitality), `depth` (a depth of its own per Evoly). |
+| `crates/game_app/src/plugins/form.rs` | Pure: the form of an Evoly - which of the ten (`FORMS`) it has grown into, a new one every ten motor genes, and the spots on its back (`form`, `spots`, `build`). |
 | `crates/game_app/src/plugins/hud.rs` | What the bars around an experiment say (`Slot`, `Shown`, from `readout.rs`), which panel is visible, the lifespan bar; `insets` for the camera. |
 | `crates/game_app/src/plugins/bars.rs` | Their layout: counters and lifespan bar on top; below the habitat the pause button, speeds, "until all survive", "skip generations", "all settings" and the chart; the full-window fast-forward screen. |
 | `crates/game_app/src/plugins/chart.rs` | The survival chart: redrawn when a generation was added; a column is as high as its average and solid up to its worst generation. |
@@ -100,7 +101,7 @@ cargo run -p game_app -- --start lab --screenshot /tmp/shot.png   # capture afte
 ```
 
 The window never exits by itself. To check rendering non-interactively use `--screenshot` and
-read the PNG; `--start menu|setup|picker|load|lab|creator|habitats|achievements|settings|credits`, `--locale <code>` (ten languages) and `--data-dir DIR`
+read the PNG; `--start menu|setup|picker|load|lab|creator|habitats|achievements|settings|credits` (and `overview|retune|founders`, a page over a running experiment; `extinct`, the question after an extinction, needs a save), `--locale <code>` (ten languages) and `--data-dir DIR`
 select what is captured. OS-level screen capture is usually blocked for agents. Clicks and
 drags cannot be scripted yet: the systems feeding them are checked by hand.
 
@@ -220,7 +221,9 @@ Everything else is measured - which is another reason logic belongs there.
   fast-forward is told at its start what to do, `extinct::takeover` -> `worker::Takeover`:
   stop so that the window can ask, or run on) and `crates/game_app/src/shell/extinct.rs` decides: nothing before
   `ASK_FROM` (10) extinctions, without a save or before step 7; else `Screen::Extinct`. The
-  answer holds for the experiment on screen only - never store it in the settings: it once
+  answer holds for that experiment only and is saved with it (`Lab::quiet` ->
+  `SaveGame::random_for_good`, carried through `session::save_lab` and `load_lab`;
+  `Lab::unfound` takes it back) - never store it in the settings: it once
   turned the next experiment into one founded from a save. `Effect::Refound` -> `session::refound_lab` -> `Lab::refound`.
 - Changing a running experiment (`crates/game_app/src/shell/retune.rs`): `Screen::Retune`
   is the setup form filled from the running settings, without the lines that cannot change
@@ -244,9 +247,8 @@ Everything else is measured - which is another reason logic belongs there.
   buttons and the click on an Evoly; `menu::clicks` lets only the callout's button through.
 - A fresh data folder with `--start lab --screenshot` therefore shows the first callout.
   Use `--unlocked` to screenshot a run without one.
-- The texts are the area `opening` of `domain_i18n`; it already holds the words for the
-  founders line, changing the habitat, preserving and the question after an extinction,
-  which are not built yet.
+- The texts are the area `opening` of `domain_i18n`; it also holds the words for the
+  founders line, changing the habitat, preserving and the question after an extinction.
 
 ## The last generation on screen, mastered habitats of one's own
 

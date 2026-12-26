@@ -26,12 +26,14 @@ You debug Bevy 0.20 runtime and rendering problems in `crates/game_app`. Load th
 - **Black window, app runs:** a render crate is missing from the feature list in the root
   `Cargo.toml` (`bevy_sprite_render`, `bevy_ui_render` are separate from `bevy_sprite`, `bevy_ui`).
 - **Nothing visible but not black:** sprite z in front of the camera's near plane or camera
-  moved off z = 0. Sprites use z <= 0 (`Z_*` constants in `plugins/view.rs`).
+  moved off z = 0. Evolies are at z = 0 (`Z_EVOLY` in `plugins/view.rs`, each with a depth
+  of its own from `art::depth`), the stage layers below (`Layer::depth` in `plugins/stage.rs`).
 - **Habitat cropped:** the camera uses `ScalingMode::AutoMin` over the habitat bounds; a
   hard-coded window size would crop on smaller screens.
 - **Sprites frozen at their birth place:** `sync` in `plugins/view.rs` respawns sprites when
-  the generation number changes and moves them otherwise; check that `Lab::generation_number`
-  actually advanced.
+  another generation was born on screen (`Lab::births`, not the generation's number: a
+  preserved one is born again under the same number) and moves them otherwise; check that
+  `Lab::births` actually advanced.
 - **Input dead:** Bevy 0.20 uses messages (`MessageReader`/`MessageWriter`); keyboard state is
   `Res<ButtonInput<KeyCode>>`. A system not added to a schedule sees nothing.
 - **No log output:** `bevy_log` is not enabled. Enable the feature temporarily if you need it.

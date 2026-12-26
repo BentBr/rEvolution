@@ -15,6 +15,7 @@ Every text the window shows, in every supported language. Depends on `serde` and
 | `crates/domain_i18n/src/messages.rs` | **The names.** `messages!` lists the `Msg` variants per area and builds `Msg`, `Msg::ALL`, `Msg::name`, `Msg::area` and the list of embedded files. |
 | `crates/domain_i18n/src/catalog.rs` | Reads the embedded files once into a `Catalog`; `key` (variant -> `snake_case`). |
 | `crates/domain_i18n/src/date.rs` | `DateTime` (stored as `2026-12-23T18:04:11`), `format(pattern)`, `localized(locale)`. |
+| `crates/domain_i18n/src/size.rs` | `size(bytes, locale)`: a file size as a person reads it. |
 | `crates/domain_i18n/src/lib.rs` | `Locale` (`En`, `De`, `Fr`, `Es`, `It`, `Pt`, `Nl`, `Sv`, `Pl`, `Uk`; `ALL`, `code`, `from_code`, `name` - the language's own name for itself), `Msg::text`, `Msg::with`, `fill`, `problems`. |
 
 This is the same pattern as the sibling Rust projects: typed keys in code, text in TOML,
