@@ -118,5 +118,33 @@ fn main() -> ExitCode {
             return ExitCode::from(2);
         }
     };
-    if outcome.is_ok() { ExitCode::SUCCESS } else { ExitCode::FAILURE }
+    if told(&outcome, &mut io::stderr()) { ExitCode::SUCCESS } else { ExitCode::FAILURE }
+}
+
+/// Whether all went well. What went wrong is written to `complaints`: a run without a
+/// window has nowhere else to say why it stopped.
+fn told(outcome: &io::Result<()>, complaints: &mut impl Write) -> bool {
+    if let Err(error) = outcome {
+        // Best effort: if stderr is gone there is nobody left to tell.
+        drop(writeln!(complaints, "{error}"));
+    }
+    outcome.is_ok()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_run_that_fails_says_why() {
+        // Bug: a headless run that could not read or write its save ended with exit
+        // code 1 and not a word.
+        let mut said = Vec::new();
+        let failed = Err(io::Error::new(io::ErrorKind::NotFound, "no such save: gone.revo"));
+        assert!(!told(&failed, &mut said), "a failure stays a failure");
+        assert_eq!(String::from_utf8_lossy(&said), "no such save: gone.revo\n", "and is named");
+        let mut quiet = Vec::new();
+        assert!(told(&Ok(()), &mut quiet), "a run that went well");
+        assert!(quiet.is_empty(), "has nothing to complain about");
+    }
 }
