@@ -109,6 +109,13 @@ fn sealed<'file>(
 
 /// The decoded body of a file, ready for postcard.
 fn body(bytes: &[u8], supported: u32) -> Result<Vec<u8>, PersistenceError> {
+    unpacked(bytes, supported, None)
+}
+
+/// The decoded body of a file, or no more than its first `head` bytes: who wants to
+/// know what a file is called need not unpack the whole of it. The checksum is
+/// checked over the whole file either way.
+fn unpacked(bytes: &[u8], supported: u32, head: Option<u64>) -> Result<Vec<u8>, PersistenceError> {
     match kind(bytes, supported) {
         Kind::Current => {}
         Kind::Other(found) => {
@@ -126,10 +133,10 @@ fn body(bytes: &[u8], supported: u32) -> Result<Vec<u8>, PersistenceError> {
     }
     let mut unpacked = Vec::new();
     GzDecoder::new(content)
-        .take(MOST_UNPACKED.saturating_add(1))
+        .take(head.unwrap_or_else(|| MOST_UNPACKED.saturating_add(1)))
         .read_to_end(&mut unpacked)
         .map_err(|error| PersistenceError::Damaged(error.to_string()))?;
-    if u64::try_from(unpacked.len()).unwrap_or(u64::MAX) > MOST_UNPACKED {
+    if head.is_none() && u64::try_from(unpacked.len()).unwrap_or(u64::MAX) > MOST_UNPACKED {
         return Err(PersistenceError::Damaged("the file unpacks to more than a save holds".into()));
     }
     Ok(unpacked)
@@ -151,6 +158,31 @@ pub(crate) fn read<T: for<'de> Deserialize<'de>>(
         Err(error) if error.kind() == ErrorKind::NotFound => Ok(None),
         Err(error) => Err(PersistenceError::Io(error)),
     }
+}
+
+/// How much of a file is unpacked to read what it begins with.
+const HEAD: u64 = 64 * 1024;
+
+/// Reads what the file at `path` begins with as a `T` (the summary of a save), and
+/// the size of the file on disk. Only the beginning is unpacked; a `T` that does not
+/// fit in it is read from the whole file. A missing file yields `None`.
+pub(crate) fn read_head<T: for<'de> Deserialize<'de>>(
+    path: &Path,
+    format: u32,
+) -> Result<Option<(T, u64)>, PersistenceError> {
+    let bytes = match fs::read(path) {
+        Ok(bytes) => bytes,
+        Err(error) if error.kind() == ErrorKind::NotFound => return Ok(None),
+        Err(error) => return Err(PersistenceError::Io(error)),
+    };
+    let size = u64::try_from(bytes.len()).unwrap_or(u64::MAX);
+    let head = unpacked(&bytes, format, Some(HEAD))?;
+    if let Ok((value, _)) = postcard::take_from_bytes::<T>(&head) {
+        return Ok(Some((value, size)));
+    }
+    let whole = body(&bytes, format)?;
+    let (value, _) = postcard::take_from_bytes::<T>(&whole)?;
+    Ok(Some((value, size)))
 }
 
 /// Writes `value` to `path`, sealed and compressed. The file is written beside
@@ -257,5 +289,31 @@ mod tests {
         let kept: (u32, u64) = read(&path, FORMAT).unwrap().unwrap();
         assert_eq!(kept.0, 1, "the file that was there is still there");
         drop(fs::remove_dir_all(&folder));
+    }
+
+    #[test]
+    fn the_beginning_of_a_file_is_read_without_unpacking_all_of_it() {
+        let dir = std::env::temp_dir().join(format!("revo-head-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("big.revo");
+        // A name, then far more than the head holds.
+        let value = (String::from("Hardy"), 41_u32, vec![7_u8; 1_000_000]);
+        write(&path, &value, FORMAT, |_| Ok(())).unwrap();
+        let (begun, size): ((String, u32), u64) = read_head(&path, FORMAT).unwrap().unwrap();
+        assert_eq!(begun, (String::from("Hardy"), 41), "what the file begins with");
+        assert_eq!(size, fs::metadata(&path).unwrap().len(), "and how large it is on disk");
+        let head = unpacked(&fs::read(&path).unwrap(), FORMAT, Some(HEAD)).unwrap();
+        assert_eq!(head.len(), 64 * 1024, "only the head was unpacked for it");
+        // What does not fit in the head is still read: from the whole file.
+        let (whole, _): ((String, u32, Vec<u8>), u64) = read_head(&path, FORMAT).unwrap().unwrap();
+        assert_eq!(whole, value, "a value longer than the head");
+        // A damaged file is not listed by its beginning either: the checksum covers all.
+        let mut damaged = fs::read(&path).unwrap();
+        let last = damaged.len() - 20;
+        damaged[last] ^= 0xff;
+        fs::write(&path, damaged).unwrap();
+        assert!(read_head::<(String, u32)>(&path, FORMAT).is_err(), "damaged at its end");
+        assert!(read_head::<u32>(&dir.join("none.revo"), FORMAT).unwrap().is_none(), "no file");
+        fs::remove_dir_all(&dir).unwrap();
     }
 }

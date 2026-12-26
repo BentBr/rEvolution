@@ -284,7 +284,7 @@ pub fn load(path: &Path) -> Result<Option<SaveGame>, PersistenceError> {
 /// # Errors
 /// As [`load`].
 pub fn summary(path: &Path) -> Result<Option<SaveSummary>, PersistenceError> {
-    Ok(binary::read::<SaveSummary>(path, SAVE_FORMAT)?
+    Ok(binary::read_head::<SaveSummary>(path, SAVE_FORMAT)?
         .map(|(found, bytes)| SaveSummary { bytes, ..found }))
 }
 

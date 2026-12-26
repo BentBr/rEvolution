@@ -84,7 +84,9 @@ dash - so a typed name can never leave the folder. Same stem = same file = repla
   current format of their kind, the JSON files of earlier versions included. It never touches habitats, settings or files
   that are not ours. This is a decision, not an accident: see the concept.
 - `SaveSummary` is read as the leading part of a save (`format`, `game_version`, `name`,
-  `generations`): keep those four fields first in `SaveGame`.
+  `generations`): keep those four fields first in `SaveGame`. `binary::read_head` unpacks
+  only the first 64 KiB for it (the checksum still covers the whole file), so a list of
+  saves does not unpack every experiment.
 - **Typed errors, never strings**: `PersistenceError::{Io, Format, Encoding, Incompatible, Damaged}`. Callers
   decide what to tell the player.
 - **Loading one file never guesses.** Corrupt or foreign content is an error.
