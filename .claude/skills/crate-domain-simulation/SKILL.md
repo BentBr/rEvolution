@@ -95,7 +95,15 @@ What was planned for attacks and how the built version differs:
   `docs/concept/14-crowding-plan.md` ("Several cores"): everyone intends on all cores, then
   moves are resolved on one core in a fixed turn order. Keep the independent path for
   experiments without interaction.
-- Contact search today: sort by x, compare neighbours within `CONTACT`; helpers are found by
-  a scan of everybody per attack. A spatial grid is planned with crowding; 1 000 Evolies x 600 ticks x 10 000
+- Contact search today: `settle` reads every position once into a row sorted by x (`Spot`),
+  compares neighbours within `CONTACT` on that row, passes over pairs of which neither can
+  attack in this tick (`idle`), and finds helpers on the same row (`near`) instead of
+  scanning everybody. None of it may change who attacks whom: the test
+  `the_shortcuts_change_nothing_about_who_attacks_whom` holds it against the plain sweep.
+  A spatial grid is planned with crowding; 1 000 Evolies x 600 ticks x 10 000
   generations is the budget in `docs/concept/06-experiment-and-playback.md`.
+- An Evoly lays its genes out once (`Plan`, a `domain_genetics::Schedule` behind a
+  `OnceLock`): `action` no longer walks the genome at every tick. The plan is neither
+  stored (`#[serde(skip)]`) nor compared; asked with another turn than it was laid out
+  for, the genome answers itself.
 - Each rule gets a minimal test with hand-built genomes (see the `walker` helper).

@@ -61,40 +61,84 @@ fn bond(evoly: &Evoly, lifecycle: Lifecycle) -> f32 {
     evoly.genome().temperament().community.get() * lifecycle.traits.community
 }
 
+/// Where one Evoly that takes part stands, and which one it is.
+#[derive(Clone, Copy)]
+struct Spot {
+    at: Vec2,
+    index: usize,
+}
+
 /// Everybody who touches somebody gets closer to attacking; who is ready attacks
 /// the first one it touches. Pairs are visited from west to east, on equal footing
 /// in birth order, so the outcome never depends on anything but the positions.
+///
+/// Nobody moves here, so where everybody stands is read once, into a row sorted from
+/// west to east: most pairs are told apart by that row alone, without looking at an
+/// Evoly at all.
 pub(crate) fn settle(evolies: &mut [Evoly], tick: u32, lifecycle: Lifecycle) {
     if !is_on(lifecycle) || tick < GRACE {
         return;
     }
-    let mut order: Vec<usize> =
-        (0..evolies.len()).filter(|index| evolies.get(*index).is_some_and(takes_part)).collect();
-    order.sort_by(|a, b| {
-        let x = |index: &usize| evolies.get(*index).map_or(0.0, |evoly| evoly.position().x);
-        x(a).total_cmp(&x(b))
-    });
+    let mut spots: Vec<Spot> = evolies
+        .iter()
+        .enumerate()
+        .filter(|(_, evoly)| takes_part(evoly))
+        .map(|(index, evoly)| Spot { at: evoly.position(), index })
+        .collect();
+    // Stable: who stands equally far west stays in birth order.
+    spots.sort_by(|a, b| a.at.x.total_cmp(&b.at.x));
     let mut touched = vec![false; evolies.len()];
-    for (place, &first) in order.iter().enumerate() {
-        for &second in order.iter().skip(place.saturating_add(1)) {
-            let (Some(a), Some(b)) = (evolies.get(first), evolies.get(second)) else { continue };
-            if b.position().x - a.position().x > CONTACT {
+    // Who has been found unable or unwilling to attack in this tick. Nothing that
+    // happens here makes such an Evoly attack after all - an attack only makes wary,
+    // dazed, tired or dead - so two of them are passed over without a look.
+    let mut idle = vec![false; evolies.len()];
+    let is_idle = |flags: &[bool], index: usize| flags.get(index).copied().unwrap_or(false);
+    for (place, first) in spots.iter().enumerate() {
+        for second in spots.iter().skip(place.saturating_add(1)) {
+            if second.at.x - first.at.x > CONTACT {
                 break;
             }
-            if !takes_part(a)
-                || !takes_part(b)
-                || a.is_sibling_of(b)
-                || !within(a.position(), b.position(), CONTACT)
+            // The row itself tells most pairs apart; only then is anything else read.
+            if !within(first.at, second.at, CONTACT)
+                || (is_idle(&idle, first.index) && is_idle(&idle, second.index))
             {
                 continue;
             }
-            for (attacker, victim) in [(first, second), (second, first)] {
+            let (Some(a), Some(b)) = (evolies.get(first.index), evolies.get(second.index)) else {
+                continue;
+            };
+            // Somebody may have fallen earlier in this very tick.
+            if !takes_part(a) || !takes_part(b) || a.is_sibling_of(b) {
+                continue;
+            }
+            for (attacker, victim) in [(first.index, second.index), (second.index, first.index)] {
+                if is_idle(&idle, attacker) {
+                    continue;
+                }
                 if stirred(evolies, &mut touched, attacker, lifecycle) {
-                    attack(evolies, (attacker, victim), tick, lifecycle);
+                    attack(evolies, &spots, (attacker, victim), tick, lifecycle);
+                } else if let Some(slot) = idle.get_mut(attacker) {
+                    *slot = true;
                 }
             }
         }
     }
+}
+
+/// Those of `spots` (sorted from west to east) that may stand within `reach` of `at`,
+/// in birth order: everybody no further west or east of it than `reach`, and a unit
+/// more, so that no rounding at the edge leaves anybody out.
+fn near(spots: &[Spot], at: Vec2, reach: f32) -> Vec<usize> {
+    let (west, east) = (at.x - reach - 1.0, at.x + reach + 1.0);
+    let from = spots.partition_point(|spot| spot.at.x < west);
+    let mut found: Vec<usize> = spots
+        .iter()
+        .skip(from)
+        .take_while(|spot| spot.at.x <= east)
+        .map(|spot| spot.index)
+        .collect();
+    found.sort_unstable();
+    found
 }
 
 /// Brings `index` one tick of contact closer to attacking - once per tick, however
@@ -125,6 +169,7 @@ fn stirred(
 /// The attack of one Evoly on another that it touches.
 fn attack(
     evolies: &mut [Evoly],
+    spots: &[Spot],
     (attacker, victim): (usize, usize),
     tick: u32,
     lifecycle: Lifecycle,
@@ -135,7 +180,10 @@ fn attack(
     }
     let power = strength(hunter, lifecycle) * hunter.energy.mul_add(0.5, 0.5);
     let at = prey.position();
-    let helpers: Vec<usize> = (0..evolies.len())
+    // Whoever helps took part when the tick began and stands close: only those are
+    // looked at, in birth order - the order their help is added up in.
+    let helpers: Vec<usize> = near(spots, at, HELP)
+        .into_iter()
         .filter(|index| *index != attacker && *index != victim)
         .filter(|index| {
             evolies.get(*index).is_some_and(|other| {
@@ -396,5 +444,145 @@ mod tests {
         );
         assert!(!after[1].is_dead(), "the sibling lives, though it is the nearer one");
         assert!(after[2].is_slain(), "the stranger is the one attacked");
+    }
+
+    // The fights as they were settled before the row of spots and the idle flags:
+    // every pair looked at in full, every Evoly asked whether it helps.
+    fn plain_settle(evolies: &mut [Evoly], tick: u32, lifecycle: Lifecycle) {
+        if !is_on(lifecycle) || tick < GRACE {
+            return;
+        }
+        let mut order: Vec<usize> = (0..evolies.len())
+            .filter(|index| evolies.get(*index).is_some_and(takes_part))
+            .collect();
+        order.sort_by(|a, b| {
+            let x = |index: &usize| evolies.get(*index).map_or(0.0, |evoly| evoly.position().x);
+            x(a).total_cmp(&x(b))
+        });
+        let mut touched = vec![false; evolies.len()];
+        for (place, &first) in order.iter().enumerate() {
+            for &second in order.iter().skip(place.saturating_add(1)) {
+                let (Some(a), Some(b)) = (evolies.get(first), evolies.get(second)) else {
+                    continue;
+                };
+                if b.position().x - a.position().x > CONTACT {
+                    break;
+                }
+                if !takes_part(a)
+                    || !takes_part(b)
+                    || a.is_sibling_of(b)
+                    || !within(a.position(), b.position(), CONTACT)
+                {
+                    continue;
+                }
+                for (attacker, victim) in [(first, second), (second, first)] {
+                    if stirred(evolies, &mut touched, attacker, lifecycle) {
+                        plain_attack(evolies, (attacker, victim), tick, lifecycle);
+                    }
+                }
+            }
+        }
+    }
+
+    fn plain_attack(
+        evolies: &mut [Evoly],
+        (attacker, victim): (usize, usize),
+        tick: u32,
+        lifecycle: Lifecycle,
+    ) {
+        let (Some(hunter), Some(prey)) = (evolies.get(attacker), evolies.get(victim)) else {
+            return;
+        };
+        if !takes_part(prey) || prey.wary > 0 {
+            return;
+        }
+        let power = strength(hunter, lifecycle) * hunter.energy.mul_add(0.5, 0.5);
+        let at = prey.position();
+        let helpers: Vec<usize> = (0..evolies.len())
+            .filter(|index| *index != attacker && *index != victim)
+            .filter(|index| {
+                evolies.get(*index).is_some_and(|other| {
+                    takes_part(other)
+                        && bond(other, lifecycle) > 0.0
+                        && within(other.position(), at, HELP)
+                })
+            })
+            .collect();
+        let help: f32 = helpers
+            .iter()
+            .filter_map(|index| evolies.get(*index))
+            .map(|helper| bond(helper, lifecycle) * strength(helper, lifecycle) * HELP_SHARE)
+            .sum();
+        let defence = bond(prey, lifecycle).mul_add(help, strength(prey, lifecycle));
+        let won = power > defence;
+        // Help that was not needed costs nothing: only a repelled attack was a fight.
+        if !won && bond(prey, lifecycle) > 0.0 {
+            for index in helpers {
+                if let Some(helper) = evolies.get_mut(index) {
+                    helper.energy = (helper.energy - HELP_COST).max(0.0);
+                }
+            }
+        }
+        if let Some(attacked) = evolies.get_mut(victim) {
+            attacked.wary = WARY;
+            if won {
+                attacked.fall(tick);
+            }
+        }
+        if let Some(striker) = evolies.get_mut(attacker) {
+            striker.urge = 0.0;
+            striker.wary = WARY;
+            if won {
+                striker.energy = (striker.energy + MEAL).min(1.0);
+                striker.kills = striker.kills.saturating_add(1);
+            } else {
+                striker.energy = (striker.energy - REPELLED_COST).max(0.0);
+                striker.dazed = DAZED;
+            }
+        }
+    }
+
+    /// A crowd of every temperament, standing in heaps and rows; some are siblings.
+    fn crowd(seed: u64, size: u32) -> Vec<Evoly> {
+        let mut prng = domain_prng::Prng::from_seed(seed);
+        (0..size)
+            .map(|number| {
+                let traits = (prng.unit(), prng.unit(), prng.unit());
+                // Heaps on one spot, a row along one line, and some scattered.
+                let x = match number % 3 {
+                    0 => 500.0,
+                    1 => prng.unit().mul_add(40.0, 480.0),
+                    _ => prng.unit().mul_add(8.0, 520.0),
+                };
+                let mut evoly = standing(x, traits);
+                if number % 3 == 1 {
+                    evoly.position.y = prng.unit().mul_add(60.0, 420.0);
+                }
+                evoly.brood = (number % 5 == 0).then_some(number % 4);
+                evoly.energy = prng.unit();
+                evoly
+            })
+            .collect()
+    }
+
+    #[test]
+    fn the_shortcuts_change_nothing_about_who_attacks_whom() {
+        let (mut fallen, mut repelled) = (0, 0);
+        for (seed, size) in [(1, 12), (2, 60), (3, 200), (4, 200)] {
+            let (mut fast, mut plain) = (crowd(seed, size), crowd(seed, size));
+            let habitat = HabitatId::OpenPlain.build();
+            for tick in GRACE..GRACE + 120 {
+                for evoly in fast.iter_mut().chain(&mut plain) {
+                    evoly.live_one_tick(tick, FULL, &habitat);
+                }
+                settle(&mut fast, tick, FULL);
+                plain_settle(&mut plain, tick, FULL);
+                assert_eq!(fast, plain, "seed {seed}, tick {tick}: the same crowd");
+            }
+            fallen += fast.iter().filter(|evoly| evoly.is_dead()).count();
+            repelled += fast.iter().filter(|evoly| evoly.dazed > 0 || evoly.wary > 0).count();
+        }
+        assert!(fallen > 0, "somebody fell: attacks were won");
+        assert!(repelled > 0, "and somebody is wary or dazed: attacks were made to the end");
     }
 }

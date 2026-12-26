@@ -2233,6 +2233,7 @@ dependencies = [
  "domain_prng",
  "rayon",
  "serde",
+ "serde_json",
 ]
 
 [[package]]

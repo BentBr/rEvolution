@@ -11,9 +11,11 @@ mod genome;
 mod growth;
 mod impact;
 mod mutation;
+mod schedule;
 
 pub use allele::Allele;
 pub use genome::{Genome, LocusCount, MotorGene, Temperament};
 pub use growth::{Burst, Growth};
 pub use impact::TraitImpact;
 pub use mutation::MutationConfig;
+pub use schedule::Schedule;

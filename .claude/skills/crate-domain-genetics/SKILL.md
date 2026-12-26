@@ -16,6 +16,7 @@ Heredity: what an Evoly inherits and how copies differ. Depends on `domain_math`
 | `crates/domain_genetics/src/genome.rs` | `MotorGene` (4 drives + span), `Temperament` (vitality, aggression, community, erraticism; `Temperament::CALM`), `Genome` (`course_at(index, turn)`: the thrust a gene leaves an Evoly with when its course may turn by `turn` per gene and axis), `LocusCount` (1..=100, `LocusCount::MAX`). |
 | `crates/domain_genetics/src/impact.rs` | `TraitImpact { vitality, erraticism, community, aggression }`: the weight of each trait in an experiment, `0.0..=1.0`; `NONE`, `FULL` (the default), `clamped`. At 0 a trait is inherited but does nothing. |
 | `crates/domain_genetics/src/mutation.rs` | `MutationConfig { rate, step }`, `of_parent(erraticism, impact)` (the step scaled by `1 + impact * (erraticism - 0.5)`: 0.5x for a calm parent to 1.5x for an erratic one at full impact) and the per-allele copy operator. |
+| `crates/domain_genetics/src/schedule.rs` | `Schedule` (`Genome::schedule(turn)`): which gene plays when and where each steers, worked out once; answers `gene_index_at` and `course_at` bit for bit as the genome does (a test pins it). Change the genome's two functions and this file together. |
 | `crates/domain_genetics/src/lib.rs` | Re-exports. |
 
 ## Deletion

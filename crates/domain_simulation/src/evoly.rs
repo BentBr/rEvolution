@@ -1,7 +1,9 @@
 //! One Evoly during its lifespan: what it inherited and what has happened to it.
 
-use domain_genetics::Genome;
-use domain_habitat::Habitat;
+use std::sync::OnceLock;
+
+use domain_genetics::{Genome, Schedule};
+use domain_habitat::{Habitat, IMPEDIMENT_PACE};
 use domain_math::{Vec2, ratio};
 use serde::{Deserialize, Serialize};
 
@@ -19,6 +21,18 @@ const BURN: f32 = 0.6;
 /// The energy an Evoly that holds still gets back in one lifespan. One that moves
 /// with part of its thrust gets back the rest of that share.
 const REST: f32 = 0.5;
+
+/// The genome of an Evoly laid out for playing, worked out when it first acts.
+///
+/// It says nothing the genome does not say: it is neither stored nor compared.
+#[derive(Debug, Clone, Default)]
+struct Plan(OnceLock<Schedule>);
+
+impl PartialEq for Plan {
+    fn eq(&self, _: &Self) -> bool {
+        true
+    }
+}
 
 /// One living individual: its inherited genome plus this lifespan's state.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -47,6 +61,8 @@ pub struct Evoly {
     /// Those of the same parent are siblings and do not attack each other.
     #[serde(default)]
     pub(crate) brood: Option<u32>,
+    #[serde(skip)]
+    plan: Plan,
 }
 
 impl Evoly {
@@ -64,6 +80,7 @@ impl Evoly {
             wary: 0,
             kills: 0,
             brood: None,
+            plan: Plan(OnceLock::new()),
         }
     }
 
@@ -155,20 +172,29 @@ impl Evoly {
     #[must_use]
     pub fn action(&self, tick: u32, lifecycle: Lifecycle, habitat: &Habitat) -> Action {
         let phase = ratio(tick, lifecycle.lifespan_ticks);
-        let gene_index = self.genome.gene_index_at(phase);
         // A calm Evoly cannot throw its course around from one gene to the next.
         let calm = 1.0 - self.genome.temperament().erraticism.get();
         let turn = lifecycle.traits.erraticism.mul_add(-calm, 1.0) * 2.0;
         let turn = if turn >= 2.0 { turn } else { turn.max(LEAST_TURN) };
+        // The turn of an Evoly is the same for its whole life: its genes are laid out
+        // once. Asked with another one, the genome answers itself - the same, slower.
+        let plan = Some(self.plan.0.get_or_init(|| self.genome.schedule(turn)))
+            .filter(|plan| plan.is_for(turn));
+        let gene_index =
+            plan.map_or_else(|| self.genome.gene_index_at(phase), |plan| plan.gene_index_at(phase));
         let thrust = if self.can_move(lifecycle) {
-            self.genome.course_at(gene_index, turn)
+            plan.map_or_else(
+                || self.genome.course_at(gene_index, turn),
+                |plan| plan.course_at(gene_index),
+            )
         } else {
             Vec2::ZERO
         };
         let impeded = habitat.impedes(self.position);
+        // What `Habitat::pace_factor` says, without asking the habitat a second time.
+        let ground = if impeded { IMPEDIMENT_PACE } else { 1.0 };
         let at_home = if habitat.shelters(self.position) { lifecycle.refuge_pace } else { 1.0 };
-        let pace =
-            lifecycle.stride * self.vigor(lifecycle) * habitat.pace_factor(self.position) * at_home;
+        let pace = lifecycle.stride * self.vigor(lifecycle) * ground * at_home;
         Action { gene_index, thrust, pace, impeded }
     }
 
@@ -233,7 +259,7 @@ pub struct Action {
 
 #[cfg(test)]
 mod tests {
-    use domain_genetics::{Allele, MotorGene, Temperament, TraitImpact};
+    use domain_genetics::{Allele, LocusCount, MotorGene, Temperament, TraitImpact};
     use domain_habitat::HabitatId;
     use domain_math::Rect;
 
@@ -391,5 +417,47 @@ mod tests {
             (thrust_late(0.0, PLAIN) + 1.0).abs() < 1e-6,
             "without weight every gene steers as it says"
         );
+    }
+
+    #[test]
+    fn the_laid_out_genes_say_what_the_genome_says_and_are_no_part_of_an_evoly() {
+        let habitat = HabitatId::OpenPlain.build();
+        let mut prng = domain_prng::Prng::from_seed(5);
+        for traits in [TraitImpact::NONE, TraitImpact::FULL] {
+            let lifecycle = Lifecycle {
+                lifespan_ticks: 240,
+                stride: 6.0,
+                tar_ticks: 60,
+                refuge_pace: 1.0,
+                traits,
+            };
+            let genome = Genome::random(LocusCount::new(24), &mut prng);
+            let fresh = Evoly::born(genome.clone(), Vec2::new(300.0, 450.0));
+            let acted = fresh.clone();
+            let calm = 1.0 - genome.temperament().erraticism.get();
+            let turn = traits.erraticism.mul_add(-calm, 1.0) * 2.0;
+            let turn = if turn >= 2.0 { turn } else { turn.max(LEAST_TURN) };
+            for tick in 0..240 {
+                let action = acted.action(tick, lifecycle, &habitat);
+                let index = genome.gene_index_at(ratio(tick, 240));
+                assert_eq!(action.gene_index, index, "tick {tick}: the gene the genome names");
+                assert_eq!(action.thrust, genome.course_at(index, turn), "tick {tick}: its course");
+            }
+            // Asked with another turn than the one its genes were laid out for, the
+            // Evoly still answers for that turn.
+            let other = Lifecycle { traits: TraitImpact::NONE, ..lifecycle };
+            let index = genome.gene_index_at(0.5);
+            let thrust = acted.action(120, other, &habitat).thrust;
+            assert_eq!(thrust, genome.course_at(index, 2.0), "another turn: the genome answers");
+            assert_eq!(acted, fresh, "having acted makes no other Evoly of it");
+            let stored = serde_json::to_string(&acted).expect("encode");
+            assert_eq!(stored, serde_json::to_string(&fresh).expect("encode"), "nor is it stored");
+            let read: Evoly = serde_json::from_str(&stored).expect("decode");
+            assert_eq!(
+                read.action(7, lifecycle, &habitat),
+                fresh.action(7, lifecycle, &habitat),
+                "one that was read acts as one that was born"
+            );
+        }
     }
 }
