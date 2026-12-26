@@ -210,16 +210,19 @@ Everything else is measured - which is another reason logic belongs there.
   `Experiment::adapted_here`: the sticky `Progress::is_adapted` would credit the new habitat
   with what was reached in the old one.
 - After an extinction: `Lab::died_out` is set by a recorded extinction - not for a preserved
-  generation and not where the experiment has chosen founders (they come back by themselves);
+  generation, not where the experiment has chosen founders (they come back by themselves)
+  and not after `Lab::ask_no_more` (random founders for good, `Effect::AskNoMore`);
   `crates/game_app/src/plugins/extinct.rs` looks at it once (not during a tour; a
   fast-forward is told at its start what to do, `extinct::takeover` -> `worker::Takeover`:
-  stop so that the window can ask, or let the saved Evolies take over) and `crates/game_app/src/shell/extinct.rs` decides: nothing before
-  `ASK_FROM` (10) extinctions, without a save or before step 7; else `Screen::Extinct`, or
-  the remembered answer. `Effect::Refound` -> `session::refound_lab` -> `Lab::refound`.
+  stop so that the window can ask, or run on) and `crates/game_app/src/shell/extinct.rs` decides: nothing before
+  `ASK_FROM` (10) extinctions, without a save or before step 7; else `Screen::Extinct`. The
+  answer holds for the experiment on screen only - never store it in the settings: it once
+  turned the next experiment into one founded from a save. `Effect::Refound` -> `session::refound_lab` -> `Lab::refound`.
 - Changing a running experiment (`crates/game_app/src/shell/retune.rs`): `Screen::Retune`
   is the setup form filled from the running settings, without the lines that cannot change
-  (`changeable`), `Effect::Retune` -> `Lab::retune`; `Screen::Refound` lists the saves,
-  `Effect::Resettle` -> `session::resettle_lab`. Both are in the pause menu and, with
+  (`changeable`), `Effect::Retune` -> `Lab::retune`; `Screen::Refound` lists "Random" (`Effect::Unfound` -> `Lab::unfound`) and the saves
+  (`Effect::Resettle` -> `session::resettle_lab`), the one in use marked (`Shell::founded`, kept
+  in step by `extinct::history`). Both are in the pause menu and, with
   "Change habitat", on the page "All settings", which also lists `Shell::history`
   (`history_rows`; copied from the experiment by `extinct::history`).
 

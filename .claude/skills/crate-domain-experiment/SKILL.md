@@ -105,7 +105,7 @@ Both fields are stored.
 
 `Experiment::resettle(from, founders)` lets the Evolies of a saved experiment (named `from`)
 take over at the next birth - whenever the player wants - and makes them the founders of the
-experiment from then on. It waits in
+experiment from then on; `Experiment::unfound()` goes back to random founders (`Deed::Unfounded`). It waits in
 `settling` (and on while a generation is preserved). No random number is drawn; ancestry
 and family tree start afresh.
 

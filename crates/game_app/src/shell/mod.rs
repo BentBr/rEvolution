@@ -103,6 +103,9 @@ pub(crate) struct Shell {
     unasked: bool,
     /// What the player did to the experiment on screen, as the experiment keeps it.
     pub(crate) history: Vec<Change>,
+    /// Whose Evolies found the experiment on screen again after an extinction, if it
+    /// has chosen founders: the name of the saved experiment (empty where it has none).
+    pub(crate) founded: Option<String>,
     pub(crate) tour: Option<Tour>,
     /// The generation at which the last tour began: the next one waits for another.
     told_at: Option<u32>,
@@ -133,6 +136,7 @@ impl Shell {
             offered: None,
             unasked: false,
             history: Vec::new(),
+            founded: None,
             tour: None,
             told_at: None,
         }
@@ -205,7 +209,6 @@ impl Shell {
             | UiAction::Sized(..)
             | UiAction::Dial(..)
             | UiAction::Mute(_)
-            | UiAction::AfterExtinction(_)
             | UiAction::OpenEverything => self.adjust_settings(action),
             UiAction::CalloutNext => self.next_stop(),
             UiAction::Founders(index) => self.choose_founders(index),
@@ -214,6 +217,7 @@ impl Shell {
             UiAction::Unasked => self.toggle_unasked(),
             UiAction::Retune => self.retune(),
             UiAction::RefoundFrom(index) => self.refound_from(index),
+            UiAction::RefoundRandom => self.refound_random(),
             UiAction::Quit => vec![Effect::Quit],
             UiAction::OpenLink(link) => vec![Effect::OpenLink(link.address())],
             UiAction::Cancel => self.cancel(),

@@ -68,6 +68,8 @@ pub(crate) struct Lab {
     /// The generation on screen was founded after an extinction, and nobody has asked
     /// yet who should have founded it.
     died_out: bool,
+    /// Random founders after every extinction of this experiment, unasked.
+    quiet: bool,
     /// How the generation culled last on screen went. A preserved generation is not
     /// recorded, so the chronicle does not know it.
     seen: Option<GenerationRecord>,
@@ -105,6 +107,7 @@ impl Lab {
             births: 0,
             ancestor: 0,
             died_out: false,
+            quiet: false,
             seen: None,
         }
     }
@@ -155,8 +158,17 @@ impl Lab {
         self.experiment.resettle(from, founders);
     }
 
-    /// Whether the generation on screen was founded after an extinction that nobody
-    /// has looked at yet.
+    /// Random founders after an extinction again; the question may come again.
+    pub(crate) fn unfound(&mut self) {
+        self.experiment.unfound();
+        self.quiet = false;
+    }
+
+    /// The player always wants random founders in this experiment: no question again.
+    pub(crate) const fn ask_no_more(&mut self) {
+        self.quiet = true;
+    }
+
     /// How the last generation went: the one culled last on screen - also a preserved
     /// one, which the chronicle leaves out - or else the last one recorded.
     pub(crate) fn last(&self) -> Option<&GenerationRecord> {
@@ -199,7 +211,8 @@ impl Lab {
         // found the habitat again by themselves: there is nothing to ask.
         self.died_out = self.experiment.chronicle().extinctions() > before
             && !self.experiment.is_preserved()
-            && self.experiment.founders().is_none();
+            && self.experiment.founders().is_none()
+            && !self.quiet;
         self.seen = Some(record);
         let next = self.experiment.begin();
         self.enter(next);
@@ -524,5 +537,13 @@ mod tests {
         let founders = lab.experiment().founders().map(|chosen| chosen.evolies.as_slice());
         assert_eq!(founders, Some(trained.genomes()), "the chosen founders are kept");
         assert_eq!(lab.experiment().genomes().len(), 100, "and their children are born");
+        lab.unfound();
+        lab.skip(1);
+        assert!(lab.died_out(), "back to random founders: an extinction is one again");
+        assert_eq!(lab.experiment().founders(), None, "nobody chosen comes back");
+        lab.heard();
+        lab.ask_no_more();
+        lab.skip(1);
+        assert!(!lab.died_out(), "always random, for this experiment: no question");
     }
 }

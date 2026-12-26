@@ -10,7 +10,6 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::thread::{Builder, JoinHandle};
 
 use domain_chronicle::GenerationRecord;
-use domain_genetics::Genome;
 use domain_i18n::Locale;
 
 use crate::lab::{Lab, Playback};
@@ -46,15 +45,13 @@ impl Goal {
 
 /// What a fast-forward does when a lineage dies out and a saved experiment could take
 /// over - from the extinction on at which the game would ask.
-#[derive(Debug, Clone, PartialEq, Default)]
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub(crate) enum Takeover {
     /// Random founders, as always.
     #[default]
     Never,
     /// The fast-forward ends there, so that the player can be asked.
     Ask,
-    /// The Evolies of the saved experiment of this name take over, without asking.
-    Always(String, Vec<Genome>),
 }
 
 /// What the window shows while the worker runs.
@@ -120,7 +117,6 @@ fn run(
                 Takeover::Never => {}
                 // The lab goes back with the extinction unanswered: the window asks.
                 Takeover::Ask => return Finished { lab, notice: None },
-                Takeover::Always(from, founders) => lab.refound(from, founders.clone()),
             }
         }
         report(&lab, goal);
@@ -399,21 +395,5 @@ mod tests {
         assert_eq!(asked.notice, None, "it ends without a word of its own");
         assert_eq!(asked.lab.experiment().chronicle().extinctions(), ASK_FROM, "at the tenth");
         assert!(asked.lab.died_out(), "with the extinction unanswered: the window asks");
-    }
-
-    #[test]
-    fn a_fast_forward_lets_the_saved_evolies_take_over_without_asking() {
-        let founders = Experiment::new(config()).genomes().to_vec();
-        let always = Takeover::Always("Learnt".to_owned(), founders.clone());
-        let stop = AtomicBool::new(false);
-        let finished = run(doomed(), Goal::Generations(12), &always, &stop, |_, _| {});
-        assert_eq!(finished.notice, Some(Notice::FastDone(12)), "it runs through");
-        let taken: Vec<u32> =
-            finished.lab.experiment().history().iter().map(|change| change.generation).collect();
-        // Once they took over they are the founders: the later extinctions need no deed.
-        assert_eq!(taken, [11], "after the tenth extinction, once");
-        // What is born after the later extinctions are their children, mutated as always.
-        let kept = finished.lab.experiment().founders().map(|chosen| chosen.evolies.clone());
-        assert_eq!(kept, Some(founders), "and they stay the founders to the end");
     }
 }

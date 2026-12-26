@@ -100,7 +100,7 @@ pub(crate) const fn look(action: UiAction) -> (Option<Icon>, bool) {
         | UiAction::Unasked
         | UiAction::Retune
         | UiAction::RefoundFrom(_)
-        | UiAction::AfterExtinction(_)
+        | UiAction::RefoundRandom
         | UiAction::Copy(_)
         | UiAction::Load(_)
         | UiAction::LoadHabitat(_)

@@ -6,7 +6,6 @@ use std::path::PathBuf;
 
 use domain_i18n::Msg;
 use domain_opening::Feature;
-use infra_persistence::AfterExtinction;
 
 use super::panel::Row;
 use super::{Effect, Screen, Shell, UiAction};
@@ -15,13 +14,6 @@ use super::{Effect, Screen, Shell, UiAction};
 /// are what a beginner sees most.
 pub(crate) const ASK_FROM: u32 = 10;
 
-/// What the player can always have after an extinction, with its name.
-const ANSWERS: [(AfterExtinction, Msg); 3] = [
-    (AfterExtinction::Ask, Msg::ExtinctAsk),
-    (AfterExtinction::Random, Msg::FoundersRandom),
-    (AfterExtinction::LastSave, Msg::FoundersSaved),
-];
-
 impl Shell {
     /// Whether a saved experiment could take over after the `extinctions`-th
     /// extinction of the experiment on screen: only then is it worth looking for one.
@@ -29,23 +21,17 @@ impl Shell {
         extinctions >= ASK_FROM
             && self.screen == Screen::Lab
             && self.shows(Feature::FoundersFromSave)
-            && self.settings.after_extinction != AfterExtinction::Random
     }
 
     /// A lineage of the experiment on screen has died out for the `extinctions`-th
-    /// time; `save` is the saved experiment written last. Asks the player - or answers
-    /// as they always do: with the save that founds the habitat anew, if it is that.
-    pub(crate) fn died_out(&mut self, extinctions: u32, save: Option<PathBuf>) -> Option<PathBuf> {
-        let save = save.filter(|_| self.wonders(extinctions))?;
-        match self.settings.after_extinction {
-            AfterExtinction::Random => None,
-            AfterExtinction::LastSave => Some(save),
-            AfterExtinction::Ask => {
-                self.offered = Some(save);
-                self.unasked = false;
-                self.screen = Screen::Extinct;
-                None
-            }
+    /// time; `save` is the saved experiment written last. Asks the player, if there
+    /// is something to ask. The answer holds for this experiment only: a lab that has
+    /// chosen founders, or random ones for good, reports no extinction here.
+    pub(crate) fn died_out(&mut self, extinctions: u32, save: Option<PathBuf>) {
+        if let Some(save) = save.filter(|_| self.wonders(extinctions)) {
+            self.offered = Some(save);
+            self.unasked = false;
+            self.screen = Screen::Extinct;
         }
     }
 
@@ -74,34 +60,22 @@ impl Shell {
     }
 
     /// The answer to the question: the Evolies of the saved experiment, or the random
-    /// founders that are there already. With the box ticked it is the answer from now on.
+    /// founders that are there already. The Evolies of a save stay the founders of
+    /// this experiment by themselves; with the box ticked random ones do too.
     pub(super) fn recolonise(&mut self, saved: bool) -> Vec<Effect> {
         if self.screen != Screen::Extinct {
             return Vec::new();
         }
         self.screen = Screen::Lab;
-        let mut effects = Vec::new();
-        if std::mem::take(&mut self.unasked) {
-            self.settings.after_extinction =
-                if saved { AfterExtinction::LastSave } else { AfterExtinction::Random };
-            effects.push(Effect::SaveSettings);
+        let always = std::mem::take(&mut self.unasked);
+        let offered = self.offered.take();
+        if saved {
+            offered.map(Effect::Refound).into_iter().collect()
+        } else if always {
+            vec![Effect::AskNoMore]
+        } else {
+            Vec::new()
         }
-        effects.extend(self.offered.take().filter(|_| saved).map(Effect::Refound));
-        effects
-    }
-
-    /// The line of the settings that says what happens after an extinction - there
-    /// once founding from a saved experiment is open.
-    pub(super) fn after_extinction_row(&self) -> Option<Row> {
-        self.shows(Feature::FoundersFromSave).then(|| Row::Choice {
-            label: self.label(Msg::ExtinctSetting),
-            options: ANSWERS
-                .map(|(answer, name)| (self.label(name), UiAction::AfterExtinction(answer)))
-                .into(),
-            chosen: ANSWERS
-                .iter()
-                .position(|(answer, _)| *answer == self.settings.after_extinction),
-        })
     }
 }
 
@@ -126,12 +100,12 @@ mod tests {
     fn the_game_asks_from_the_tenth_extinction_on_and_only_with_a_save() {
         let mut shell = watching();
         assert!(!shell.wonders(9), "nine extinctions: a beginner sees those");
-        assert_eq!(shell.died_out(9, Some(save())), None, "random founders, as always");
+        shell.died_out(9, Some(save()));
         assert_eq!(shell.screen, Screen::Lab, "and no question");
         assert!(shell.wonders(10), "the tenth");
-        assert_eq!(shell.died_out(10, None), None, "no saved experiment: nothing to offer");
+        shell.died_out(10, None);
         assert_eq!(shell.screen, Screen::Lab, "so no question either");
-        assert_eq!(shell.died_out(10, Some(save())), None, "nothing happens before the answer");
+        shell.died_out(10, Some(save()));
         assert_eq!(shell.screen, Screen::Extinct, "the question is on screen");
         let rows = shell.panel().rows;
         let expected = [
@@ -146,7 +120,8 @@ mod tests {
                 label: "Always, without asking".to_owned(),
                 on: false,
                 action: UiAction::Unasked,
-                hint: "You can change this in the settings.".to_owned(),
+                hint: "For this experiment. Its founders can be changed in the pause menu."
+                    .to_owned(),
             },
         ];
         assert_eq!(rows, expected, "what it says and offers");
@@ -156,12 +131,12 @@ mod tests {
     fn a_new_player_is_not_asked_and_neither_is_anybody_on_another_screen() {
         let mut shell = Shell::new(Locale::En, &ExperimentConfig::default());
         shell.screen = Screen::Lab;
-        assert_eq!(shell.died_out(50, Some(save())), None, "founding from a save is not open yet");
-        assert_eq!(shell.screen, Screen::Lab, "no question");
+        shell.died_out(50, Some(save()));
+        assert_eq!(shell.screen, Screen::Lab, "founding from a save is not open: no question");
         let mut paused = watching();
         paused.screen = Screen::Pause;
-        assert_eq!(paused.died_out(50, Some(save())), None, "not over another dialog");
-        assert_eq!(paused.screen, Screen::Pause, "which stays");
+        paused.died_out(50, Some(save()));
+        assert_eq!(paused.screen, Screen::Pause, "not over another dialog, which stays");
     }
 
     #[test]
@@ -180,12 +155,14 @@ mod tests {
         shell.died_out(12, Some(save()));
         assert!(shell.apply(UiAction::Cancel).is_empty(), "closing it");
         assert_eq!(shell.screen, Screen::Lab, "is random founders as well");
-        assert_eq!(shell.settings.after_extinction, AfterExtinction::Ask, "and it asks again");
+        shell.died_out(13, Some(save()));
+        assert_eq!(shell.screen, Screen::Extinct, "and it asks again");
     }
 
     #[test]
-    fn always_without_asking_remembers_the_answer() {
+    fn always_without_asking_holds_for_this_experiment_and_no_other() {
         let mut shell = watching();
+        let before = shell.settings;
         shell.died_out(10, Some(save()));
         shell.apply(UiAction::Unasked);
         let ticked = shell
@@ -194,26 +171,20 @@ mod tests {
             .iter()
             .any(|row| matches!(row, Row::Check { on: true, action: UiAction::Unasked, .. }));
         assert!(ticked, "the box is ticked");
+        // The Evolies of a save stay the founders by themselves: nothing else to remember.
         let effects = shell.apply(UiAction::Recolonise(true));
-        assert_eq!(
-            effects,
-            vec![Effect::SaveSettings, Effect::Refound(PathBuf::from("/saves/chicane.revo"))],
-            "remembered, then done"
-        );
-        assert_eq!(shell.settings.after_extinction, AfterExtinction::LastSave, "the answer");
-        let other = Some(PathBuf::from("/saves/later.revo"));
-        assert_eq!(shell.died_out(11, other.clone()), other, "from now on without asking");
-        assert_eq!(shell.screen, Screen::Lab, "no question");
-        assert_eq!(shell.died_out(3, other), None, "but not before the tenth extinction");
+        assert_eq!(effects, vec![Effect::Refound(PathBuf::from("/saves/chicane.revo"))], "done");
 
         let mut random = watching();
         random.died_out(10, Some(save()));
         random.apply(UiAction::Unasked);
-        assert_eq!(random.apply(UiAction::Recolonise(false)), vec![Effect::SaveSettings]);
-        assert_eq!(random.settings.after_extinction, AfterExtinction::Random, "random, always");
-        assert!(!random.wonders(10), "no look for a save any more");
-        assert_eq!(random.died_out(11, Some(save())), None, "and no question");
-        assert_eq!(random.screen, Screen::Lab, "the experiment goes on");
+        let told = random.apply(UiAction::Recolonise(false));
+        assert_eq!(told, vec![Effect::AskNoMore], "the experiment on screen is told");
+        assert_eq!(random.settings, before, "and nothing is stored for the experiments to come");
+        // Bug: the answer was a setting of the game, so the next experiment - started
+        // with random founders - got the Evolies of the last save after its extinctions.
+        random.died_out(10, Some(save()));
+        assert_eq!(random.screen, Screen::Extinct, "another experiment is asked again");
 
         // The box belongs to one question: the next one starts unticked.
         let mut again = watching();
@@ -222,28 +193,5 @@ mod tests {
         again.apply(UiAction::Cancel);
         again.died_out(11, Some(save()));
         assert!(again.apply(UiAction::Recolonise(false)).is_empty(), "not remembered");
-    }
-
-    #[test]
-    fn the_settings_say_what_happens_after_an_extinction_and_change_it() {
-        let line = |shell: &Shell| {
-            shell.settings().into_iter().find_map(|row| match row {
-                Row::Choice { label, options, chosen }
-                    if label == "Founders after an extinction" =>
-                {
-                    Some((options.into_iter().map(|(name, _)| name).collect::<Vec<_>>(), chosen))
-                }
-                _ => None,
-            })
-        };
-        let mut shell = watching();
-        shell.screen = Screen::Settings;
-        let names = ["Ask", "Random", "From a saved experiment"].map(str::to_owned).to_vec();
-        assert_eq!(line(&shell), Some((names, Some(0))), "it asks, to begin with");
-        let effects = shell.apply(UiAction::AfterExtinction(AfterExtinction::LastSave));
-        assert_eq!(effects, vec![Effect::SaveSettings], "stored right away");
-        assert_eq!(line(&shell).and_then(|(_, chosen)| chosen), Some(2), "and shown");
-        let new = Shell::new(Locale::En, &ExperimentConfig::default());
-        assert_eq!(line(&new), None, "not there before founding from a save is open");
     }
 }

@@ -110,6 +110,15 @@ impl Shell {
             Row::Title(self.label(Msg::FoundersPickTitle)),
             Row::Text(self.label(Msg::NextGenerationHeading)),
         ];
+        // Random founders first, as in the setup: the way back from chosen ones.
+        rows.push(Row::Card(Card {
+            picture: Picture::None,
+            title: self.label(Msg::FoundersRandom),
+            lines: Vec::new(),
+            action: Some(UiAction::RefoundRandom),
+            chosen: self.founded.is_none(),
+            standing: None,
+        }));
         if self.saves.is_empty() {
             rows.push(Row::Text(self.label(Msg::FoundersNone)));
         }
@@ -121,7 +130,7 @@ impl Shell {
                 title: save.name.clone(),
                 lines: vec![generations],
                 action: Some(UiAction::RefoundFrom(index)),
-                chosen: false,
+                chosen: self.founded.as_deref() == Some(save.name.as_str()),
                 standing: None,
             })
         }));
@@ -140,6 +149,15 @@ impl Shell {
         effects
     }
 
+    /// Random founders after an extinction again: nobody chosen comes back.
+    pub(super) fn refound_random(&mut self) -> Vec<Effect> {
+        if self.screen != Screen::Refound {
+            return Vec::new();
+        }
+        self.screen = Screen::Lab;
+        vec![Effect::Unfound]
+    }
+
     fn place(&self, place: &Place) -> String {
         match place {
             Place::Preset(id) => self.label(preset_name(*id)),
@@ -154,6 +172,7 @@ impl Shell {
                 vec![Msg::HistoryMoved.with(self.locale, &[&self.place(from), &self.place(to)])]
             }
             Deed::Refounded { from } => vec![Msg::HistoryFounders.with(self.locale, &[from])],
+            Deed::Unfounded => vec![self.label(Msg::ExtinctRandom)],
             Deed::Preserved(true) => vec![self.label(Msg::HistoryPreserved)],
             Deed::Preserved(false) => vec![self.label(Msg::BackToNature)],
             Deed::Retuned { before, after } => Field::ALL
@@ -321,7 +340,20 @@ mod tests {
             .into_iter()
             .filter_map(|row| if let Row::Card(card) = row { Some(card.title) } else { None })
             .collect();
-        assert_eq!(titles, ["Chicane"], "the saved experiments");
+        assert_eq!(titles, ["Random", "Chicane"], "random founders, then the saved experiments");
+        let marked = |shown: &Shell| -> Vec<bool> {
+            let rows = shown.panel().rows.into_iter();
+            rows.filter_map(|row| if let Row::Card(card) = row { Some(card.chosen) } else { None })
+                .collect()
+        };
+        assert_eq!(marked(&shell), [true, false], "an experiment with random founders");
+        shell.founded = Some("Chicane".to_owned());
+        assert_eq!(marked(&shell), [false, true], "one founded by the Evolies of that save");
+        // Bug: there was no way back to random founders once others were chosen.
+        assert_eq!(shell.apply(UiAction::RefoundRandom), vec![Effect::Unfound], "the way back");
+        assert_eq!(shell.screen, Screen::Lab, "back in the experiment");
+        assert!(shell.apply(UiAction::RefoundRandom).is_empty(), "only from that page");
+        shell.screen = Screen::Refound;
         assert!(shell.apply(UiAction::RefoundFrom(3)).is_empty(), "there is no such save");
         let effects = shell.apply(UiAction::RefoundFrom(0));
         assert_eq!(effects, vec![Effect::Resettle(PathBuf::from("/saves/chicane.revo"))], "it");
@@ -347,6 +379,7 @@ mod tests {
             (41, Deed::Refounded { from: "Learnt".to_owned() }),
             (50, Deed::Preserved(true)),
             (50, Deed::Preserved(false)),
+            (60, Deed::Unfounded),
         ];
         shell.history =
             deeds.into_iter().map(|(generation, deed)| Change { generation, deed }).collect();
@@ -357,6 +390,7 @@ mod tests {
             ("Generation 41", "Founders from Learnt".to_owned()),
             ("Generation 50", "Generation preserved".to_owned()),
             ("Generation 50", "Back to nature".to_owned()),
+            ("Generation 60", "Random founders".to_owned()),
         ]
         .map(|(generation, line)| (generation.to_owned(), line))
         .to_vec();

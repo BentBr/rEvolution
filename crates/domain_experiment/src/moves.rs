@@ -73,6 +73,16 @@ impl Experiment {
         }
     }
 
+    /// Back to random founders: after an extinction nobody chosen comes back, and
+    /// Evolies that still wait to take over do not. Who lives in the habitat now
+    /// stays. Where no founders were chosen nothing changes and nothing is noted.
+    pub fn unfound(&mut self) {
+        let waited = self.settling.take().is_some();
+        if self.founding.take().is_some() || waited {
+            self.note(Deed::Unfounded);
+        }
+    }
+
     /// What the player did to this experiment, in order.
     #[must_use]
     pub fn history(&self) -> &[Change] {
@@ -299,6 +309,18 @@ mod tests {
         founded.advance();
         founded.advance();
         assert_eq!(founded.genomes(), &others[..12], "no more than the habitat carries now");
+        // Back to random founders: said once, noted once, and nobody chosen comes back.
+        founded.unfound();
+        founded.unfound();
+        assert_eq!(founded.founders(), None, "no founders any more");
+        let deeds: Vec<&Deed> = founded.history().iter().map(|change| &change.deed).collect();
+        assert_eq!(deeds.last(), Some(&&Deed::Unfounded), "it is noted");
+        assert_eq!(deeds.iter().filter(|deed| ***deed == Deed::Unfounded).count(), 1, "once");
+        let mut waiting = Experiment::new(doomed());
+        waiting.resettle("Trained", others.clone());
+        waiting.unfound();
+        waiting.advance();
+        assert_eq!(waiting.founders(), None, "Evolies that only waited do not take over");
         founded.found_again_by(None);
         founded.advance();
         assert_ne!(founded.genomes(), others.as_slice(), "without them: random ones again");

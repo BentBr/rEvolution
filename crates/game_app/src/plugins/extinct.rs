@@ -7,11 +7,10 @@
 )]
 
 use bevy::prelude::*;
-use infra_persistence::{AfterExtinction, Library};
+use infra_persistence::Library;
 
 use super::effects::Store;
 use crate::lab::{Lab, Playback};
-use crate::session::{founders_of, refound_lab};
 use crate::shell::{ASK_FROM, Shell};
 use crate::worker::Takeover;
 
@@ -21,22 +20,22 @@ pub(crate) fn history(mut shell: ResMut<Shell>, lab: Option<Res<Lab>>) {
     if shell.history.as_slice() != known {
         shell.history = known.to_vec();
     }
+    let founders = lab.as_ref().and_then(|lab| lab.experiment().founders());
+    let founded = founders.map(|chosen| chosen.from.as_str());
+    if shell.founded.as_deref() != founded {
+        shell.founded = founded.map(str::to_owned);
+    }
 }
 
-/// What a fast-forward that starts now does at an extinction: what the player would
-/// be asked, or what they always answer.
+/// What a fast-forward that starts now does at an extinction: stop for the question,
+/// if there is one to ask.
 pub(crate) fn takeover(shell: &Shell, library: &Library) -> Takeover {
     if !shell.wonders(ASK_FROM) {
         return Takeover::Never;
     }
-    let Some(path) = library.latest_game() else { return Takeover::Never };
-    match shell.settings.after_extinction {
-        AfterExtinction::Ask => Takeover::Ask,
-        AfterExtinction::Random => Takeover::Never,
-        // A save that cannot be read takes nothing over: random founders, as always.
-        AfterExtinction::LastSave => founders_of(&path)
-            .map_or(Takeover::Never, |(from, founders)| Takeover::Always(from, founders)),
-    }
+    // An experiment that has its answer - chosen founders, or random ones for good -
+    // reports no extinction to stop for.
+    library.latest_game().map_or(Takeover::Never, |_| Takeover::Ask)
 }
 
 /// Looks at an extinction of the experiment on screen. Waits while a tour is told or
@@ -55,11 +54,7 @@ pub(crate) fn ask(
     let extinctions = lab.experiment().chronicle().extinctions();
     // The folder is looked into only when a saved experiment could take over at all.
     let save = shell.wonders(extinctions).then(|| store.0.latest_game()).flatten();
-    if let Some(path) = shell.died_out(extinctions, save)
-        && let Err(notice) = refound_lab(&mut lab, &path)
-    {
-        shell.notice = Some(notice);
-    }
+    shell.died_out(extinctions, save);
 }
 
 #[cfg(test)]
@@ -74,7 +69,8 @@ mod tests {
     use infra_persistence::SaveGame;
 
     use super::*;
-    use crate::shell::{Notice, Screen};
+    use crate::session::refound_lab;
+    use crate::shell::{Effect, Screen, UiAction};
 
     /// An experiment nobody survives, watched by a player to whom everything is open.
     fn world(folder: &std::path::Path) -> World {
@@ -117,41 +113,43 @@ mod tests {
         assert_eq!(world.resource::<Shell>().screen, Screen::Extinct, "now the game asks");
         assert_ne!(on_screen(&world), founders, "and random founders wait behind the question");
 
-        let mut shell = world.resource_mut::<Shell>();
-        shell.screen = Screen::Lab;
-        shell.settings.after_extinction = AfterExtinction::LastSave;
-        // A newer file that is no save: the load says so and the random founders stay.
-        fs::write(folder.join("saves/zz-broken.revo"), b"not a save").expect("write");
-        die(&mut world, 1);
-        let notice = world.resource::<Shell>().notice.clone();
-        assert!(matches!(notice, Some(Notice::LoadFailed(_))), "it is said: {notice:?}");
-        assert_eq!(on_screen(&world).len(), 100, "random founders, as before");
         // What a fast-forward would do, asked at its start.
         let plan = |watched: &World| takeover(watched.resource::<Shell>(), &Library::new(&folder));
-        assert_eq!(plan(&world), Takeover::Never, "the newest save cannot be read");
-        fs::remove_file(folder.join("saves/zz-broken.revo")).expect("remove");
+        world.resource_mut::<Shell>().screen = Screen::Lab;
+        assert_eq!(plan(&world), Takeover::Ask, "there is a save: it stops to ask");
         world.resource_mut::<Playback>().fast = true;
         die(&mut world, 1);
         assert!(world.resource::<Lab>().died_out(), "a fast-forward is not interrupted");
         world.resource_mut::<Playback>().fast = false;
         world.run_system_once(ask).expect("the system runs");
-        assert_eq!(on_screen(&world), founders, "always the save: its Evolies are on screen");
-        assert_eq!(world.resource::<Shell>().screen, Screen::Lab, "without a question");
-        // From now on they are the founders: they come back by themselves.
+        assert_eq!(world.resource::<Shell>().screen, Screen::Extinct, "asked once it is over");
+
+        // The answer: the Evolies of the save. They stay the founders by themselves.
+        let effects = world.resource_mut::<Shell>().apply(UiAction::Recolonise(true));
+        let [Effect::Refound(path)] = effects.as_slice() else {
+            panic!("the save founds the habitat anew: {effects:?}")
+        };
+        refound_lab(&mut world.resource_mut::<Lab>(), path).expect("the save is read");
+        assert_eq!(on_screen(&world), founders, "its Evolies are on screen");
         die(&mut world, 2);
         let lab = world.resource::<Lab>();
         let kept = lab.experiment().founders().map(|chosen| chosen.evolies.clone());
-        assert_eq!(kept, Some(founders.clone()), "after every further extinction too");
-        assert!(!world.resource::<Lab>().died_out(), "and there is nothing left to ask");
-        assert_eq!(
-            plan(&world),
-            Takeover::Always("Learnt".to_owned(), founders),
-            "always the save: its Evolies, without asking"
-        );
-        world.resource_mut::<Shell>().settings.after_extinction = AfterExtinction::Ask;
-        assert_eq!(plan(&world), Takeover::Ask, "or it stops to ask");
-        world.resource_mut::<Shell>().settings.after_extinction = AfterExtinction::Random;
-        assert_eq!(plan(&world), Takeover::Never, "or random founders, as always");
+        assert_eq!(kept, Some(founders), "after every further extinction too");
+        assert!(!lab.died_out(), "and there is nothing left to ask");
+        assert_eq!(world.resource::<Shell>().screen, Screen::Lab, "so no question");
+        world.run_system_once(history).expect("the system runs");
+        let founded = world.resource::<Shell>().founded.clone();
+        assert_eq!(founded.as_deref(), Some("Learnt"), "the window knows whose they are");
+
+        // Bug: "always the last save" was a setting of the game and took over the next
+        // experiment too. Another experiment with random founders is asked afresh.
+        world.insert_resource(Lab::new(
+            2,
+            ExperimentConfig { lifespan_seconds: 0, ..Default::default() },
+        ));
+        die(&mut world, 10);
+        assert_eq!(world.resource::<Shell>().screen, Screen::Extinct, "it is asked again");
+        assert_eq!(world.resource::<Lab>().experiment().founders(), None, "random founders");
         drop(fs::remove_dir_all(&folder));
     }
 }

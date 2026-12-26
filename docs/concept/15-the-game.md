@@ -267,9 +267,13 @@ enum **without a catch-all arm**, which does not compile when an achievement is 
   already; choosing the save replaces them with its Evolies (as many as the carrying
   capacity holds), as founders of a new lineage - and of every lineage after it: an
   experiment that has chosen founders is not asked again, they come back by themselves. "The last save" is the file written
-  last. With the box ticked the answer is remembered (`settings.json`,
-  `after_extinction`) and given without asking from the tenth extinction on; the
-  settings page has a line to change it. A save that cannot be read says so and the
+  last. The answer holds for the experiment on screen and no other: the Evolies of a save
+  stay its founders by themselves, and with the box ticked random founders do too - the
+  experiment is not asked again (until it is loaded anew). It is not a setting of the
+  game: an answer given once must not turn the next experiment, started with random
+  founders, into one founded from a save. In a running experiment the founders are
+  changed on the page "Founders from a saved experiment", back to "Random" too; the
+  history notes it. A save that cannot be read says so and the
   random founders stay.
 - **Players who already have achievements** find open what they have earned.
 - **Five new habitats** (The Island, The Maze, Tar Fields, The Gauntlet, The Labyrinth).
@@ -278,8 +282,8 @@ enum **without a catch-all arm**, which does not compile when an achievement is 
   them; Evolies that know the habitat before do, within some twenty generations (filed by
   test: Tar Fields `A1` then The Gauntlet `A1`; Chicane `B2`, The Maze `A1`, then The
   Labyrinth `C3`).
-- **A fast-forward stops for the question after an extinction**, or lets the saved Evolies
-  take over when the player always wants that: asked at its start.
+- **A fast-forward stops for the question after an extinction**, where there is one to
+  ask: not in an experiment that has its answer.
 - **The Chicane has a route:** seed `B2`, temperament at 0 %, masters it in generation 65.
 
 ## Decisions needed before building

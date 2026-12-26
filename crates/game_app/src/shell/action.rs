@@ -5,7 +5,7 @@ use std::path::PathBuf;
 use domain_experiment::{ExperimentConfig, HabitatChoice};
 use domain_habitat::Habitat;
 use domain_i18n::Locale;
-use infra_persistence::{AfterExtinction, DisplayMode};
+use infra_persistence::DisplayMode;
 
 use super::{Dial, Field, Step, Switch, Tool};
 
@@ -95,8 +95,8 @@ pub(crate) enum UiAction {
     Retune,
     /// Let the Evolies of the saved experiment at this place of the list take over.
     RefoundFrom(usize),
-    /// What happens after an extinction from now on.
-    AfterExtinction(AfterExtinction),
+    /// Random founders after an extinction of the running experiment again.
+    RefoundRandom,
     Quit,
     /// Show one of the addresses of the credits page in the browser.
     OpenLink(Link),
@@ -156,6 +156,10 @@ pub(crate) enum Effect {
     Refound(PathBuf),
     /// From the next generation on the Evolies of this saved experiment live there.
     Resettle(PathBuf),
+    /// Random founders found the habitat on screen after an extinction again.
+    Unfound,
+    /// Random founders after every extinction of the experiment on screen, unasked.
+    AskNoMore,
     /// The running experiment goes on under these settings from the next generation on.
     Retune(ExperimentConfig),
     Load(PathBuf),

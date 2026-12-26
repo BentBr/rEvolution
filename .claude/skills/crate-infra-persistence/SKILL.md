@@ -150,8 +150,9 @@ by a drop guard. Keep that pattern: tests run in parallel.
 - `Career` holds `adapted`, `mastered` (built-in habitats), `patience`, `half_home` and
   `explained` (the steps of the opening the game has explained, by number):
   `CAREER_FORMAT = 3`. A career file of an older format counts as none, like any unreadable one.
-- `Settings::after_extinction` (JSON, `ask` by default, `random`, `last_save`): the answer
-  to the question after an extinction. `Library::latest_game()` is the save written last,
+- `Settings::after_extinction` (JSON) is read and written but no longer used: the answer to
+  the question after an extinction belongs to one experiment (see `crate-game-app`). It is
+  kept so that settings files stay as they are. `Library::latest_game()` is the save written last,
   by the time of its file, unopened.
 - `Settings::everything_open` (JSON, default `false`): the switch that shows the whole game
   at once. Older settings files get the default; the settings format did not change.

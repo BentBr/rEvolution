@@ -25,6 +25,14 @@ fn reach(lab: &mut Lab, effect: Effect) -> Result<(), Notice> {
     match effect {
         Effect::Refound(path) => refound_lab(lab, &path),
         Effect::Resettle(path) => resettle_lab(lab, &path),
+        Effect::Unfound => {
+            lab.unfound();
+            Ok(())
+        }
+        Effect::AskNoMore => {
+            lab.ask_no_more();
+            Ok(())
+        }
         Effect::Retune(wanted) => {
             lab.retune(&wanted);
             Ok(())
@@ -70,7 +78,12 @@ pub(crate) fn perform(
                     }
                 }
             }
-            Effect::Refound(_) | Effect::Resettle(_) | Effect::Retune(_) | Effect::MoveTo(_) => {
+            Effect::Refound(_)
+            | Effect::Resettle(_)
+            | Effect::Unfound
+            | Effect::AskNoMore
+            | Effect::Retune(_)
+            | Effect::MoveTo(_) => {
                 if let Some(lab) = &mut lab
                     && let Err(notice) = reach(lab, effect)
                 {

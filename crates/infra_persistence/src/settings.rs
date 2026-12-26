@@ -77,7 +77,8 @@ pub struct Settings {
     pub effects: Level,
     /// The player does not want the game to open step by step: everything is there.
     pub everything_open: bool,
-    /// What happens after an extinction, once the game would ask.
+    /// No longer used: the answer to the question after an extinction belongs to one
+    /// experiment, not to the game. Kept so that settings files stay as they are.
     pub after_extinction: AfterExtinction,
 }
 

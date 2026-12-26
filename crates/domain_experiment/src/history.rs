@@ -34,6 +34,8 @@ pub enum Deed {
     Refounded { from: String },
     /// Preserved a generation (`true`) or gave it back to nature.
     Preserved(bool),
+    /// Went back to random founders: after an extinction nobody chosen comes back.
+    Unfounded,
 }
 
 /// A deed and the generation it first counted for, numbered over all lineages.
