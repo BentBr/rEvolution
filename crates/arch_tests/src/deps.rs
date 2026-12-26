@@ -2,7 +2,7 @@
 
 use std::path::Path;
 
-use crate::rules::Rule;
+use crate::rules::{PURE_EXTERNAL, PURE_EXTRA, Rule};
 
 /// A workspace crate and the names of its normal (non-dev, non-build) dependencies.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -39,11 +39,26 @@ pub fn from_workspace(workspace_root: &Path) -> Result<Vec<CrateDeps>, cargo_met
         .collect())
 }
 
+/// Whether the pure crate `krate` may depend on `dependency` from outside the workspace.
+fn may_take(krate: &str, dependency: &str) -> bool {
+    PURE_EXTERNAL.contains(&dependency)
+        || PURE_EXTRA.iter().any(|(who, what)| *who == krate && *what == dependency)
+}
+
 fn violations_of(krate: &CrateDeps, rule: &Rule, internal: &[&str]) -> Vec<String> {
     let mut found = Vec::new();
     for dependency in &krate.normal {
         if is_engine(dependency) && !rule.may_use_engine {
             found.push(format!("{}: must not depend on the engine ({dependency})", krate.name));
+        }
+        // The engine has its own line above.
+        let outside = !internal.contains(&dependency.as_str()) && !is_engine(dependency);
+        if krate.name.starts_with("domain_") && outside && !may_take(&krate.name, dependency) {
+            found.push(format!(
+                "{}: a pure crate must not depend on {dependency} (see PURE_EXTERNAL and \
+                 PURE_EXTRA in crates/arch_tests/src/rules.rs)",
+                krate.name
+            ));
         }
         if internal.contains(&dependency.as_str())
             && !rule.allowed_internal.contains(&dependency.as_str())
@@ -127,6 +142,17 @@ mod tests {
             found[0].contains("domain_b: must not depend on the engine (bevy_ecs)"),
             "names the dep: {found:?}"
         );
+    }
+
+    #[test]
+    fn a_pure_crate_takes_only_what_is_listed_from_outside() {
+        let found = check(&workspace(&["serde", "rand"], &["chrono"], &["rand", "chrono"]), RULES);
+        assert_eq!(found.len(), 2, "one for each domain crate, none for the app: {found:?}");
+        assert!(found[0].contains("domain_a: a pure crate must not depend on rand"), "{found:?}");
+        assert!(found[1].contains("domain_b: a pure crate must not depend on chrono"), "{found:?}");
+        assert!(may_take("domain_simulation", "rayon"), "the one crate that may use every core");
+        assert!(!may_take("domain_genetics", "rayon"), "and no other");
+        assert!(may_take("domain_i18n", "toml") && may_take("domain_i18n", "serde"), "its files");
     }
 
     #[test]

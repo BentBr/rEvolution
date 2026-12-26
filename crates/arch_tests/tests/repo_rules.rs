@@ -1,7 +1,7 @@
 //! The real repository respects its own rules.
 
 use arch_tests::rules::RULES;
-use arch_tests::{deps, refs, workspace_root};
+use arch_tests::{deps, purity, refs, workspace_root};
 
 #[test]
 fn workspace_respects_the_dependency_matrix() {
@@ -29,4 +29,10 @@ fn docs_quote_only_existing_paths() {
     assert!(documents.len() > 2, "expected CLAUDE.md, skills and docs, found {documents:?}");
     let dangling = refs::dangling(&workspace_root());
     assert!(dangling.is_empty(), "dangling path references:\n{}", dangling.join("\n"));
+}
+
+#[test]
+fn the_pure_crates_touch_nothing_outside_and_no_platform_math() {
+    let breaches = purity::breaches(&workspace_root());
+    assert!(breaches.is_empty(), "purity of the domain crates broken:\n{}", breaches.join("\n"));
 }

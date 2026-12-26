@@ -14,6 +14,18 @@ const fn pure(krate: &'static str, allowed_internal: &'static [&'static str]) ->
     Rule { krate, allowed_internal, may_use_engine: false }
 }
 
+/// What every `domain_*` crate may take from outside the workspace.
+pub const PURE_EXTERNAL: &[&str] = &["serde"];
+
+/// What single `domain_*` crates may take on top - each for one reason.
+pub const PURE_EXTRA: &[(&str, &str)] = &[
+    // A generation without attacks lives on every core; the result is the same on one
+    // (pinned by a test in the crate).
+    ("domain_simulation", "rayon"),
+    // The texts are TOML files compiled into the binary.
+    ("domain_i18n", "toml"),
+];
+
 /// The dependency matrix, lowest layer first.
 ///
 /// `domain_*` crates are pure: no engine, no I/O. `infra_*` crates do I/O but

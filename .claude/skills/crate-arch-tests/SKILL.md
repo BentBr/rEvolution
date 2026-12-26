@@ -12,10 +12,11 @@ the broken rule - read it before changing anything.
 
 | File | Responsibility |
 |---|---|
-| `crates/arch_tests/src/rules.rs` | `RULES`: the dependency matrix (data only). |
-| `crates/arch_tests/src/deps.rs` | Reads `cargo metadata`, checks crates against `RULES`. |
+| `crates/arch_tests/src/rules.rs` | `RULES`: the dependency matrix; `PURE_EXTERNAL` (`serde`) and `PURE_EXTRA` (`rayon` for the simulation, `toml` for the texts): all a `domain_*` crate may take from outside the workspace (data only). |
+| `crates/arch_tests/src/deps.rs` | Reads `cargo metadata`, checks crates against `RULES` and the outside dependencies of the pure crates. |
+| `crates/arch_tests/src/purity.rs` | Reads the sources of every `domain_*` crate (test module and comments left out): no `std::fs`/`net`/`process`/`thread`/`time`/`env`, no platform math (`.sin(`, `.powf(`, `.ln(`, ...; `sqrt` and `mul_add` are exact and allowed). |
 | `crates/arch_tests/src/refs.rs` | Finds backticked repo paths in markdown, reports missing ones. |
-| `crates/arch_tests/tests/repo_rules.rs` | The three tests against the real repository. |
+| `crates/arch_tests/tests/repo_rules.rs` | The four tests against the real repository. |
 
 ## The rules
 
