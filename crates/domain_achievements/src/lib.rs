@@ -19,7 +19,7 @@ mod witness;
 use std::collections::BTreeSet;
 
 use domain_chronicle::{Chronicle, GenerationRecord};
-use domain_habitat::HabitatId;
+use domain_habitat::{HabitatId, Level};
 pub use id::AchievementId;
 
 /// Cumulative deaths needed for [`AchievementId::Hecatomb`] and its larger siblings.
@@ -159,7 +159,8 @@ impl Progress {
             | AchievementId::TreeOfLife
             | AchievementId::Mastered(_)
             | AchievementId::Cosmopolitan
-            | AchievementId::Ontogeny => false,
+            | AchievementId::Ontogeny
+            | AchievementId::Extremophile => false,
         }
     }
 
@@ -212,6 +213,12 @@ impl Mastered {
         self.0 & Self::bit(habitat) != 0
     }
 
+    /// Whether a habitat of this level is among them.
+    #[must_use]
+    pub fn has_any_of(self, level: Level) -> bool {
+        HabitatId::ALL.into_iter().any(|habitat| habitat.level() == level && self.has(habitat))
+    }
+
     /// Whether every built-in habitat is among them.
     #[must_use]
     pub fn is_complete(self) -> bool {
@@ -248,6 +255,7 @@ pub fn earned_by_player(
         (AchievementId::LongTermExperiment, player.unpaused_seconds >= LONG_TERM_SECONDS),
         (AchievementId::Cosmopolitan, player.mastered.is_complete()),
         (AchievementId::Ontogeny, player.opened),
+        (AchievementId::Extremophile, player.mastered.has_any_of(Level::Deadly)),
     ]
     .into_iter()
     .chain(
@@ -575,6 +583,19 @@ mod tests {
         let led = Player { opened: true, ..Player::default() };
         assert!(earned_by_player(&led, &nothing).contains(&AchievementId::Ontogeny), "the opening");
         assert!(!earned.contains(&AchievementId::Ontogeny), "not without it");
+        assert!(!earned_by_player(&led, &nothing).contains(&AchievementId::Extremophile), "no");
+        let hardest = [HabitatId::TheLabyrinth, HabitatId::TheWarren];
+        let ultra = Player { mastered: Mastered::of(hardest), ..Player::default() };
+        assert!(
+            !earned_by_player(&ultra, &nothing).contains(&AchievementId::Extremophile),
+            "ultra is not deadly"
+        );
+        let deadly =
+            Player { mastered: Mastered::of([HabitatId::TheCatacombs]), ..Player::default() };
+        assert!(
+            earned_by_player(&deadly, &nothing).contains(&AchievementId::Extremophile),
+            "a deadly habitat mastered"
+        );
         assert_eq!(AchievementId::Mastered(HabitatId::TheMire).title(), "The Mire", "its name");
     }
 }

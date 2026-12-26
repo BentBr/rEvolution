@@ -24,6 +24,8 @@ const fn preset_take(id: HabitatId) -> Msg {
         HabitatId::TarFields => Msg::HabitatTarFieldsTake,
         HabitatId::TheGauntlet => Msg::HabitatTheGauntletTake,
         HabitatId::TheLabyrinth => Msg::HabitatTheLabyrinthTake,
+        HabitatId::TheWarren => Msg::HabitatTheWarrenTake,
+        HabitatId::TheCatacombs => Msg::HabitatTheCatacombsTake,
     }
 }
 

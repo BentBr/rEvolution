@@ -158,6 +158,7 @@ pub(crate) const fn level_name(level: Level) -> Msg {
         Level::Hard => Msg::LevelHard,
         Level::VeryHard => Msg::LevelVeryHard,
         Level::Ultra => Msg::LevelUltra,
+        Level::Deadly => Msg::LevelDeadly,
     }
 }
 
@@ -173,5 +174,7 @@ pub(crate) const fn preset_name(id: HabitatId) -> Msg {
         HabitatId::TarFields => Msg::HabitatTarFields,
         HabitatId::TheGauntlet => Msg::HabitatTheGauntlet,
         HabitatId::TheLabyrinth => Msg::HabitatTheLabyrinth,
+        HabitatId::TheWarren => Msg::HabitatTheWarren,
+        HabitatId::TheCatacombs => Msg::HabitatTheCatacombs,
     }
 }

@@ -28,6 +28,11 @@ enum Route {
     /// every Evoly of a full population survives, each founded by the Evolies of the
     /// one before it. The last one runs in the habitat that is asked for.
     Master(Vec<(ExperimentConfig, u32)>),
+    /// Master a corridor maze: no row of built-in habitats leads there, only a lineage
+    /// trained on habitats of the player's own. That takes some 1300 generations for
+    /// both and is run once, where the rules of evolution are tested:
+    /// `crates/domain_experiment/tests/training.rs`.
+    Trained,
     /// Earned outside an experiment; `domain_achievements` holds its witness.
     Player,
 }
@@ -45,7 +50,8 @@ fn proof(habitat: HabitatId, seed: &str, (rate, step): (f32, f32)) -> Experiment
 const USUAL: (f32, f32) = (10.0, 5.0);
 
 /// How a player masters `habitat`: the seeds are chosen, the rules are not bent. No
-/// catch-all arm: a new built-in habitat needs its proof.
+/// catch-all arm: a new built-in habitat needs its proof. Nothing for the corridor
+/// mazes, which are trained for.
 fn mastery(habitat: HabitatId) -> Vec<(ExperimentConfig, u32)> {
     let chicane = (proof(HabitatId::Chicane, "B2", USUAL), 80);
     match habitat {
@@ -64,6 +70,7 @@ fn mastery(habitat: HabitatId) -> Vec<(ExperimentConfig, u32)> {
             (proof(HabitatId::TarFields, "A1", (2.0, 2.0)), 60),
             (proof(habitat, "A1", (2.0, 2.0)), 40),
         ],
+        HabitatId::TheWarren | HabitatId::TheCatacombs => Vec::new(),
         HabitatId::TheLabyrinth => vec![
             chicane,
             (proof(HabitatId::TheMaze, "A1", (3.0, 1.0)), 150),
@@ -167,6 +174,9 @@ fn route(id: AchievementId) -> Route {
         // Every habitat has its own route; the opening is proven in `domain_opening`.
         | AchievementId::Cosmopolitan
         | AchievementId::Ontogeny => Route::Player,
+        // Mastering the Catacombs is what earns Extremophile.
+        AchievementId::Extremophile
+        | AchievementId::Mastered(HabitatId::TheWarren | HabitatId::TheCatacombs) => Route::Trained,
         AchievementId::Mastered(habitat) => Route::Master(mastery(habitat)),
     }
 }
@@ -219,7 +229,7 @@ fn every_achievement_of_an_experiment_is_earned_by_a_real_one() {
                         .then(|| format!("{}: not within {limit} generations", id.title())),
                     Route::Master(stages) => (!id.is_of_the_player() || !mastered(stages))
                         .then(|| format!("{}: the habitat is not mastered", id.title())),
-                    Route::Player => (!id.is_of_the_player())
+                    Route::Trained | Route::Player => (!id.is_of_the_player())
                         .then(|| format!("{}: only an experiment earns it", id.title())),
                 })
             })

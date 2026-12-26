@@ -86,6 +86,10 @@ pub(crate) fn witness(id: AchievementId) -> Witness {
             Witness::Player(Player { mastered: Mastered::of(HabitatId::ALL), ..Player::default() })
         }
         AchievementId::Ontogeny => Witness::Player(Player { opened: true, ..Player::default() }),
+        AchievementId::Extremophile => Witness::Player(Player {
+            mastered: Mastered::of([HabitatId::TheCatacombs]),
+            ..Player::default()
+        }),
     }
 }
 

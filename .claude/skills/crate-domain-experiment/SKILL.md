@@ -131,4 +131,11 @@ live in `crates/domain_experiment/src/moves.rs`, preserving in
   generation everyone survived was born from. `arrange` forgets it when the habitat, the
   settings or the founders change. Without one, preserving keeps the generation culled
   last. `has_full_house()` says which.
+- `crates/domain_experiment/tests/training.rs`: the proof for the corridor mazes. Random
+  founders bring nobody home in the Catacombs; a lineage trained along
+  `domain_habitat::lessons` (moves, the saved Evolies after an extinction, calm mutation at
+  the end - only what a player can do) masters the Warren after 483 and the Catacombs after
+  773 generations, seed 7. The numbers are pinned: a change to the random stream, to
+  movement or to the corridor moves them - then find the seed again, do not loosen the test.
+  It takes about 40 s in the test build.
 

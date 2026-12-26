@@ -98,6 +98,9 @@ pub(crate) const fn badge_path(id: Option<AchievementId>) -> &'static str {
         Some(AchievementId::Mastered(HabitatId::TarFields)) => "badges/tar_fields.png",
         Some(AchievementId::Mastered(HabitatId::TheGauntlet)) => "badges/the_gauntlet.png",
         Some(AchievementId::Mastered(HabitatId::TheLabyrinth)) => "badges/the_labyrinth.png",
+        Some(AchievementId::Mastered(HabitatId::TheWarren)) => "badges/the_warren.png",
+        Some(AchievementId::Mastered(HabitatId::TheCatacombs)) => "badges/the_catacombs.png",
+        Some(AchievementId::Extremophile) => "badges/extremophile.png",
         Some(AchievementId::Cosmopolitan) => "badges/cosmopolitan.png",
         Some(AchievementId::Ontogeny) => "badges/ontogeny.png",
     }
@@ -112,6 +115,7 @@ pub(crate) const fn level_path(level: Level) -> &'static str {
         Level::Hard => "levels/hard.png",
         Level::VeryHard => "levels/very_hard.png",
         Level::Ultra => "levels/ultra.png",
+        Level::Deadly => "levels/deadly.png",
     }
 }
 

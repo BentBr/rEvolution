@@ -327,6 +327,17 @@ mod tests {
     }
 
     #[test]
+    fn the_deadly_level_opens_with_an_ultra_habitat_mastered() {
+        let below = [HabitatId::OpenPlain, HabitatId::TheWall, HabitatId::Chicane];
+        let hard = [HabitatId::TheMaze, HabitatId::TheGauntlet];
+        let very_hard = mastered(&[below.as_slice(), hard.as_slice()].concat());
+        assert!(is_open(HabitatId::TheWarren, &very_hard), "ultra after very hard");
+        assert!(!is_open(HabitatId::TheCatacombs, &very_hard), "deadly waits for an ultra one");
+        let ultra = [below.as_slice(), hard.as_slice(), &[HabitatId::TheLabyrinth]].concat();
+        assert!(is_open(HabitatId::TheCatacombs, &mastered(&ultra)), "any ultra habitat opens it");
+    }
+
+    #[test]
     fn a_player_who_does_not_want_to_be_led_has_everything_but_has_not_earned_it() {
         let feats = Feats { everything: true, ..Feats::default() };
         assert_eq!(Step::of(&feats), Step::LAST, "everything is shown");

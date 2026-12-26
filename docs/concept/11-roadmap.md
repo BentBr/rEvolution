@@ -132,6 +132,9 @@ The plan is [15 — From simulator to game](15-the-game.md); its build order in 
 - ✅ New habitats The Island, The Maze, Tar Fields, each proven masterable by a test; an
   achievement per built-in habitat; *Cosmopolitan* and *Ontogeny*. ✅ The Gauntlet and The
   Labyrinth, made for Evolies that know the habitat before (hunger is dropped for now).
+  ✅ The level Deadly, The Warren and The Catacombs: corridor mazes nobody adapts to
+  untrained, mastered by a lineage trained on habitats of the player's own; *Extremophile*.
+  ✅ A habitat of the player's own shows that it was mastered.
 - Evolies that look different with the number of their motor genes.
 
 ## Cross-cutting, any time

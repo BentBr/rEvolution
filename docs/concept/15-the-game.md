@@ -50,8 +50,8 @@ last generations were born from: save format 9.
 
 ## 2. Habitats that build on each other
 
-Every built-in habitat gets a **complexity** - one of six fixed levels (Easy, Moderate,
-Medium, Hard, Very hard, Ultra), each with a translated name and an icon on the habitat's
+Every built-in habitat gets a **complexity** - one of seven fixed levels (Easy, Moderate,
+Medium, Hard, Very hard, Ultra, Deadly), each with a translated name and an icon on the habitat's
 card - and, like custom habitats since this change, a short description.
 
 **A habitat of the player's own can be mastered too [built].** It has no level, but once a
@@ -60,10 +60,26 @@ a built-in one. The mark is kept in the habitat's file for as long as the habita
 is: a changed habitat has to be mastered again. It opens nothing and earns no achievement -
 it tells the player which of their training grounds their Evolies have learnt.
 
-A seventh level, **Deadly**, is **[planned M7]**: its icon is a skull, it opens when an Ultra
-habitat is mastered, and mastering one earns *Extremophile*. It needs a habitat first, filed
-by the same test as the others: shown to be harder than Ultra, and still to be mastered by a
-lineage. Until then the level is not shown.
+The seventh level, **Deadly**, is **[built]**: its icon is a skull, it opens when an Ultra
+habitat is mastered, and mastering one earns *Extremophile*. Its habitat, The Catacombs, is
+filed by a test like the others (`crates/domain_experiment/tests/training.rs`): random
+founders bring nobody home, a trained lineage masters it.
+
+**Trained for, not adapted to [built].** The Warren and the Catacombs are *corridor mazes*
+(`domain_habitat::corridor`): a narrow way east, crossed by walls that leave a gap at one
+end - south, north, south, north - each from the second on with a dead end before it. They
+ask for more turns than the four motor genes of a founder hold, and survival has no
+half-way: random founders got nobody through the Catacombs in 1500 generations, with four
+genes or with eight, and through the Warren three of a hundred at best, never all. Evolies
+of another built-in habitat do not help either. What works is what the game is about from
+here on: the player builds easier grounds in the habitat creator, lets a lineage learn them
+one after the other, and brings it over. The finding of the search: **a lineage learns in
+gentle steps only**. A whole new wall, or a whole dead end, makes the first generation
+extinct; a new wall with a wide gap, then a narrower one, then its dead end growing bit by
+bit, is survived. `domain_habitat::lessons` holds the way that is known to work (22 grounds
+for the Catacombs); with it, up to twelve motor genes and far less mutation at the end, the
+proof masters the Warren after 483 and the Catacombs after 773 generations. A player finds
+their own way - and after an extinction lets the Evolies saved last take over.
 
 | Complexity | Habitat | What it asks for | Status |
 |---|---|---|---|
@@ -76,6 +92,8 @@ lineage. Until then the level is not shown.
 | Hard | Tar Fields | around two fields of tar, south and then north: precision | [built] |
 | Very hard | The Gauntlet | the Tar Fields with a third field of tar right before the refuge; made for Evolies that know the Tar Fields | [built] |
 | Ultra | The Labyrinth | the Maze with a fourth wall right at the refuge; made for Evolies that know the Maze | [built] |
+| Ultra | The Warren | a corridor with three walls and two dead ends; made for a lineage trained on habitats of the player's own | [built] |
+| Deadly | The Catacombs | the Warren with a fourth wall; nobody gets through untrained | [built] |
 
 - **Levels [built].** `domain_habitat::Level`; a habitat's card in the picker shows the
   level's picture and name, a medal once it is mastered, and a padlock with what opens it
@@ -197,12 +215,12 @@ enum **without a catch-all arm**, which does not compile when an achievement is 
   generations and a million deaths included; the two ten times larger read those records
   ten times.
 
-**[built]** New achievements, each with its witness and its route (34 in all):
+**[built]** New achievements, each with its witness and its route (37 in all):
 
 - one per built-in habitat: mastering it;
 - *Cosmopolitan*: every built-in habitat mastered (already listed in
   [09](09-achievements.md));
-- *Extremophile* **[planned M7]**: a Deadly habitat mastered (section 2);
+- *Extremophile*: a Deadly habitat mastered (section 2);
 - *Ontogeny*: the beginning is behind you - every step of section 3 is open;
 - **[planned M7]** candidates once lineages exist: a lineage that mastered three habitats in a row; a hard
   habitat mastered with founders from a save.

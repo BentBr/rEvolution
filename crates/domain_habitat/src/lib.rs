@@ -5,9 +5,11 @@
 //! *impediments* in between. Built-in ones come from [`HabitatId`]; custom ones
 //! are assembled by the habitat creator and checked with [`Habitat::validate`].
 
+mod corridor;
 mod draft;
 mod presets;
 
+pub use corridor::{Turn, corridor, lessons};
 use domain_math::{Rect, Vec2};
 use domain_prng::Prng;
 pub use draft::{

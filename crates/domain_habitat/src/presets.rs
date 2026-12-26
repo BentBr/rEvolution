@@ -3,6 +3,7 @@
 use domain_math::{Rect, Vec2};
 use serde::{Deserialize, Serialize};
 
+use crate::corridor::{Turn, corridor};
 use crate::{Habitat, STANDARD_HEIGHT as HEIGHT, STANDARD_WIDTH as WIDTH};
 
 /// How hard a built-in habitat is, from the easiest to the hardest. A level opens
@@ -15,11 +16,20 @@ pub enum Level {
     Hard,
     VeryHard,
     Ultra,
+    /// Not to be got through by Evolies that were not trained for it, step by step.
+    Deadly,
 }
 
 impl Level {
-    pub const ALL: [Self; 6] =
-        [Self::Easy, Self::Moderate, Self::Medium, Self::Hard, Self::VeryHard, Self::Ultra];
+    pub const ALL: [Self; 7] = [
+        Self::Easy,
+        Self::Moderate,
+        Self::Medium,
+        Self::Hard,
+        Self::VeryHard,
+        Self::Ultra,
+        Self::Deadly,
+    ];
 
     /// The level below this one; `None` for the easiest.
     #[must_use]
@@ -51,6 +61,11 @@ pub enum HabitatId {
     TheGauntlet,
     /// The Maze with a fourth wall right at the refuge: made for Evolies that know the Maze.
     TheLabyrinth,
+    /// A narrow corridor with three walls and a dead end before the second and the
+    /// third. Random founders do not get through: it wants Evolies trained wall by wall.
+    TheWarren,
+    /// The Warren with a fourth wall: more turns than the genes of a founder hold.
+    TheCatacombs,
 }
 
 const fn rect(x0: f32, y0: f32, x1: f32, y1: f32) -> Rect {
@@ -60,7 +75,7 @@ const fn rect(x0: f32, y0: f32, x1: f32, y1: f32) -> Rect {
 impl HabitatId {
     /// In the order the game shows them. New ones go to the end: a settings code
     /// names a built-in habitat by its place here.
-    pub const ALL: [Self; 9] = [
+    pub const ALL: [Self; 11] = [
         Self::OpenPlain,
         Self::TheMire,
         Self::TheWall,
@@ -70,6 +85,8 @@ impl HabitatId {
         Self::TarFields,
         Self::TheGauntlet,
         Self::TheLabyrinth,
+        Self::TheWarren,
+        Self::TheCatacombs,
     ];
 
     /// How hard the habitat is.
@@ -81,7 +98,8 @@ impl HabitatId {
             Self::Chicane | Self::TheIsland => Level::Medium,
             Self::TheMaze | Self::TarFields => Level::Hard,
             Self::TheGauntlet => Level::VeryHard,
-            Self::TheLabyrinth => Level::Ultra,
+            Self::TheLabyrinth | Self::TheWarren => Level::Ultra,
+            Self::TheCatacombs => Level::Deadly,
         }
     }
 
@@ -97,6 +115,8 @@ impl HabitatId {
             Self::TarFields => "Tar Fields",
             Self::TheGauntlet => "The Gauntlet",
             Self::TheLabyrinth => "The Labyrinth",
+            Self::TheWarren => "The Warren",
+            Self::TheCatacombs => "The Catacombs",
         }
     }
 
@@ -113,6 +133,8 @@ impl HabitatId {
             Self::TarFields => "tar-fields",
             Self::TheGauntlet => "the-gauntlet",
             Self::TheLabyrinth => "the-labyrinth",
+            Self::TheWarren => "the-warren",
+            Self::TheCatacombs => "the-catacombs",
         }
     }
 
@@ -130,6 +152,14 @@ impl HabitatId {
 
     #[must_use]
     pub fn build(self) -> Habitat {
+        // The corridor mazes are built wall by wall, like their training grounds.
+        match self {
+            Self::TheWarren => return corridor(&[Turn::PLAIN, Turn::SHUT, Turn::SHUT]),
+            Self::TheCatacombs => {
+                return corridor(&[Turn::PLAIN, Turn::SHUT, Turn::SHUT, Turn::SHUT]);
+            }
+            _ => {}
+        }
         let bounds = rect(0.0, 0.0, WIDTH, HEIGHT);
         let nursery = rect(40.0, 100.0, 200.0, 800.0);
         // The refuge reaches the east edge: an Evoly that keeps running east ends up
@@ -208,7 +238,7 @@ mod tests {
             seen.push(seen[seen.len() - 1].next());
         }
         assert_eq!(seen, HabitatId::ALL.to_vec(), "next walks ALL in order");
-        assert_eq!(HabitatId::TheLabyrinth.next(), HabitatId::OpenPlain, "and wraps around");
+        assert_eq!(HabitatId::TheCatacombs.next(), HabitatId::OpenPlain, "and wraps around");
     }
 
     #[test]
@@ -269,7 +299,18 @@ mod tests {
             "the first two are those of the Tar Fields"
         );
         assert_eq!(HabitatId::TheGauntlet.level(), Level::VeryHard, "very hard");
-        assert_eq!(HabitatId::TheLabyrinth.level(), Level::Ultra, "and the hardest");
+        assert_eq!(HabitatId::TheLabyrinth.level(), Level::Ultra, "and ultra");
+        let warren = HabitatId::TheWarren.build();
+        let catacombs = HabitatId::TheCatacombs.build();
+        assert_eq!(warren.barriers().len(), 7, "the corridor, three walls, two dead ends");
+        assert_eq!(catacombs.barriers().len(), 9, "a fourth wall with its dead end");
+        assert_eq!(
+            catacombs.barriers().get(..7),
+            Some(warren.barriers()),
+            "the first three walls are those of the Warren"
+        );
+        assert_eq!(HabitatId::TheWarren.level(), Level::Ultra, "ultra");
+        assert_eq!(HabitatId::TheCatacombs.level(), Level::Deadly, "and the hardest of all");
         let tar = HabitatId::TarFields.build();
         assert_eq!(tar.tar_pits().len(), 2, "two fields of tar");
         assert!(tar.barriers().is_empty(), "nothing but tar in the way");

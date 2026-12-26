@@ -59,11 +59,13 @@ pub enum AchievementId {
     Cosmopolitan,
     /// The opening is behind the player: every step of it is open.
     Ontogeny,
+    /// A habitat of the hardest level, Deadly, is mastered.
+    Extremophile,
 }
 
 impl AchievementId {
     /// Every achievement, in the order the game shows them.
-    pub const ALL: [Self; 34] = [
+    pub const ALL: [Self; 37] = [
         Self::Abiogenesis,
         Self::FirstRefuge,
         Self::MassExtinction,
@@ -95,6 +97,9 @@ impl AchievementId {
         Self::Mastered(HabitatId::TarFields),
         Self::Mastered(HabitatId::TheGauntlet),
         Self::Mastered(HabitatId::TheLabyrinth),
+        Self::Mastered(HabitatId::TheWarren),
+        Self::Mastered(HabitatId::TheCatacombs),
+        Self::Extremophile,
         Self::Cosmopolitan,
         Self::Ontogeny,
         Self::TreeOfLife,
@@ -129,6 +134,7 @@ impl AchievementId {
             Self::Mastered(habitat) => habitat.name(),
             Self::Cosmopolitan => "Cosmopolitan",
             Self::Ontogeny => "Ontogeny",
+            Self::Extremophile => "Extremophile",
         }
     }
 
@@ -146,6 +152,7 @@ impl AchievementId {
                 | Self::Mastered(_)
                 | Self::Cosmopolitan
                 | Self::Ontogeny
+                | Self::Extremophile
         )
     }
 }

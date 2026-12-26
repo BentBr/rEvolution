@@ -20,7 +20,8 @@ New experiment form there, and define the experiment for --headless.
   --seed <SEED>      up to 10 letters and digits (default 0000000001); the same seed
                      replays the same evolution
   --habitat <NAME>   open-plain | the-mire | the-wall | chicane | the-island | the-maze |
-                     tar-fields | the-gauntlet | the-labyrinth (default the-wall)
+                     tar-fields | the-gauntlet | the-labyrinth |
+                     the-warren | the-catacombs (default the-wall)
   --loci <N>         motor genes per Evoly, 1-100: the degrees of freedom (default 4)
   --lifespan <SECS>  length of one generation in seconds (default 20)
   --capacity <N>     carrying capacity: the largest population (default 100)

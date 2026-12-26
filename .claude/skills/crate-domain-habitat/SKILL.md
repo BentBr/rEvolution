@@ -62,11 +62,20 @@ Concept: `docs/concept/04-generation.md`.
 
 ## Levels and the built-in habitats
 
-`crates/domain_habitat/src/presets.rs`: `HabitatId` has nine variants (Open Plain, The Mire,
-The Wall, Chicane, The Island, The Maze, Tar Fields, The Gauntlet, The Labyrinth - the last
-two are the habitat before them with one more obstacle at the refuge, proven only with
+`crates/domain_habitat/src/presets.rs`: `HabitatId` has eleven variants (Open Plain, The Mire,
+The Wall, Chicane, The Island, The Maze, Tar Fields, The Gauntlet, The Labyrinth, The Warren,
+The Catacombs - the Gauntlet and the Labyrinth are the habitat before them with one more obstacle at the refuge, proven only with
 founders that know that habitat: `crates/domain_experiment/tests/evolution.rs`) and `HabitatId::level()` files each
-under a `Level` (Easy to Ultra; `Level::below()`). A level opens when a habitat of the level
+under a `Level` (Easy to Deadly, seven; `Level::below()`).
+
+`crates/domain_habitat/src/corridor.rs`: the corridor maze. `corridor(&[Turn])` builds a
+narrow way east crossed by up to five walls (`Turn { gap, shelf }`: the gap alternates
+south, north; a shelf of at least `Turn::THINNEST` makes a dead end). The Warren (three
+walls, Ultra) and the Catacombs (four, Deadly) are built from it. They are **not** adapted
+to by random founders or by Evolies of another built-in habitat: `lessons(walls)` is the
+row of training grounds that is known to work (a new wall first wide open, then narrower,
+then its dead end growing), proven in `crates/domain_experiment/tests/training.rs` with a
+fixed seed. Changing a number in `corridor.rs` changes those proofs: rerun them. A level opens when a habitat of the level
 below is mastered (`domain_opening`).
 
 - `HabitatId` is stored by position in saves, the career and the achievements: append new

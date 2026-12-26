@@ -50,7 +50,13 @@ fn an_achievement_is_stored_as_its_position_which_never_changes() {
         "a habitat achievement: its own position, then that of the habitat"
     );
     assert_eq!(position(AchievementId::Mastered(HabitatId::TarFields)), [23, 6], "the seventh");
-    assert_eq!(position(AchievementId::Ontogeny), [25], "the last one");
+    assert_eq!(position(AchievementId::Ontogeny), [25], "the last of the first 26");
+    assert_eq!(position(AchievementId::Extremophile), [26], "the last one");
+    assert_eq!(
+        position(AchievementId::Mastered(HabitatId::TheCatacombs)),
+        [23, 10],
+        "a habitat appended later: the same position, its own place among the habitats"
+    );
 }
 
 #[test]
