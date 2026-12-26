@@ -21,7 +21,7 @@ New experiment form there, and define the experiment for --headless.
                      replays the same evolution
   --habitat <NAME>   open-plain | the-mire | the-wall | chicane | the-island | the-maze |
                      tar-fields | the-gauntlet | the-labyrinth |
-                     the-warren | the-catacombs (default the-wall)
+                     the-warren | the-catacombs | the-minotaur (default the-wall)
   --loci <N>         motor genes per Evoly, 1-100: the degrees of freedom (default 4)
   --lifespan <SECS>  length of one generation in seconds (default 20)
   --capacity <N>     carrying capacity: the largest population (default 100)
@@ -476,6 +476,10 @@ mod tests {
         assert!(parse_str(&["--from"]).is_err(), "--from needs a file");
         for flag in ["--from", "--mutation", "--unlocked", "the-island", "tar-fields"] {
             assert!(USAGE.contains(flag), "the help names {flag}");
+        }
+        // Bug: The Minotaur could be asked for and was not in the help.
+        for habitat in HabitatId::ALL {
+            assert!(USAGE.contains(habitat.slug()), "the help names {}", habitat.slug());
         }
     }
 
