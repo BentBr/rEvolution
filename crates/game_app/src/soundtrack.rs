@@ -1,7 +1,7 @@
 //! Which music plays where, which sound answers what the player does, and how loud.
 //! Pure: `plugins/music.rs` only carries it out.
 
-use infra_persistence::{Level, Settings};
+use infra_persistence::{Settings, Volume};
 
 use crate::shell::{Screen, UiAction};
 
@@ -129,7 +129,7 @@ pub(crate) const fn cue(action: UiAction) -> Option<Cue> {
     }
 }
 
-fn share(level: Level) -> f32 {
+fn share(level: Volume) -> f32 {
     if level.muted { 0.0 } else { f32::from(level.percent.min(100)) / 100.0 }
 }
 
@@ -188,13 +188,13 @@ mod tests {
     fn music_is_as_loud_as_both_levels_allow() {
         let standard = Settings::default();
         assert!((loudness(&standard) - 0.48).abs() < 1e-6, "80 % of 60 %");
-        let silenced = Settings { music: Level { muted: true, ..standard.music }, ..standard };
+        let silenced = Settings { music: Volume { muted: true, ..standard.music }, ..standard };
         assert!(loudness(&silenced).abs() < f32::EPSILON, "music silenced");
-        let all_off = Settings { overall: Level { percent: 0, muted: false }, ..standard };
+        let all_off = Settings { overall: Volume { percent: 0, muted: false }, ..standard };
         assert!(loudness(&all_off).abs() < f32::EPSILON, "everything at nothing");
         let full = Settings {
-            overall: Level { percent: 100, muted: false },
-            music: Level { percent: 250, muted: false },
+            overall: Volume { percent: 100, muted: false },
+            music: Volume { percent: 250, muted: false },
             ..standard
         };
         assert!((loudness(&full) - 1.0).abs() < f32::EPSILON, "never louder than full");
@@ -251,7 +251,7 @@ mod tests {
     fn a_cue_is_as_loud_as_the_effects_level_allows_and_has_its_file() {
         let standard = Settings::default();
         assert!((cue_loudness(&standard) - 0.56).abs() < 1e-6, "80 % of 70 %");
-        let silenced = Settings { effects: Level { muted: true, ..standard.effects }, ..standard };
+        let silenced = Settings { effects: Volume { muted: true, ..standard.effects }, ..standard };
         assert!(cue_loudness(&silenced).abs() < f32::EPSILON, "effects silenced");
         assert!(loudness(&silenced) > 0.0, "the music is not");
         let assets = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets");

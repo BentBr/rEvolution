@@ -2,7 +2,7 @@
 //! their controls change.
 
 use domain_i18n::Msg;
-use infra_persistence::{DisplayMode, Level, RESOLUTIONS, Settings, UI_SCALE_MAX, UI_SCALE_MIN};
+use infra_persistence::{DisplayMode, RESOLUTIONS, Settings, UI_SCALE_MAX, UI_SCALE_MIN, Volume};
 
 use super::panel::Row;
 use super::{Effect, Screen, Shell, UiAction};
@@ -62,7 +62,7 @@ impl Dial {
 }
 
 /// The sound level behind a dial; the interface scale has none.
-const fn level(settings: &Settings, dial: Dial) -> Option<Level> {
+const fn level(settings: &Settings, dial: Dial) -> Option<Volume> {
     match dial {
         Dial::Scale => None,
         Dial::Overall => Some(settings.overall),
@@ -76,7 +76,7 @@ pub(crate) fn value(settings: &Settings, dial: Dial) -> u8 {
     level(settings, dial).map_or(settings.ui_scale, |level| level.percent)
 }
 
-fn with_level(settings: Settings, dial: Dial, change: impl Fn(Level) -> Level) -> Settings {
+fn with_level(settings: Settings, dial: Dial, change: impl Fn(Volume) -> Volume) -> Settings {
     match dial {
         Dial::Scale => settings,
         Dial::Overall => Settings { overall: change(settings.overall), ..settings },
@@ -98,10 +98,10 @@ pub(crate) fn changed(settings: Settings, action: UiAction) -> Option<Settings> 
             UiAction::Dial(Dial::Scale, percent) => Settings { ui_scale: percent, ..settings },
             // Moving a level makes it heard again.
             UiAction::Dial(dial, percent) => {
-                with_level(settings, dial, |_| Level { percent, muted: false })
+                with_level(settings, dial, |_| Volume { percent, muted: false })
             }
             UiAction::Mute(dial) => {
-                with_level(settings, dial, |level| Level { muted: !level.muted, ..level })
+                with_level(settings, dial, |level| Volume { muted: !level.muted, ..level })
             }
             UiAction::OpenEverything => {
                 Settings { everything_open: !settings.everything_open, ..settings }
@@ -259,13 +259,13 @@ mod tests {
     fn a_level_can_be_silenced_and_moving_it_makes_it_heard_again() {
         let mut shell = shell();
         shell.apply(UiAction::Mute(Dial::Music));
-        assert_eq!(shell.settings.music, Level { percent: 60, muted: true }, "the level is kept");
+        assert_eq!(shell.settings.music, Volume { percent: 60, muted: true }, "the level is kept");
         assert!(!shell.settings.overall.muted, "the others are untouched");
         shell.apply(UiAction::Mute(Dial::Music));
         assert!(!shell.settings.music.muted, "pressed again: heard again");
         shell.apply(UiAction::Mute(Dial::Effects));
         shell.apply(UiAction::Dial(Dial::Effects, 35));
-        assert_eq!(shell.settings.effects, Level { percent: 35, muted: false }, "moved: heard");
+        assert_eq!(shell.settings.effects, Volume { percent: 35, muted: false }, "moved: heard");
         assert_eq!(shell.apply(UiAction::Mute(Dial::Scale)), Vec::new(), "a scale has no sound");
     }
 

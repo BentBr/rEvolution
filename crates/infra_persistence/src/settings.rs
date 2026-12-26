@@ -30,13 +30,13 @@ pub enum DisplayMode {
 
 /// How loud something is, and whether it is silenced without losing that level.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Level {
+pub struct Volume {
     /// 0 to 100.
     pub percent: u8,
     pub muted: bool,
 }
 
-impl Level {
+impl Volume {
     const fn of(percent: u8) -> Self {
         Self { percent, muted: false }
     }
@@ -58,9 +58,9 @@ pub struct Settings {
     pub resolution: (u32, u32),
     /// The size of texts, buttons and panels, in percent of what fits the window.
     pub ui_scale: u8,
-    pub overall: Level,
-    pub music: Level,
-    pub effects: Level,
+    pub overall: Volume,
+    pub music: Volume,
+    pub effects: Volume,
     /// The player does not want the game to open step by step: everything is there.
     pub everything_open: bool,
 }
@@ -72,9 +72,9 @@ impl Default for Settings {
             display: DisplayMode::default(),
             resolution: DEFAULT_RESOLUTION,
             ui_scale: 100,
-            overall: Level::of(80),
-            music: Level::of(60),
-            effects: Level::of(70),
+            overall: Volume::of(80),
+            music: Volume::of(60),
+            effects: Volume::of(70),
             everything_open: false,
         }
     }
@@ -121,7 +121,7 @@ mod tests {
         let wild = Settings {
             resolution: (1, 1),
             ui_scale: 0,
-            overall: Level { percent: 250, muted: true },
+            overall: Volume { percent: 250, muted: true },
             ..Settings::default()
         };
         let checked = wild.checked();
@@ -137,7 +137,7 @@ mod tests {
             assert_eq!(kept.resolution, edge, "{edge:?} is the edge of what is allowed");
         }
         assert_eq!(checked.ui_scale, UI_SCALE_MIN, "never smaller than the smallest scale");
-        assert_eq!(checked.overall, Level { percent: 100, muted: true }, "never above 100");
+        assert_eq!(checked.overall, Volume { percent: 100, muted: true }, "never above 100");
         let huge = Settings { ui_scale: 255, ..Settings::default() }.checked();
         assert_eq!(huge.ui_scale, UI_SCALE_MAX, "never larger than the largest scale");
     }

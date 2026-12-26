@@ -32,7 +32,7 @@ pub use library::{Library, SavedHabitat, Unlocked, file_stem};
 pub use seal::digest;
 use serde::{Deserialize, Serialize};
 pub use settings::{
-    DisplayMode, Level, RESOLUTIONS, Settings, UI_SCALE_MAX, UI_SCALE_MIN, WINDOW_MAX, WINDOW_MIN,
+    DisplayMode, RESOLUTIONS, Settings, UI_SCALE_MAX, UI_SCALE_MIN, Volume, WINDOW_MAX, WINDOW_MIN,
 };
 use thiserror::Error;
 

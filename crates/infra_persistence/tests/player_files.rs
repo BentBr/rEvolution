@@ -10,7 +10,7 @@ use domain_experiment::ExperimentConfig;
 use domain_habitat::HabitatId;
 use domain_i18n::{DateTime, Locale};
 use infra_persistence::{
-    Career, DisplayMode, Level, Library, PersistenceError, Settings, UI_SCALE_MIN, Unlocked,
+    Career, DisplayMode, Library, PersistenceError, Settings, UI_SCALE_MIN, Unlocked, Volume,
     fingerprint as fingerprint_of,
 };
 
@@ -102,7 +102,7 @@ fn settings_default_until_saved() {
         display: DisplayMode::Borderless,
         resolution: (1920, 1080),
         ui_scale: 115,
-        music: Level { percent: 35, muted: true },
+        music: Volume { percent: 35, muted: true },
         everything_open: true,
         ..Settings::default()
     };
