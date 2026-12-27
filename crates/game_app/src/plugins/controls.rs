@@ -12,10 +12,11 @@ use bevy::ui::{CalculatedClip, ComputedNode, UiGlobalTransform};
 use bevy::window::PrimaryWindow;
 use domain_i18n::Locale;
 
+pub(crate) use super::field::entry;
 use super::hit;
 use super::menu::{Clickable, Pending};
-use super::theme::{EVOLY, EVOLY_BRIGHT, HULL, INK, Icon, KeepFont, LIFT, MIST, SHELL};
-use super::widgets::{Kit, Shape, Tone, button, icon, icon_button, line, look, rounded, words};
+use super::theme::{EVOLY, HULL, INK, Icon, KeepFont, LIFT, MIST, SHELL};
+use super::widgets::{Kit, Shape, Tone, button, icon_button, line, rounded, words};
 use crate::shell::{Dial, Shell, UiAction};
 
 /// The width of a settings line, of its label and of a slider's track.
@@ -37,41 +38,6 @@ fn labelled(parent: &mut ChildSpawnerCommands, kit: &Kit, label: &str) {
     parent.spawn(node).with_children(|node| {
         node.spawn(words(label, kit.fonts.text(16.0), SHELL));
     });
-}
-
-/// A box to type or paste into, under its name. While nothing is typed it says what
-/// it is for; a click starts the typing.
-pub(crate) fn entry(
-    parent: &mut ChildSpawnerCommands,
-    kit: &Kit,
-    (label, value): (&str, &str),
-    action: UiAction,
-    typing: bool,
-) {
-    parent.spawn(line(6.0)).with_children(|name| {
-        if let Some(picture) = look(action).0 {
-            name.spawn(icon(kit, picture, 18.0, MIST));
-        }
-        name.spawn(words(label, kit.fonts.strong(14.0), SHELL));
-    });
-    let rest = if typing { LIFT } else { HULL };
-    let node = Node {
-        width: Val::Percent(100.0),
-        min_height: Val::Px(40.0),
-        padding: UiRect::axes(Val::Px(12.0), Val::Px(8.0)),
-        border_radius: rounded(9.0),
-        ..line(2.0)
-    };
-    parent.spawn((Clickable::new(action, rest, LIFT), node, BackgroundColor(rest))).with_children(
-        |inside| {
-            let ink = if typing { SHELL } else { MIST };
-            inside.spawn(words(value, kit.fonts.text(14.0), ink));
-            if typing {
-                let caret = Node { width: Val::Px(2.0), height: Val::Px(18.0), ..default() };
-                inside.spawn((caret, BackgroundColor(EVOLY)));
-            }
-        },
-    );
 }
 
 /// Names and what they stand at, to read: two beside each other in a line.
@@ -105,7 +71,7 @@ fn language(
     action: UiAction,
     (chosen, width): (bool, Val),
 ) {
-    let (rest, hover, ink) = if chosen { (EVOLY, EVOLY_BRIGHT, INK) } else { (HULL, LIFT, SHELL) };
+    let (rest, hover, ink) = if chosen { (SHELL, SHELL, INK) } else { (HULL, LIFT, SHELL) };
     let node = Node {
         width,
         height: Val::Px(40.0),
@@ -179,11 +145,8 @@ pub(crate) fn choice(
             Node { padding: UiRect::all(Val::Px(3.0)), border_radius: rounded(11.0), ..line(3.0) };
         row.spawn((well, BackgroundColor(HULL))).with_children(|well| {
             for (index, (name, action)) in options.iter().enumerate() {
-                let (rest, hover, ink) = if chosen == Some(index) {
-                    (EVOLY, EVOLY_BRIGHT, INK)
-                } else {
-                    (HULL, LIFT, SHELL)
-                };
+                let (rest, hover, ink) =
+                    if chosen == Some(index) { (SHELL, SHELL, INK) } else { (HULL, LIFT, SHELL) };
                 let node = Node {
                     height: Val::Px(36.0),
                     padding: UiRect::horizontal(Val::Px(14.0)),

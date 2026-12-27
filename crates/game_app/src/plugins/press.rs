@@ -17,7 +17,7 @@ use super::menu::Pending;
 use super::music::Cues;
 use super::playback::{after_keys, answers_at, speed_for};
 use super::pointer::Pointer;
-use super::theme::EVOLY;
+use super::theme::SHELL;
 use crate::lab::{Lab, Playback};
 use crate::shell::{Screen, Shell, UiAction};
 use crate::soundtrack::Cue;
@@ -160,7 +160,8 @@ pub(crate) fn press(
         if background.0 != wanted {
             background.0 = wanted;
         }
-        let frame = if lit(button.control, *playback) { EVOLY } else { wanted };
+        // What is chosen is framed in shell: amber is for what the screen is for.
+        let frame = if lit(button.control, *playback) { SHELL } else { wanted };
         if border.top != frame {
             *border = BorderColor::all(frame);
         }

@@ -72,9 +72,9 @@ fn control(
                 inside.spawn(icon(kit, picture, 16.0, SHELL));
             }
             if let Some(slot) = caption {
-                inside.spawn(text(slot, kit.fonts.display(14.0), SHELL));
+                inside.spawn(text(slot, kit.fonts.display(15.0), SHELL));
             } else if !fixed.is_empty() {
-                inside.spawn(words(fixed, kit.fonts.display(14.0), SHELL));
+                inside.spawn(words(fixed, kit.fonts.display(15.0), SHELL));
             }
         },
     );
@@ -100,7 +100,7 @@ fn top_bar(commands: &mut Commands, kit: &Kit) {
         }
         counter.with_children(|lines| {
             lines.spawn(text(Slot::TileValue(index), kit.fonts.display(15.0), SHELL));
-            lines.spawn(text(Slot::TileLabel(index), kit.fonts.text(11.0), MIST));
+            lines.spawn(text(Slot::TileLabel(index), kit.fonts.text(15.0), MIST));
         });
     };
     commands
@@ -116,7 +116,7 @@ fn top_bar(commands: &mut Commands, kit: &Kit) {
                 ..default()
             };
             top.spawn((life, Explained(Target::Lifespan))).with_children(|life| {
-                life.spawn(text(Slot::Life, kit.fonts.strong(12.0), SHELL));
+                life.spawn(text(Slot::Life, kit.fonts.strong(15.0), SHELL));
                 let track = Node {
                     width: Val::Percent(100.0),
                     height: Val::Px(8.0),
@@ -224,7 +224,7 @@ fn fast_panel(commands: &mut Commands, kit: &Kit) {
 }
 
 pub(crate) fn setup(mut commands: Commands, fonts: Res<Fonts>, server: Res<AssetServer>) {
-    let kit = Kit { fonts: &fonts, server: &server, current: None };
+    let kit = Kit { fonts: &fonts, server: &server };
     top_bar(&mut commands, &kit);
     bottom_bar(&mut commands, &kit);
     fast_panel(&mut commands, &kit);

@@ -55,6 +55,16 @@ impl Editing {
 }
 
 impl Shell {
+    /// Whether key presses are text right now: for a name, or for a value of the form.
+    pub(crate) const fn is_typing(&self) -> bool {
+        self.names() || self.editing.is_some()
+    }
+
+    /// Whether a name is being asked for.
+    pub(super) const fn names(&self) -> bool {
+        matches!(self.screen, Screen::SaveDialog | Screen::HabitatNameDialog)
+    }
+
     /// Starts typing the value of `field`, if it is one that can be typed.
     pub(super) fn edit(&mut self, field: Field) {
         if self.forms() && self.form.is_typed(field) {
@@ -106,6 +116,10 @@ impl Shell {
             }
             UiAction::Describe => {
                 self.describing = self.screen == Screen::HabitatNameDialog;
+                Vec::new()
+            }
+            UiAction::NameIt => {
+                self.describing = false;
                 Vec::new()
             }
             UiAction::Reseed if self.screen == Screen::Setup => vec![Effect::NewSeed],
@@ -194,16 +208,22 @@ impl Shell {
     pub(super) fn name_dialog(&self, title: Msg) -> Vec<Row> {
         let mut rows = vec![
             Row::Title(self.label(title)),
-            Row::Text(Msg::NameLabel.with(self.locale, &[&self.name])),
+            Row::Entry {
+                label: self.label(Msg::NameLabel),
+                value: self.name.clone(),
+                edit: UiAction::NameIt,
+                typing: !self.describing,
+            },
             Row::Text(self.label(Msg::NameHint)),
         ];
         // A habitat can say in a sentence what it is about; a saved experiment cannot.
         if self.screen == Screen::HabitatNameDialog {
             let written = &self.creator.description;
-            let value = match (self.describing, written.is_empty()) {
-                (true, _) => format!("{written}_"),
-                (false, true) => self.label(Msg::DescriptionHint),
-                (false, false) => written.clone(),
+            // An empty box says what it is for, until it is typed into.
+            let value = if written.is_empty() && !self.describing {
+                self.label(Msg::DescriptionHint)
+            } else {
+                written.clone()
             };
             rows.push(Row::Entry {
                 label: self.label(Msg::DescriptionLabel),

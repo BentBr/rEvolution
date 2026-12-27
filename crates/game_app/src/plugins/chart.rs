@@ -35,9 +35,9 @@ pub(crate) fn chart_block(parent: &mut ChildSpawnerCommands, kit: &Kit, height: 
                     display: Display::None,
                     ..default()
                 });
-                caption.spawn(text(Slot::Caption, kit.fonts.text(12.0), MIST));
+                caption.spawn(text(Slot::Caption, kit.fonts.text(15.0), MIST));
             });
-            captions.spawn(text(Slot::Last, kit.fonts.strong(12.0), SHELL));
+            captions.spawn(text(Slot::Last, kit.fonts.strong(15.0), SHELL));
         });
         let chart = Node {
             height: Val::Px(height),

@@ -115,6 +115,8 @@ impl Shell {
             action: Some(UiAction::RefoundRandom),
             chosen: self.founded.is_none(),
             standing: None,
+            remove: None,
+            fresh: false,
         }));
         if self.saves.is_empty() {
             rows.push(Row::Text(self.label(Msg::FoundersNone)));
@@ -129,6 +131,8 @@ impl Shell {
                 action: Some(UiAction::RefoundFrom(index)),
                 chosen: self.founded.as_deref() == Some(save.name.as_str()),
                 standing: None,
+                remove: None,
+                fresh: false,
             })
         }));
         rows.push(self.back());

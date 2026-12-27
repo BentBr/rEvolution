@@ -7,6 +7,7 @@
 //! screen shows comes from [`Shell::panel`].
 
 mod action;
+mod arrival;
 mod awards;
 mod code;
 mod creator;
@@ -18,23 +19,29 @@ mod field;
 mod form;
 mod founders;
 mod habitats;
+mod history;
+mod leaving;
 mod moves;
 mod notice;
+mod overlay;
 mod overview;
 mod panel;
 mod prefs;
 mod retune;
 mod rows;
+mod shelf;
 mod steps;
 mod tour;
 mod typing;
+mod workbench;
 
 use std::path::PathBuf;
 
-pub(crate) use action::{Copied, Effect, Link, Screen, UiAction};
+pub(crate) use action::{Copied, Effect, Leaving, Link, Screen, UiAction};
+pub(crate) use arrival::Arrived;
 pub(crate) use awards::texts as achievement_texts;
 use bevy::prelude::Resource;
-pub(crate) use creator::{Creator, Tool};
+pub(crate) use creator::{Creator, Standing, Tool};
 use domain_experiment::{Change, ExperimentConfig};
 use domain_i18n::Locale;
 pub(crate) use extinct::ASK_FROM;
@@ -44,8 +51,10 @@ pub(crate) use form::SetupForm;
 pub(crate) use habitats::Carrier;
 use infra_persistence::{Career, SaveSummary, SavedHabitat, Settings, Unlocked};
 pub(crate) use notice::{Notice, flaw_text};
-pub(crate) use panel::{Access, Card, Layout, Panel, Picture, Row};
+pub(crate) use overlay::{Film, Outcome, Overlay, PICTURES};
+pub(crate) use panel::{Access, Aside, Card, Layout, Panel, Picture, Row};
 pub(crate) use prefs::Dial;
+pub(crate) use shelf::Doomed;
 pub(crate) use tour::{Callout, Target, Tour};
 pub(crate) use typing::Editing;
 
@@ -82,6 +91,18 @@ pub(crate) struct Shell {
     /// The name being typed in a name dialog.
     pub(crate) name: String,
     pub(crate) notice: Option<Notice>,
+    /// The habitat the player is asked about removing.
+    pub(crate) doomed: Option<Doomed>,
+    /// The habitat a dropped file has just brought, or the one it turned out to be:
+    /// its card is marked until the player does something.
+    pub(crate) arrived: Option<Arrived>,
+    /// What is to be said about a dropped habitat once the creator's question about
+    /// its unsaved drawing is answered.
+    pub(crate) waiting: Option<Notice>,
+    /// Where the player goes once the drawing that was sent to be saved is safe.
+    pub(crate) bound: Option<Leaving>,
+    /// What the store calls every habitat it brings to this player.
+    pub(crate) subscribed: Vec<u64>,
     pub(crate) creator: Creator,
     /// Achievements unlocked so far, over all experiments, with their moments.
     pub(crate) achievements: Unlocked,
@@ -131,6 +152,11 @@ impl Shell {
             saves: Vec::new(),
             name: String::new(),
             notice: None,
+            doomed: None,
+            arrived: None,
+            waiting: None,
+            bound: None,
+            subscribed: Vec::new(),
             creator: Creator::default(),
             achievements: Unlocked::new(),
             career: Career::default(),
@@ -157,19 +183,10 @@ impl Shell {
         Self { asked: Asked { seed: false, everything: true }, ..Self::new(locale, config) }
     }
 
-    /// Whether key presses are text right now: for a name, or for a value of the form.
-    pub(crate) const fn is_typing(&self) -> bool {
-        self.names() || self.editing.is_some()
-    }
-
-    /// Whether a name is being asked for.
-    const fn names(&self) -> bool {
-        matches!(self.screen, Screen::SaveDialog | Screen::HabitatNameDialog)
-    }
-
     /// Carries out `action` and says what else has to happen.
     pub(crate) fn apply(&mut self, action: UiAction) -> Vec<Effect> {
         self.notice = None;
+        self.arrived = None;
         // Whatever is done next, a value being typed is taken over first - or refused.
         let goes_on = matches!(
             action,
@@ -184,6 +201,7 @@ impl Shell {
             | UiAction::Edit(_)
             | UiAction::EditCode
             | UiAction::Describe
+            | UiAction::NameIt
             | UiAction::Reseed
             | UiAction::Toggle(_)
             | UiAction::Copy(_)
@@ -245,19 +263,22 @@ impl Shell {
             UiAction::OpenLink(link) => vec![Effect::OpenLink(link.address())],
             UiAction::Cancel => self.cancel(),
             UiAction::Confirm => self.confirm(),
-            UiAction::Tool(tool) => {
-                self.creator.tool = tool;
+            UiAction::Tool(_)
+            | UiAction::ClearDraft
+            | UiAction::Undo
+            | UiAction::Redo
+            | UiAction::Discard
+            | UiAction::SaveAnd
+            | UiAction::ShareHabitat => self.at_the_workbench(action),
+            UiAction::AskDelete(place) => {
+                self.ask_delete(place);
                 Vec::new()
             }
-            UiAction::ClearDraft => {
-                self.creator.clear();
+            UiAction::DeleteHabitat => self.delete(),
+            UiAction::CloseNotice => {
+                self.close_notice();
                 Vec::new()
             }
-            // What goes out is the habitat as it was saved, not the canvas.
-            UiAction::ShareHabitat => match (self.screen, &self.creator.name) {
-                (Screen::Creator, Some(name)) => vec![Effect::ShareHabitat(name.clone())],
-                _ => Vec::new(),
-            },
             UiAction::ResetAchievements => {
                 self.achievements.clear();
                 self.career = Career::default();
@@ -496,7 +517,7 @@ mod tests {
             Notice::LoadFailed(Fault::Missing),
             Notice::NameRequired,
             Notice::HabitatSaved("d".to_owned()),
-            Notice::HabitatShared("e".to_owned()),
+            Notice::HabitatShared("e".to_owned(), false),
             Notice::HabitatImported("f".to_owned()),
             Notice::HabitatKnown("g".to_owned()),
             Notice::HabitatPublishing("h".to_owned()),
@@ -530,6 +551,8 @@ mod tests {
             mastered: false,
             imported: false,
             item: None,
+            created: None,
+            updated: None,
         }
     }
 
@@ -612,7 +635,7 @@ mod tests {
     }
 
     #[test]
-    fn a_new_name_is_remembered_and_reset_forgets_it() {
+    fn a_new_name_is_remembered_and_reset_empties_the_drawing_only() {
         let mut shell = shell();
         shell.screen = Screen::Creator;
         shell.name = "left over from a saved experiment".to_owned();
@@ -620,9 +643,27 @@ mod tests {
         assert_eq!(shell.name, "", "a new habitat starts without a name");
         type_name(&mut shell, "Plain two");
         shell.apply(UiAction::Confirm);
+        assert_eq!(shell.creator.name, None, "not its name before it is saved under it");
+        let mut failed = shell.clone();
+        failed.habitat_saved(Notice::HabitatNotSaved("Plain two".to_owned(), Fault::Full));
+        assert_eq!(failed.creator.name, None, "a name that could not be saved is not its name");
+        assert!(
+            !failed
+                .panel()
+                .rows
+                .iter()
+                .any(|row| matches!(row, Row::Text(text) if text == "Saved")),
+            "and nothing calls it saved: {:?}",
+            failed.panel().rows
+        );
+        shell.habitat_saved(Notice::HabitatSaved("Plain two".to_owned()));
         assert_eq!(shell.creator.name.as_deref(), Some("Plain two"), "now it is being edited");
+        // Reset is a step of the drawing that can be taken back: what the habitat is
+        // called is not part of it.
         shell.apply(UiAction::ClearDraft);
-        assert_eq!(shell.creator.name, None, "reset starts a new habitat");
+        assert_eq!(shell.creator.name.as_deref(), Some("Plain two"), "reset keeps the name");
+        shell.apply(UiAction::LoadHabitat(0));
+        assert_eq!(shell.creator.name, None, "a built-in habitat starts a new one");
     }
 
     #[test]
@@ -737,13 +778,13 @@ mod tests {
         let entries = |shown: &Shell| {
             shown.panel().rows.iter().filter(|row| matches!(row, Row::Entry { .. })).count()
         };
-        assert_eq!(entries(&shell), 0, "and no box for one");
+        assert_eq!(entries(&shell), 1, "the name's field, and no box for a description");
         let described = described("South");
-        assert_eq!(entries(&described), 1, "a habitat has the box");
+        assert_eq!(entries(&described), 2, "a habitat has the box as well");
         assert!(
             described.panel().rows.contains(&Row::Entry {
                 label: "Description (optional)".to_owned(),
-                value: "South_".to_owned(),
+                value: "South".to_owned(),
                 edit: UiAction::Describe,
                 typing: true,
             }),
@@ -752,7 +793,7 @@ mod tests {
     }
 
     #[test]
-    fn a_saved_habitat_brings_its_description_and_a_blank_canvas_drops_it() {
+    fn a_saved_habitat_brings_its_description_and_a_built_in_one_has_none() {
         let mut shell = shell();
         shell.customs = vec![SavedHabitat {
             description: "Slow going".to_owned(),
@@ -773,6 +814,8 @@ mod tests {
         assert_eq!(shell.creator.description, "", "a built-in habitat has no text of the player");
         shell.creator.description = "x".to_owned();
         shell.apply(UiAction::ClearDraft);
-        assert_eq!(shell.creator.description, "", "nor has a blank canvas");
+        assert_eq!(shell.creator.description, "x", "reset empties the drawing, not the text");
+        shell.creator.clear();
+        assert_eq!(shell.creator.description, "", "a new habitat has none");
     }
 }

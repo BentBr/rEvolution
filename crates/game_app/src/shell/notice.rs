@@ -18,10 +18,34 @@ pub(crate) enum Notice {
     /// The name belongs to a built-in habitat.
     NameReserved,
     HabitatSaved(String),
-    /// This habitat lies in the folder for sharing, with its picture.
-    HabitatShared(String),
+    /// The habitat of this name could not be written, or not be put out for others.
+    HabitatNotSaved(String, Fault),
+    /// This habitat lies in the folder for sharing, with its picture - as it was last
+    /// saved: `true` when the drawing has changes since.
+    HabitatShared(String, bool),
     /// A habitat from a file is among the player's own now, under this name.
     HabitatImported(String),
+    /// A habitat from a file is among the player's own now as `name`: there was a
+    /// `wanted` already.
+    HabitatRenamed {
+        name: String,
+        wanted: String,
+    },
+    /// What was dropped on the window is no habitat file of the game.
+    HabitatNotOne,
+    /// A habitat file the game does not take: damaged or changed by hand - or, with a
+    /// fault, one it could not read.
+    HabitatUnusable(Option<Fault>),
+    /// The habitat of this name is removed.
+    HabitatDeleted(String),
+    /// It is removed, and the store no longer brings it.
+    HabitatUnsubscribed(String),
+    /// The store was asked to end the subscription to this habitat, and has not
+    /// answered yet: the habitat is still there.
+    HabitatParting(String),
+    /// It was not removed: the store did not end the subscription (no fault), or its
+    /// file could not be removed.
+    HabitatStillHere(String, Option<Fault>),
     /// The habitat of a file is one the player has already, under this name.
     HabitatKnown(String),
     /// The habitat of this name is on its way to the store.
@@ -84,11 +108,19 @@ impl Notice {
             | Self::SeedInvalid
             | Self::CodeInvalid
             | Self::HabitatRefused(_)
+            | Self::HabitatNotSaved(..)
+            | Self::HabitatNotOne
+            | Self::HabitatUnusable(_)
+            | Self::HabitatStillHere(..)
             | Self::CodeHabitat(_) => true,
             Self::Saved(..)
             | Self::HabitatSaved(_)
-            | Self::HabitatShared(_)
+            | Self::HabitatShared(..)
             | Self::HabitatImported(_)
+            | Self::HabitatRenamed { .. }
+            | Self::HabitatDeleted(_)
+            | Self::HabitatUnsubscribed(_)
+            | Self::HabitatParting(_)
             | Self::HabitatKnown(_)
             | Self::HabitatPublishing(_)
             | Self::HabitatPublished(_)
@@ -101,6 +133,8 @@ impl Notice {
         }
     }
 
+    /// What it says in one line. For what happens to a habitat this is the title of
+    /// the overlay (`shell/overlay.rs`).
     pub(crate) fn text(&self, locale: Locale) -> String {
         match self {
             Self::Saved(name, bytes) => Msg::Saved.with(locale, &[name, &size(*bytes, locale)]),
@@ -109,12 +143,23 @@ impl Notice {
             Self::NameRequired => Msg::NameRequired.text(locale).to_owned(),
             Self::NameReserved => Msg::NameReserved.text(locale).to_owned(),
             Self::HabitatSaved(name) => Msg::HabitatSaved.with(locale, &[name]),
-            Self::HabitatShared(name) => Msg::HabitatShared.with(locale, &[name]),
-            Self::HabitatImported(name) => Msg::HabitatImported.with(locale, &[name]),
+            Self::HabitatNotSaved(name, _) => Msg::HabitatNotSaved.with(locale, &[name]),
+            Self::HabitatShared(name, _) => Msg::HabitatSharedTitle.with(locale, &[name]),
+            Self::HabitatImported(name) | Self::HabitatRenamed { name, .. } => {
+                Msg::HabitatImported.with(locale, &[name])
+            }
+            Self::HabitatNotOne => Msg::HabitatNotOne.text(locale).to_owned(),
+            Self::HabitatUnusable(_) => Msg::HabitatUnusable.text(locale).to_owned(),
+            Self::HabitatDeleted(name) | Self::HabitatUnsubscribed(name) => {
+                Msg::HabitatDeleted.with(locale, &[name])
+            }
+            Self::HabitatParting(name) => Msg::HabitatParting.with(locale, &[name]),
+            Self::HabitatStillHere(name, _) => Msg::HabitatStillHere.with(locale, &[name]),
             Self::HabitatKnown(name) => Msg::HabitatKnown.with(locale, &[name]),
             Self::HabitatPublishing(name) => Msg::HabitatPublishing.with(locale, &[name]),
-            Self::HabitatPublished(name) => Msg::HabitatPublished.with(locale, &[name]),
-            Self::HabitatTermsOpen(name) => Msg::HabitatTermsOpen.with(locale, &[name]),
+            Self::HabitatPublished(name) | Self::HabitatTermsOpen(name) => {
+                Msg::HabitatPublished.with(locale, &[name])
+            }
             Self::HabitatRefused(name) => Msg::HabitatRefused.with(locale, &[name]),
             Self::HabitatRenewed(name) => Msg::HabitatRenewed.with(locale, &[name]),
             Self::Flaw(flaw) => flaw_text(*flaw).text(locale).to_owned(),

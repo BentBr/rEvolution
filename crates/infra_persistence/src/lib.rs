@@ -17,6 +17,7 @@ mod exchange;
 mod habitat_file;
 mod library;
 mod market;
+mod paths;
 mod preview;
 mod seal;
 mod settings;

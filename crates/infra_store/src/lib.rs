@@ -36,6 +36,9 @@ pub enum News {
     Published { name: String, item: u64, terms_open: bool },
     /// The store did not take the habitat of this name.
     Refused { name: String },
+    /// The player asked to be rid of `item`: with `done` the store no longer brings it,
+    /// without, it could not be reached or said no.
+    Unsubscribed { item: u64, done: bool },
 }
 
 /// A habitat of somebody else that the store has brought to this machine.
@@ -79,6 +82,19 @@ pub trait Storefront: Debug + Send + Sync {
     fn arrivals(&mut self) -> Vec<Arrival> {
         Vec::new()
     }
+
+    /// What the store calls every habitat the player has asked it for, whether it is
+    /// on this machine yet or not. Answers at once.
+    fn subscribed(&self) -> Vec<u64> {
+        Vec::new()
+    }
+
+    /// The player no longer wants `item` brought. The answer comes later, with
+    /// [`news`], as [`News::Unsubscribed`]: until it says `done`, nothing may be
+    /// deleted, or the store brings the habitat back.
+    ///
+    /// [`news`]: Storefront::news
+    fn unsubscribe(&mut self, _item: u64) {}
 }
 
 /// No store: the game was started on its own. Whatever it is told, nothing happens.
@@ -119,6 +135,9 @@ mod tests {
         });
         assert_eq!(store.news(), [], "an offer to nobody has no answer");
         assert_eq!(store.arrivals(), [], "and nothing arrives");
+        assert_eq!(store.subscribed(), [], "nothing is asked for");
+        store.unsubscribe(7);
+        assert_eq!(store.news(), [], "and nobody answers a goodbye either");
     }
 
     #[test]

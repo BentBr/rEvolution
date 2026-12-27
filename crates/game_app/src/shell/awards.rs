@@ -117,6 +117,8 @@ impl Shell {
                 action: None,
                 chosen: false,
                 standing: None,
+                remove: None,
+                fresh: false,
             })
         }
     }

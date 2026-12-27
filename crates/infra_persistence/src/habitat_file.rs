@@ -1,8 +1,11 @@
 //! The file of a custom habitat: what the game uses of it, who wrote it, and a seal.
 
+use std::fs;
+use std::io::{Error, ErrorKind};
 use std::path::{Path, PathBuf};
 
 use domain_habitat::Habitat;
+use domain_i18n::DateTime;
 use serde::{Deserialize, Serialize};
 
 use crate::library::{HABITATS, JSON, files, has_extension};
@@ -36,7 +39,16 @@ pub(crate) struct HabitatFile {
     /// seal: it says nothing about the habitat.
     #[serde(default)]
     item: Option<u64>,
+    /// When it came to be among the player's habitats, and when it was last saved or
+    /// renewed. Not under the seal either.
+    #[serde(default)]
+    created: Option<DateTime>,
+    #[serde(default)]
+    updated: Option<DateTime>,
 }
+
+/// When a habitat came to be among the player's habitats, and when it last changed.
+pub(crate) type Dates = (Option<DateTime>, Option<DateTime>);
 
 /// The longest name and description a habitat carries, in characters, and the most
 /// pieces of one kind. The creator makes nothing larger.
@@ -61,6 +73,8 @@ impl HabitatFile {
             mastered,
             imported,
             item: None,
+            created: None,
+            updated: None,
         };
         file.seal = Some(file.checksum());
         file
@@ -69,6 +83,13 @@ impl HabitatFile {
     /// The same file, known to the store as `item`.
     pub(crate) const fn at_the_store(mut self, item: Option<u64>) -> Self {
         self.item = item;
+        self
+    }
+
+    /// The same file with these dates: (created, updated).
+    pub(crate) const fn dated(mut self, (created, updated): Dates) -> Self {
+        self.created = created;
+        self.updated = updated;
         self
     }
 
@@ -123,6 +144,8 @@ impl HabitatFile {
             mastered: self.mastered,
             imported: self.imported,
             item: self.item,
+            created: self.created,
+            updated: self.updated,
         })
     }
 }
@@ -152,7 +175,12 @@ impl Library {
             .filter(|before| !before.imported || was.is_some())
             .and_then(|before| before.item);
         let kept = was.map_or((false, false), |was| (was.mastered, was.imported));
-        let file = HabitatFile::sealed(name, description, habitat, kept).at_the_store(item);
+        // Created once, where it is new; updated with every save that knows the time.
+        let created = before.as_ref().and_then(|before| before.created).or_else(|| self.now());
+        let updated = self.now().or_else(|| before.as_ref().and_then(|before| before.updated));
+        let file = HabitatFile::sealed(name, description, habitat, kept)
+            .at_the_store(item)
+            .dated((created, updated));
         write_json(&path, &file)?;
         Ok(path)
     }
@@ -176,8 +204,32 @@ impl Library {
         }
         let noted = (true, saved.imported);
         let file = HabitatFile::sealed(&saved.name, &saved.description, habitat, noted);
-        write_json(&path, &file.at_the_store(saved.item))?;
+        write_json(&path, &file.at_the_store(saved.item).dated((saved.created, saved.updated)))?;
         Ok(true)
+    }
+
+    /// Removes the habitat of this name for good. Saved experiments that ran in it
+    /// hold their own copy and keep working.
+    ///
+    /// # Errors
+    /// [`PersistenceError::Io`] if there is no habitat of this name or its file cannot
+    /// be removed.
+    pub fn delete_habitat(&self, name: &str) -> Result<(), PersistenceError> {
+        // The file the habitat was read from, whatever it is called: a file put
+        // there by hand need not have the name the game would give it.
+        let stored = files(&self.root().join(HABITATS), |path| has_extension(path, JSON))?;
+        let holds = |path: &PathBuf| {
+            read_json::<HabitatFile>(path, HABITAT_FORMAT)
+                .ok()
+                .flatten()
+                .and_then(HabitatFile::opened)
+                .is_some_and(|saved| saved.name == name)
+        };
+        let Some(file) = stored.into_iter().find(holds) else {
+            return Err(PersistenceError::Io(Error::from(ErrorKind::NotFound)));
+        };
+        fs::remove_file(file)?;
+        Ok(())
     }
 
     /// Every readable custom habitat that still passes validation, sorted by file name.

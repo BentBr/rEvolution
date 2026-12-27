@@ -27,7 +27,7 @@ the author.
 | Ground, nursery, refuge, barrier, impediment and tar pit | `assets/habitat` | Claude Design (Anthropic), made for rEvolution | part of rEvolution |
 | Icons | `assets/icons` | Claude Design (Anthropic), made for rEvolution | part of rEvolution |
 | Levels of the habitats | `assets/levels` | Claude Design (Anthropic), made for rEvolution | part of rEvolution |
-| Frame and pointer of the callout | `assets/ui` | Claude Design (Anthropic), made for rEvolution | part of rEvolution |
+| Frame and pointer of the callout, films of the overlay, frame of a dropped file | `assets/ui` | Claude Design (Anthropic), made for rEvolution | part of rEvolution |
 | Wordmark | `assets/logo` | Claude Design (Anthropic), made for rEvolution | part of rEvolution |
 | Flags of the languages (simplified: Spain without its arms, Portugal with a plain emblem) | `assets/flags` | Drawn with Claude Code (Anthropic) for rEvolution; the flags themselves are in the public domain | part of rEvolution |
 | Window icon | `assets/icon` | Claude Design (Anthropic), made for rEvolution | part of rEvolution |

@@ -121,6 +121,18 @@ impl Storefront for Steam {
         news
     }
 
+    fn subscribed(&self) -> Vec<u64> {
+        self.client.ugc().subscribed_items(false).into_iter().map(|item| item.0).collect()
+    }
+
+    fn unsubscribe(&mut self, item: u64) {
+        let inbox = Arc::clone(&self.inbox);
+        self.client.ugc().unsubscribe_item(PublishedFileId(item), move |result| {
+            let news = News::Unsubscribed { item, done: result.is_ok() };
+            post(&inbox, Answer::Settled(news));
+        });
+    }
+
     fn arrivals(&mut self) -> Vec<Arrival> {
         let workshop = self.client.ugc();
         workshop

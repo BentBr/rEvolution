@@ -152,7 +152,7 @@ One callout explains one step. It never appears twice for the same step.
 - **First setup:** one habitat, large, and "Start experiment". No settings panel.
 - **First experiment:** no sidebar with genes yet. A narrow panel names the goal and the
   result of the last generation. Speeds 1x, 3x, 5x.
-- **Habitat picker:** a card per habitat (twelve built-in ones) and a panel for the chosen one. *Mastered*: medal and word
+- **Habitat picker:** a card per habitat and a panel for the chosen one; the player's own habitats come first, newest first, then the twelve built-in ones, as on the creator's load screen. *Mastered*: medal and word
   in `kelp`. *Open*: picture and word. *Locked*: padlock instead of the map, level and name
   stay visible, and the panel says what opens it.
 - **Paused:** the menu on the left; on the right "From the next generation on" with "Change
@@ -212,7 +212,8 @@ unused picture makes the game file larger.
 | the first three columns of `states.png`, `assets/evoly/effects` | exhausted, dazed, attacking, tar (section 1) |
 | `assets/editor/outline_draw.png`, `outline_move.png`, `outline_erase.png` | the outline around a piece in the creator, one per tool |
 
-**Waiting for something not built:** the badges `red_in_tooth_and_claw` and `panspermia`.
+**Waiting for something not built:** the badge `red_in_tooth_and_claw`. `panspermia` and
+`invasive_species` are shown only in a build with the feature `steam`.
 
 **Taken out on 27 December 2026.** Their sources are still in `docs/design/svg`, so any of them
 can be exported again (128 px cells: twice the size of the drawing; icons: four times).

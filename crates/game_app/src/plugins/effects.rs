@@ -1,28 +1,31 @@
 //! Carries out what the shell asked for: start, load, save, settings, quit.
 
-#![expect(
-    clippy::needless_pass_by_value,
-    reason = "Bevy system parameters (Res, Query, ...) are taken by value by design"
-)]
-
 use bevy::prelude::*;
-use bevy::window::FileDragAndDrop;
 use infra_persistence::{Library, Settings};
+use infra_store::Storefront;
 
 use super::awards::Shop;
+use super::market::Parting;
 use super::menu::Pending;
 use super::stage::palette;
 use crate::lab::{Lab, Playback};
 use crate::session::{
-    found_lab, import_habitat, load_lab, refound_lab, resettle_lab, save_habitat, save_lab,
+    delete_habitat, found_lab, load_lab, refound_lab, resettle_lab, save_habitat, save_lab,
     share_habitat, stirred,
 };
-use crate::shell::{Effect, Fault, Notice, Screen, Shell};
-use crate::trade::offer_habitat;
+use crate::shell::{Effect, Fault, Notice, Screen, Shell, Standing};
+use crate::trade::{Farewell, offer_habitat, part};
 
 /// The folder saves, habitats and settings live in.
 #[derive(Debug, Resource)]
 pub(crate) struct Store(pub(crate) Library);
+
+impl Store {
+    /// The library as of this moment: a habitat it writes carries today's date.
+    pub(crate) fn today(&self) -> Library {
+        self.0.dated(super::awards::now())
+    }
+}
 
 /// Reaches into the running experiment: other founders, other settings, another
 /// habitat. Says what went wrong, if something did - then nothing has changed.
@@ -54,7 +57,7 @@ pub(crate) fn perform(
     mut commands: Commands,
     mut pending: ResMut<Pending>,
     mut shell: ResMut<Shell>,
-    (store, mut shop): (Res<Store>, ResMut<Shop>),
+    (store, mut shop, mut parting): (Res<Store>, ResMut<Shop>, ResMut<Parting>),
     mut lab: Option<ResMut<Lab>>,
     mut exit: MessageWriter<AppExit>,
     mut labs_started: Local<u32>,
@@ -112,15 +115,12 @@ pub(crate) fn perform(
                     shell.notice = Some(save_lab(&store.0, &name, lab));
                 }
             }
-            Effect::SaveHabitat { name, description, habitat } => {
-                shell.notice = Some(save_habitat(&store.0, &name, &description, &habitat));
-                // Read again at once: a habitat of one's own is an achievement.
-                shell.customs = store.0.habitats().unwrap_or_default();
+            Effect::SaveHabitat { .. }
+            | Effect::ShareHabitat(_)
+            | Effect::DeleteHabitat(_)
+            | Effect::Unsubscribe { .. } => {
+                habitats(effect, &mut shell, &store, shop.0.as_mut(), &mut parting.0);
             }
-            Effect::ShareHabitat(name) if shell.at_a_store() => {
-                shell.notice = Some(offer_habitat(&store.0, shop.0.as_mut(), &name, &palette()));
-            }
-            Effect::ShareHabitat(name) => share(&mut shell, &store.0, &name),
             Effect::SaveSettings => {
                 if let Err(error) =
                     store.0.save_settings(Settings { locale: shell.locale, ..shell.settings })
@@ -163,6 +163,44 @@ pub(crate) fn perform(
     }
 }
 
+/// What is done with a habitat of the player's own: saved, put out for others, removed.
+fn habitats(
+    effect: Effect,
+    shell: &mut Shell,
+    store: &Store,
+    shop: &mut dyn Storefront,
+    parting: &mut Vec<Farewell>,
+) {
+    match effect {
+        Effect::SaveHabitat { name, description, habitat } => {
+            shell.habitat_saved(save_habitat(&store.today(), &name, &description, &habitat));
+        }
+        Effect::ShareHabitat(name) if shell.at_a_store() => {
+            shell.notice = Some(offer_habitat(&store.0, shop, &name, &palette()));
+        }
+        Effect::ShareHabitat(name) => share(shell, &store.0, &name),
+        Effect::DeleteHabitat(name) => {
+            shell.habitat_gone(delete_habitat(&store.0, &name, false));
+        }
+        // Without the store nobody can end a subscription: the habitat stays.
+        Effect::Unsubscribe { name, .. } if !shell.at_a_store() => {
+            shell.habitat_gone(Notice::HabitatStillHere(name, None));
+        }
+        Effect::Unsubscribe { name, item } => {
+            // Pressed again while the store has not answered: one request is enough.
+            if part(parting, item, name.clone()) {
+                shop.unsubscribe(item);
+            }
+            // Said until the store answers: the habitat is still on its list.
+            shell.notice = Some(Notice::HabitatParting(name));
+        }
+        _ => {}
+    }
+    // Read again at once: a habitat of one's own is an achievement, and one that is
+    // gone is no longer on any list.
+    shell.customs = store.0.habitats().unwrap_or_default();
+}
+
 /// A number nobody can foresee, for the seed of a new experiment: the clock, stirred.
 /// Only the seed comes from here; from the seed on everything is determined.
 fn entropy() -> u64 {
@@ -181,27 +219,12 @@ fn entropy() -> u64 {
 /// Puts a saved habitat out for others and shows the folder it lies in: from there
 /// the file goes wherever it should.
 fn share(shell: &mut Shell, library: &Library, name: &str) {
-    let (said, folder) = share_habitat(library, name, &palette());
+    let stale = shell.creator.standing() == Standing::Unsaved;
+    let (said, folder) = share_habitat(library, name, &palette(), stale);
     shell.notice = Some(said);
     if let Some(folder) = folder {
         let (program, before) = browser();
         let _shown = std::process::Command::new(program).args(before).arg(folder).spawn();
-    }
-}
-
-/// A file dropped on the window is a habitat of somebody else - where habitats are at
-/// home. Anywhere else it is not looked at.
-pub(crate) fn dropped(
-    mut drops: MessageReader<FileDragAndDrop>,
-    mut shell: ResMut<Shell>,
-    store: Res<Store>,
-) {
-    for dropped in drops.read() {
-        let FileDragAndDrop::DroppedFile { path_buf, .. } = dropped else { continue };
-        if shell.takes_files() {
-            shell.notice = Some(import_habitat(&store.0, path_buf));
-            shell.customs = store.0.habitats().unwrap_or_default();
-        }
     }
 }
 

@@ -44,7 +44,11 @@ const fn feature_behind(screen: Screen) -> Option<Feature> {
         Screen::HabitatPicker => Some(Feature::HabitatChoice),
         Screen::FoundersPicker | Screen::Refound => Some(Feature::FoundersFromSave),
         Screen::HabitatChange | Screen::Retune => Some(Feature::ChangeHabitat),
-        Screen::Creator | Screen::HabitatList | Screen::HabitatNameDialog => Some(Feature::Creator),
+        Screen::Creator
+        | Screen::HabitatList
+        | Screen::HabitatNameDialog
+        | Screen::Unsaved(_)
+        | Screen::DeleteHabitat => Some(Feature::Creator),
         _ => None,
     }
 }

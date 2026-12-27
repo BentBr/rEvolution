@@ -68,7 +68,7 @@ define headless runs:
 | `--unlocked` | in the window: everything is open for this start (the game otherwise opens step by step) | off |
 | `--locale <code>` | `en`, `de`, `fr`, `es`, `it`, `pt`, `nl`, `sv`, `pl` or `uk` | as chosen in the menu |
 | `--data-dir <dir>` | folder for saves, habitats, settings and achievements | see below |
-| `--start <screen>` | open on `menu`, `setup`, `picker`, `load`, `lab`, `creator`, `habitats`, `achievements`, `settings` or `credits`; `overview`, `retune`, `founders`: a page over a running experiment; `extinct`: the question after an extinction (needs a save) | `menu` |
+| `--start <screen>` | open on `menu`, `setup`, `picker`, `load`, `lab`, `creator`, `habitats`, `achievements`, `settings` or `credits`; `overview`, `retune`, `founders`: a page over a running experiment; `extinct`: the question after an extinction (needs a save); `unsaved`: the creator's question before unsaved changes are left | `menu` |
 | `--screenshot <file>` | render a few seconds, save a PNG of the window, exit | — |
 
 ```bash

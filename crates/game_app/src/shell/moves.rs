@@ -3,7 +3,8 @@
 
 use super::notice::is_reserved;
 use super::{
-    Effect, MAX_DESCRIPTION_LENGTH, MAX_NAME_LENGTH, Notice, Screen, SetupForm, Shell, UiAction,
+    Effect, Leaving, MAX_DESCRIPTION_LENGTH, MAX_NAME_LENGTH, Notice, Screen, SetupForm, Shell,
+    UiAction,
 };
 
 impl Shell {
@@ -13,6 +14,10 @@ impl Shell {
         }
         let leaving_lab = matches!(self.screen, Screen::Pause) && screen == Screen::MainMenu;
         self.languages_open = false;
+        if screen == Screen::HabitatList && self.unsaved() {
+            self.screen = Screen::Unsaved(Leaving::Load);
+            return Vec::new();
+        }
         let effects = match screen {
             Screen::MainMenu if leaving_lab => {
                 self.running = None;
@@ -65,6 +70,8 @@ impl Shell {
         }
         let back = match self.screen {
             Screen::MainMenu => return Vec::new(),
+            // A drawing that is not saved is asked about first.
+            Screen::Creator if self.unsaved() => Screen::Unsaved(Leaving::Back),
             Screen::Setup
             | Screen::Load
             | Screen::Creator
@@ -77,7 +84,18 @@ impl Shell {
             | Screen::Retune
             | Screen::Refound => Screen::Pause,
             Screen::Pause | Screen::ExperimentSettings | Screen::Extinct => Screen::Lab,
-            Screen::HabitatNameDialog | Screen::HabitatList => Screen::Creator,
+            Screen::HabitatNameDialog => {
+                self.creator.then = None;
+                self.waiting = None;
+                Screen::Creator
+            }
+            Screen::Unsaved(_) => {
+                self.waiting = None;
+                self.bound = None;
+                Screen::Creator
+            }
+            Screen::HabitatList => Screen::Creator,
+            Screen::DeleteHabitat => self.back_from_delete(),
             Screen::AchievementsReset => Screen::Achievements,
             Screen::HabitatPicker | Screen::FoundersPicker => Screen::Setup,
         };
@@ -113,9 +131,13 @@ impl Shell {
         match self.creator.draft.build() {
             Ok(habitat) => {
                 self.screen = Screen::Creator;
-                self.creator.name = Some(name.clone());
                 let description = self.creator.description.trim().to_owned();
-                vec![Effect::SaveHabitat { name, description, habitat }]
+                let mut effects = vec![Effect::SaveHabitat { name, description, habitat }];
+                // The name was asked for on the way somewhere: go on there.
+                if let Some(leaving) = self.creator.then.take() {
+                    effects.extend(self.leave_saving(leaving));
+                }
+                effects
             }
             Err(flaw) => {
                 self.notice = Some(Notice::Flaw(flaw));

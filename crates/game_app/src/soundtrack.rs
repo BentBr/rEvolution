@@ -64,6 +64,8 @@ pub(crate) const fn track(screen: Screen, mood: Option<Mood>) -> Track {
         Screen::Setup
         | Screen::Creator
         | Screen::HabitatNameDialog
+        | Screen::Unsaved(_)
+        | Screen::DeleteHabitat
         | Screen::HabitatList
         | Screen::HabitatPicker
         | Screen::FoundersPicker

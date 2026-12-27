@@ -66,6 +66,21 @@ pub(crate) const fn on_run(screen: Screen) -> bool {
 pub(crate) const fn insets(screen: Screen) -> Insets {
     if on_run(screen) {
         Insets { top: TOP, right: SIDE, bottom: BOTTOM, left: 0.0 }
+    } else if matches!(
+        screen,
+        Screen::Creator
+            | Screen::HabitatNameDialog
+            | Screen::HabitatList
+            | Screen::Unsaved(_)
+            | Screen::DeleteHabitat
+    ) {
+        // The creator, and what opens over it: the habitat must not jump behind a dialog.
+        Insets {
+            top: super::workbench::TOP,
+            right: 0.0,
+            bottom: super::workbench::BOTTOM,
+            left: super::workbench::RAIL,
+        }
     } else {
         Insets { top: 0.0, right: 0.0, bottom: 0.0, left: 0.0 }
     }
@@ -331,9 +346,26 @@ mod tests {
             assert!(around.top > 0.0 && around.right > 0.0 && around.bottom > 0.0, "{screen:?}");
             assert!(around.left.abs() < f32::EPSILON, "nothing on the west side: {screen:?}");
         }
-        for screen in [Screen::MainMenu, Screen::Setup, Screen::Creator, Screen::Achievements] {
+        for screen in [Screen::MainMenu, Screen::Setup, Screen::Achievements] {
             let around = insets(screen);
             assert!(around.top + around.right + around.bottom < f32::EPSILON, "{screen:?}");
+        }
+    }
+
+    #[test]
+    fn the_creator_leaves_the_habitat_the_room_between_its_three_panels() {
+        let asked = Screen::Unsaved(crate::shell::Leaving::Back);
+        for screen in [Screen::Creator, Screen::HabitatNameDialog, Screen::HabitatList, asked] {
+            let around = insets(screen);
+            assert!(
+                around.top > 0.0 && around.left > 0.0 && around.bottom > 0.0,
+                "bars above and below, tools on the west side: {screen:?}"
+            );
+            assert!(around.right.abs() < f32::EPSILON, "nothing on the east side: {screen:?}");
+            // At the designed size the habitat is 1056 x 594: as high as the room is.
+            let (wide, high) =
+                (1280.0 - around.left - around.right, 720.0 - around.top - around.bottom);
+            assert!((high - 594.0).abs() < 0.01 && wide >= 1056.0, "{wide} x {high}");
         }
     }
 }

@@ -78,7 +78,8 @@ fn a_habitat_from_elsewhere_gets_a_name_of_its_own_and_keeps_where_it_came_from(
     let folder = mine.share_habitat("Home", &PALETTE).expect("share");
 
     let taken = theirs.import_habitat(&folder.join("home.json")).expect("import");
-    assert_eq!(taken, Imported::Added("Home 2".to_owned()), "the file name was taken");
+    let renamed = Imported::Renamed { name: "Home 2".to_owned(), wanted: "Home".to_owned() };
+    assert_eq!(taken, renamed, "the file name was taken, and it says so");
     let got = theirs.habitats().expect("list");
     assert_eq!(got.len(), 2, "the player's own was not replaced");
     let foreign = got.iter().find(|saved| saved.name == "Home 2").expect("the new one");

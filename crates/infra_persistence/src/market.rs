@@ -76,7 +76,7 @@ impl Library {
         let saved = Self::stored(&path).ok_or_else(missing)?;
         let kept = (saved.mastered, saved.imported);
         let file = HabitatFile::sealed(&saved.name, &saved.description, &saved.habitat, kept);
-        write_json(&path, &file.at_the_store(Some(item)))
+        write_json(&path, &file.at_the_store(Some(item)).dated((saved.created, saved.updated)))
     }
 
     /// Takes in the habitat the store has put into `folder` as its `item`: the first

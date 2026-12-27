@@ -26,6 +26,54 @@ pub(crate) struct Pending(pub(crate) Vec<Effect>);
 #[derive(Debug, Component)]
 pub(crate) struct MenuRoot;
 
+/// Something drawn over the game that is no part of the menu and outlives it: the
+/// pointer does not reach through it either.
+#[derive(Debug, Component)]
+pub(crate) struct Solid;
+
+/// What the pointer does not reach through.
+type Opaque = Or<(With<MenuRoot>, With<Solid>)>;
+
+/// A button as the pointer meets it: what it does, where it is, its surface, and
+/// whether it lies on top of everything.
+type Button = (
+    &'static Clickable,
+    &'static ComputedNode,
+    &'static UiGlobalTransform,
+    Option<&'static CalculatedClip>,
+    &'static mut BackgroundColor,
+    Has<OnTop>,
+);
+
+/// Everything the pointer can be over, and what of it covers the buttons below.
+type Layers<'w, 's> = (
+    Query<'w, 's, (&'static ComputedNode, &'static UiGlobalTransform), Opaque>,
+    Query<'w, 's, (&'static ComputedNode, &'static UiGlobalTransform), With<Solid>>,
+);
+
+/// The area of a node, in pixels: of two things under the pointer the smaller one
+/// lies on the other.
+fn area(node: &ComputedNode) -> f32 {
+    let size = node.size();
+    size.x * size.y
+}
+
+/// A button that lies on something [`Solid`]: it is pressed there, where nothing below is.
+#[derive(Debug, Component)]
+pub(crate) struct OnTop;
+
+/// Whether a button under the pointer can be pressed: not through something solid
+/// that lies over it - the overlay, the shade of a dropped file.
+const fn reachable(covered: bool, on_top: bool) -> bool {
+    on_top || !covered
+}
+
+/// Whether a thing of area `candidate` under the pointer is hit before the best one
+/// so far: the button on a card before the card.
+fn lies_on(candidate: f32, best: Option<f32>) -> bool {
+    best.is_none_or(|best| candidate < best)
+}
+
 /// Something to click: what it does, and its surface at rest and under the pointer.
 #[derive(Debug, Component)]
 pub(crate) struct Clickable {
@@ -60,10 +108,7 @@ pub(crate) fn render(
         commands.entity(root).despawn();
     }
     if !panel.rows.is_empty() {
-        // In the creator the current tool is the one thing that is "alive now".
-        let current =
-            (shell.screen == Screen::Creator).then_some(UiAction::Tool(shell.creator.tool));
-        let kit = Kit { fonts: &fonts, server: &server, current };
+        let kit = Kit { fonts: &fonts, server: &server };
         screens::spawn(&mut commands, &kit, &panel);
     }
     *shown = Some(panel);
@@ -73,14 +118,8 @@ pub(crate) fn render(
 pub(crate) fn clicks(
     mouse: Res<ButtonInput<MouseButton>>,
     windows: Query<&Window, With<PrimaryWindow>>,
-    mut buttons: Query<(
-        &Clickable,
-        &ComputedNode,
-        &UiGlobalTransform,
-        Option<&CalculatedClip>,
-        &mut BackgroundColor,
-    )>,
-    roots: Query<(&ComputedNode, &UiGlobalTransform), With<MenuRoot>>,
+    mut buttons: Query<Button>,
+    (roots, covers): Layers,
     mut shell: ResMut<Shell>,
     mut pending: ResMut<Pending>,
     (mut pointer, mut cues): (ResMut<Pointer>, ResMut<Cues>),
@@ -91,20 +130,23 @@ pub(crate) fn clicks(
             cursor.is_some_and(|cursor| hit::under(node, transform, clip, cursor))
         };
     pointer.over_ui = roots.iter().any(|(node, transform)| under(node, transform, None));
-    let mut hit = None;
-    for (clickable, node, transform, clip, mut background) in &mut buttons {
-        // What a page has scrolled out of sight is not there to be clicked.
-        let over = under(node, transform, clip);
+    let mut hit: Option<(UiAction, f32)> = None;
+    let covered = covers.iter().any(|(node, transform)| under(node, transform, None));
+    for (clickable, node, transform, clip, mut background, on_top) in &mut buttons {
+        // What a page has scrolled out of sight is not there to be clicked, nor what
+        // lies under an overlay.
+        let over = under(node, transform, clip) && reachable(covered, on_top);
         let wanted = if over { clickable.hover } else { clickable.rest };
         if background.0 != wanted {
             background.0 = wanted;
         }
         // While a callout is told, its button is the only one.
-        if over && (shell.tour.is_none() || clickable.action == UiAction::CalloutNext) {
-            hit = Some(clickable.action);
+        let answers = shell.tour.is_none() || clickable.action == UiAction::CalloutNext;
+        if over && answers && lies_on(area(node), hit.map(|(_, size)| size)) {
+            hit = Some((clickable.action, area(node)));
         }
     }
-    if let Some(action) = hit
+    if let Some((action, _)) = hit
         && mouse.just_pressed(MouseButton::Left)
     {
         cues.answer(action);
@@ -134,6 +176,24 @@ fn key_actions(key: &Key, typing: bool, asks: bool) -> Vec<UiAction> {
         Key::Space if typing => vec![UiAction::Type(' ')],
         Key::Character(text) if typing => text.chars().map(UiAction::Type).collect(),
         _ => Vec::new(),
+    }
+}
+
+/// Enter where a habitat is about to be removed keeps it: the careful answer is the
+/// one under the hand.
+fn declines(key: &Key, screen: Screen) -> Option<UiAction> {
+    (*key == Key::Enter && screen == Screen::DeleteHabitat).then_some(UiAction::Cancel)
+}
+
+/// What a key pressed with Command or Control means in the creator: Z takes a step of
+/// the drawing back, Z with Shift or Y does it again.
+fn shortcut(key: &Key, shift: bool) -> Option<UiAction> {
+    match key {
+        Key::Character(text) if text.eq_ignore_ascii_case("z") => {
+            Some(if shift { UiAction::Redo } else { UiAction::Undo })
+        }
+        Key::Character(text) if text.eq_ignore_ascii_case("y") => Some(UiAction::Redo),
+        _ => None,
     }
 }
 
@@ -176,8 +236,11 @@ pub(crate) fn keys(
         } else if pastes(&event.logical_key, command, shell.is_typing()) {
             pasted(&clipboard())
         } else if command {
-            // A shortcut is not text.
-            Vec::new()
+            // A shortcut is not text. Only the creator has any, and it alone answers.
+            let shift = held.any_pressed([KeyCode::ShiftLeft, KeyCode::ShiftRight]);
+            shortcut(&event.logical_key, shift).into_iter().collect()
+        } else if let Some(kept) = declines(&event.logical_key, shell.screen) {
+            vec![kept]
         } else {
             key_actions(&event.logical_key, shell.is_typing(), asks)
         };
@@ -215,6 +278,17 @@ mod tests {
     }
 
     #[test]
+    fn command_z_takes_a_step_back_and_shift_or_y_does_it_again() {
+        let z = Key::Character("z".into());
+        assert_eq!(shortcut(&z, false), Some(UiAction::Undo), "Command or Control with Z");
+        assert_eq!(shortcut(&z, true), Some(UiAction::Redo), "with Shift as well");
+        assert_eq!(shortcut(&Key::Character("Z".into()), true), Some(UiAction::Redo), "capital");
+        assert_eq!(shortcut(&Key::Character("y".into()), false), Some(UiAction::Redo), "or Y");
+        assert_eq!(shortcut(&Key::Character("s".into()), false), None, "no other shortcut");
+        assert_eq!(shortcut(&Key::Enter, false), None, "nor a key that is no letter");
+    }
+
+    #[test]
     fn escape_always_goes_back() {
         assert_eq!(key_actions(&Key::Escape, false, false), vec![UiAction::Cancel], "in a menu");
         assert_eq!(
@@ -249,5 +323,31 @@ mod tests {
                 "{key:?} is not text outside a dialog"
             );
         }
+    }
+
+    #[test]
+    fn of_two_things_under_the_pointer_the_smaller_one_is_hit() {
+        assert!(lies_on(500.0, None), "the first thing found is hit");
+        assert!(lies_on(44.0 * 44.0, Some(291.0 * 218.0)), "the button on a card before the card");
+        assert!(!lies_on(291.0 * 218.0, Some(44.0 * 44.0)), "whatever the order they are found in");
+    }
+
+    #[test]
+    fn enter_keeps_a_habitat_that_is_about_to_be_removed() {
+        assert_eq!(
+            declines(&Key::Enter, Screen::DeleteHabitat),
+            Some(UiAction::Cancel),
+            "the careful answer"
+        );
+        assert_eq!(declines(&Key::Enter, Screen::HabitatNameDialog), None, "elsewhere it confirms");
+        assert_eq!(declines(&Key::Space, Screen::DeleteHabitat), None, "and only Enter does it");
+    }
+
+    #[test]
+    fn nothing_is_pressed_through_what_lies_over_it() {
+        assert!(reachable(false, false), "an ordinary button with nothing over it");
+        assert!(!reachable(true, false), "a card under the overlay is not opened by a click on it");
+        assert!(reachable(true, true), "the overlay's own button is");
+        assert!(reachable(false, true), "wherever it lies");
     }
 }

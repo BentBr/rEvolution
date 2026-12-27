@@ -4,8 +4,9 @@ Names come from evolutionary biology and deep time, like the first twelve. Badge
 `assets/badges`, drawn at 192 px. The full list of planned achievements is in
 `docs/concept/09-achievements.md`.
 
-**Status:** built, except *Red in Tooth and Claw* (planned M3; Evolies kill each other now, the achievement is not built) and *Panspermia*
-(waits for Steam). The questions below are decided; the rules as built are in
+**Status:** built, except *Red in Tooth and Claw* (planned M3; Evolies kill each other now, the achievement is not built).
+*Panspermia* and *Invasive Species* exist only in a build with the feature `steam` and have not
+run against Steam yet (`docs/concept/16-steam.md`). The questions below are decided; the rules as built are in
 `docs/concept/09-achievements.md`. *Tar Pit* is earned in tar pits, a kind of impediment of
 their own that kills after 2 seconds inside. The achievements file has its own format number.
 
@@ -30,7 +31,7 @@ The chronicle already holds what they need.
 
 ## Needs a record of the player
 
-Question 17 in the open questions has to be decided first.
+The question about the record of the player is decided: the career file holds it.
 
 | Variant | English | German | Earned when | Needs | Badge |
 |---|---|---|---|---|---|
@@ -42,7 +43,7 @@ Question 17 in the open questions has to be decided first.
 
 ## Waits for a feature
 
-Predation, damage in impediments, Steam.
+Predation is still to come. Tar pits and the Steam integration are built.
 
 | Variant | English | German | Earned when | Needs | Badge |
 |---|---|---|---|---|---|
@@ -56,8 +57,8 @@ Predation, damage in impediments, Steam.
 - Append the variants to `AchievementId` in the order they are built, and never reorder them: the
   achievements file stores their position.
 - *Red in Tooth and Claw* was planned as "Cannibal Holocaust". That is the title of a film.
-- Raising `SAVE_FORMAT` removes the unlocked achievements too. With goals like a million generations
-  that will hurt: give the achievements file its own format number before the first release.
+- The achievements file has its own format number, so raising `SAVE_FORMAT` does not remove what
+  was unlocked.
 - *Long-Term Experiment*: add up Bevy's virtual frame time while a generation is running, also during
   fast-forward. Reset it on a pause, a menu or a dialog. Bevy caps one frame, so sleep does not count.
-- The screen holds 25 in five columns. More of them need scrolling.
+- The page scrolls and has two groups, "Habitats" and "Milestones", six cards abreast.

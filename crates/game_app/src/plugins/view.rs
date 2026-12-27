@@ -8,7 +8,6 @@
 use bevy::camera::ScalingMode;
 use bevy::ecs::system::SystemParam;
 use bevy::prelude::*;
-use bevy::ui::ComputedNode;
 use bevy::window::PrimaryWindow;
 use domain_habitat::{STANDARD_HEIGHT, STANDARD_WIDTH};
 use domain_math::Rect as Area;
@@ -16,9 +15,8 @@ use domain_math::Rect as Area;
 use super::art::{Art, EVOLY_SIZE, Pose, depth};
 use super::form::{build, mark_color};
 use super::hud;
-use super::menu::MenuRoot;
 use super::playback::Forward;
-use super::stage::{Insets, Layer, bar_height, framing, stage, to_world};
+use super::stage::{Insets, Layer, framing, stage, to_world};
 use crate::lab::{Lab, Playback};
 use crate::shell::{Screen, Shell};
 use crate::turning::{facing, turn_in, turned};
@@ -72,31 +70,18 @@ fn moved(from: f32, to: f32) -> bool {
     (from - to).abs() > 0.01
 }
 
-/// Keeps the habitat clear of whatever covers the window: the creator's tool bar, the
+/// Keeps the habitat clear of whatever covers the window: the creator's panels, the
 /// panels of a run. Every other screen sees it centred.
 pub(crate) fn frame(
     shell: Res<Shell>,
     scale: Res<UiScale>,
     windows: Query<&Window, With<PrimaryWindow>>,
-    bars: Query<&ComputedNode, With<MenuRoot>>,
     mut cameras: Query<(&mut Projection, &mut Transform), With<Camera2d>>,
-    mut bar: Local<f32>,
 ) {
-    match shell.screen {
-        Screen::Creator => {
-            // A node's own factor undoes the interface scale too: put that back to get
-            // the bar's height in window pixels.
-            let measured = bars.iter().map(|node| node.size().y * node.inverse_scale_factor());
-            *bar = bar_height(*bar, measured.map(|height| height * scale.0));
-        }
-        // The dialogs opened from the creator keep its framing.
-        Screen::HabitatNameDialog | Screen::HabitatList => {}
-        _ => *bar = 0.0,
-    }
     let Ok(window) = windows.single() else { return };
     let panels = hud::insets(shell.screen);
     let insets = Insets {
-        top: panels.top.mul_add(scale.0, *bar),
+        top: panels.top * scale.0,
         right: panels.right * scale.0,
         bottom: panels.bottom * scale.0,
         left: panels.left * scale.0,

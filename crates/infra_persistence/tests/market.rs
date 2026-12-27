@@ -4,6 +4,7 @@ use std::fs;
 use std::path::PathBuf;
 
 use domain_habitat::HabitatId;
+use domain_i18n::DateTime;
 use infra_persistence::{Imported, Library, MARKET, Palette, PersistenceError};
 
 fn scratch(tag: &str) -> PathBuf {
@@ -22,6 +23,11 @@ const fn palette() -> Palette {
         refuge: [60, 200, 90],
         barrier: [150, 150, 150],
     }
+}
+
+/// "My Wall" came in under another name, because that one was taken.
+fn renamed(name: &str) -> Imported {
+    Imported::Renamed { name: name.to_owned(), wanted: "My Wall".to_owned() }
 }
 
 #[test]
@@ -115,7 +121,7 @@ fn a_habitat_its_maker_changed_is_renewed_where_it_is() -> Result<(), Persistenc
     theirs.save_habitat("My Wall", "", &HabitatId::Chicane.build())?;
     let first = maker.stage_habitat("My Wall", &palette())?;
     let came = theirs.import_delivery(&first.folder, 9)?;
-    assert_eq!(came, Imported::Added("My Wall 2".to_owned()), "the name was taken");
+    assert_eq!(came, renamed("My Wall 2"), "the name was taken");
     theirs.note_mastered("My Wall 2", &wall)?;
 
     // The maker changes the habitat and shares it again: the same item, new content.
@@ -143,7 +149,7 @@ fn a_habitat_its_maker_changed_is_renewed_where_it_is() -> Result<(), Persistenc
     let fake = forger.stage_habitat("My Wall", &palette())?;
     assert_eq!(
         theirs.import_delivery(&fake.folder, 10)?,
-        Imported::Added("My Wall 3".to_owned()),
+        renamed("My Wall 3"),
         "another item is another habitat, whatever it calls itself"
     );
     let kept = theirs.habitats()?;
@@ -160,9 +166,72 @@ fn a_habitat_its_maker_changed_is_renewed_where_it_is() -> Result<(), Persistenc
     assert!(!changed.imported && changed.item.is_none(), "their own, and not at the store");
     assert_eq!(
         theirs.import_delivery(&second.folder, 9)?,
-        Imported::Added("My Wall 4".to_owned()),
+        renamed("My Wall 4"),
         "the maker's habitat comes again, beside it"
     );
+    drop(fs::remove_dir_all(&dir));
+    Ok(())
+}
+
+#[test]
+fn a_habitat_knows_when_it_came_and_when_it_last_changed() -> Result<(), PersistenceError> {
+    let at = |day| DateTime::new(2026, 12, day, 9, 30, 0);
+    let dir = scratch("dates");
+    let plain = Library::new(dir.join("mine"));
+    let (wall, mire) = (HabitatId::TheWall.build(), HabitatId::TheMire.build());
+
+    plain.save_habitat("Old", "", &wall)?;
+    let undated = &plain.habitats()?[0];
+    assert_eq!((undated.created, undated.updated), (None, None), "no moment told, no date");
+
+    plain.dated(at(1)).save_habitat("Bog", "", &wall)?;
+    let fresh = plain.habitats()?.into_iter().find(|saved| saved.name == "Bog").expect("saved");
+    assert_eq!((fresh.created, fresh.updated), (at(1), at(1)), "new: created and updated");
+    plain.dated(at(5)).save_habitat("Bog", "wetter", &mire)?;
+    plain.dated(at(6)).note_mastered("Bog", &mire)?;
+    plain.dated(at(7)).note_shared("Bog", 3)?;
+    plain.save_habitat("Bog", "wettest", &mire)?;
+    let later = plain.habitats()?.into_iter().find(|saved| saved.name == "Bog").expect("saved");
+    assert_eq!(later.created, at(1), "created stays what it was");
+    assert_eq!(later.updated, at(5), "only a save that knows the time moves updated");
+
+    // What goes out carries no dates; what comes in is new here on the day it comes.
+    let staged = plain.stage_habitat("Bog", &palette())?;
+    let theirs = Library::new(dir.join("theirs"));
+    theirs.dated(at(10)).import_delivery(&staged.folder, 3)?;
+    let came = &theirs.habitats()?[0];
+    assert_eq!((came.created, came.updated), (at(10), at(10)), "taken in on that day");
+    plain.dated(at(11)).save_habitat("Bog", "", &wall)?;
+    let again = plain.stage_habitat("Bog", &palette())?;
+    theirs.dated(at(12)).import_delivery(&again.folder, 3)?;
+    let renewed = &theirs.habitats()?[0];
+    assert_eq!((renewed.created, renewed.updated), (at(10), at(12)), "renewed: updated only");
+    drop(fs::remove_dir_all(&dir));
+    Ok(())
+}
+
+#[test]
+fn a_deleted_habitat_is_gone_and_the_others_stay() -> Result<(), PersistenceError> {
+    let dir = scratch("delete");
+    let library = Library::new(dir.join("mine"));
+    library.save_habitat("Bog", "", &HabitatId::TheMire.build())?;
+    library.save_habitat("My Wall", "", &HabitatId::TheWall.build())?;
+    library.delete_habitat("Bog")?;
+    let left: Vec<String> = library.habitats()?.into_iter().map(|saved| saved.name).collect();
+    assert_eq!(left, ["My Wall"], "only the one that was named is gone");
+    assert!(library.delete_habitat("Bog").is_err(), "what is not there cannot be deleted");
+    assert!(library.delete_habitat("../settings").is_err(), "nor anything that is no habitat");
+    assert_eq!(library.habitats()?.len(), 1, "and nothing else was touched");
+
+    // A file copied by hand: the habitat "Reef" in a file the game would not call so,
+    // beside a habitat whose own file has the name that "Reef" would get.
+    library.save_habitat("Reef", "", &HabitatId::Chicane.build())?;
+    let folder = dir.join("mine").join("habitats");
+    fs::rename(folder.join("reef.json"), folder.join("reef copy.json"))?;
+    library.delete_habitat("Reef")?;
+    let kept: Vec<String> = library.habitats()?.into_iter().map(|saved| saved.name).collect();
+    assert_eq!(kept, ["My Wall"], "it is deleted where it is, under whatever file name");
+    assert!(!folder.join("reef copy.json").exists(), "its file is gone");
     drop(fs::remove_dir_all(&dir));
     Ok(())
 }

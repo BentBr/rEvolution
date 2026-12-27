@@ -52,6 +52,17 @@ pub(crate) enum Icon {
     Ancestry,
     Warning,
     Description,
+    /// A sheet with a dot: changes that are not on disk.
+    Unsaved,
+    /// A sheet going out: to others.
+    Share,
+    Redo,
+    /// A bin: gone for good.
+    Delete,
+    /// A sheet coming down: a file dropped on the window.
+    DropFile,
+    /// A sheet coming in from others, by itself.
+    FromOthers,
 }
 
 impl Icon {
@@ -102,6 +113,12 @@ impl Icon {
             Self::Ancestry => "icons/ancestry.png",
             Self::Warning => "icons/warning.png",
             Self::Description => "icons/description.png",
+            Self::Unsaved => "icons/unsaved.png",
+            Self::Share => "icons/share.png",
+            Self::Redo => "icons/redo.png",
+            Self::Delete => "icons/delete.png",
+            Self::DropFile => "icons/drop_file.png",
+            Self::FromOthers => "icons/from_others.png",
         }
     }
 }

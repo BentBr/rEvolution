@@ -15,7 +15,8 @@ use domain_i18n::{Locale, Msg};
 use super::cards::badge_path;
 use super::theme::{ABYSS, EVOLY, Fonts, RADIUS_CARD, SHELL};
 use super::widgets::rounded;
-use crate::shell::{Shell, achievement_texts};
+use super::workbench::TOP;
+use crate::shell::{Screen, Shell, achievement_texts};
 
 /// Seconds the pop-up takes to slide in, and again to slide out.
 const SLIDE: f32 = 0.35;
@@ -87,6 +88,28 @@ fn text(id: AchievementId, locale: Locale) -> String {
 #[derive(Debug, Component)]
 pub(crate) struct ToastBox;
 
+/// The window of the pop-up, inside its row.
+#[derive(Debug, Component)]
+pub(crate) struct ToastWindow;
+
+/// How wide the pop-up may be where it stands aside, and how far from the east edge.
+const ASIDE_WIDTH: f32 = 300.0;
+const ASIDE_MARGIN: f32 = 14.0;
+
+/// Whether the pop-up stands aside: where habitats are made and kept, the middle
+/// below the top bar belongs to the overlay, and the top bar to its buttons. There it
+/// comes in at the east edge, below the bar.
+pub(crate) const fn stands_aside(screen: Screen) -> bool {
+    matches!(
+        screen,
+        Screen::Creator
+            | Screen::HabitatList
+            | Screen::HabitatNameDialog
+            | Screen::Unsaved(_)
+            | Screen::DeleteHabitat
+    )
+}
+
 /// The badge of the achievement being announced.
 #[derive(Debug, Component)]
 pub(crate) struct ToastBadge;
@@ -111,8 +134,8 @@ pub(crate) fn setup(mut commands: Commands, fonts: Res<Fonts>) {
             column_gap: Val::Px(14.0),
             ..default()
         };
-        row.spawn((window, BackgroundColor(ABYSS), BorderColor::all(EVOLY))).with_children(
-            |window| {
+        row.spawn((ToastWindow, window, BackgroundColor(ABYSS), BorderColor::all(EVOLY)))
+            .with_children(|window| {
                 window.spawn((Text::default(), fonts.display(TITLE_SIZE), TextColor(SHELL)));
                 let badge = Node {
                     width: Val::Px(BADGE_SIZE),
@@ -121,8 +144,7 @@ pub(crate) fn setup(mut commands: Commands, fonts: Res<Fonts>) {
                     ..default()
                 };
                 window.spawn((ToastBadge, badge, ImageNode::default()));
-            },
-        );
+            });
     });
 }
 
@@ -130,9 +152,9 @@ pub(crate) fn setup(mut commands: Commands, fonts: Res<Fonts>) {
 pub(crate) fn show(
     time: Res<Time>,
     shell: Res<Shell>,
-    mut toasts: ResMut<Toasts>,
-    mut cues: ResMut<super::music::Cues>,
+    (mut toasts, mut cues): (ResMut<Toasts>, ResMut<super::music::Cues>),
     mut boxes: Query<(&mut Node, &mut Visibility, &Children), With<ToastBox>>,
+    mut frames: Query<&mut Node, (With<ToastWindow>, Without<ToastBox>)>,
     windows: Query<&Children>,
     mut texts: Query<&mut Text>,
 ) {
@@ -149,7 +171,20 @@ pub(crate) fn show(
             *visibility = wanted;
         }
         let Some((id, top)) = view else { continue };
-        node.top = Val::Px(top);
+        let aside = stands_aside(shell.screen);
+        node.top = Val::Px(if aside { top + TOP } else { top });
+        let (side, margin, most) = if aside {
+            (JustifyContent::FlexEnd, Val::Px(ASIDE_MARGIN), Val::Px(ASIDE_WIDTH))
+        } else {
+            (JustifyContent::Center, Val::Px(0.0), Val::Auto)
+        };
+        if node.justify_content != side {
+            node.justify_content = side;
+            node.padding.right = margin;
+            for mut frame in &mut frames {
+                frame.max_width = most;
+            }
+        }
         let label = children
             .first()
             .and_then(|window| windows.get(*window).ok())
@@ -265,5 +300,15 @@ mod tests {
             "easing ends where it should"
         );
         assert!((ease(0.5) - 0.5).abs() < 1e-6, "and is half way at half time");
+    }
+
+    #[test]
+    fn where_habitats_are_made_the_pop_up_stands_aside() {
+        for screen in [Screen::Creator, Screen::HabitatList, Screen::DeleteHabitat] {
+            assert!(stands_aside(screen), "{screen:?}: the middle belongs to the overlay");
+        }
+        for screen in [Screen::Lab, Screen::MainMenu, Screen::Setup, Screen::Achievements] {
+            assert!(!stands_aside(screen), "{screen:?}: the pop-up keeps the middle");
+        }
     }
 }

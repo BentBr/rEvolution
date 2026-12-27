@@ -76,7 +76,7 @@ fn button(
 }
 
 pub(crate) fn setup(mut commands: Commands, fonts: Res<Fonts>, server: Res<AssetServer>) {
-    let kit = Kit { fonts: &fonts, server: &server, current: None };
+    let kit = Kit { fonts: &fonts, server: &server };
     let zero = Val::Px(0.0);
     let cover = Node {
         position_type: PositionType::Absolute,
@@ -116,7 +116,7 @@ pub(crate) fn setup(mut commands: Commands, fonts: Res<Fonts>, server: Res<Asset
                     field.spawn(line(Line::Typed, kit.fonts.display(34.0), EVOLY));
                 },
             );
-            card.spawn(line(Line::Hint, kit.fonts.text(13.0), MIST));
+            card.spawn(line(Line::Hint, kit.fonts.text(15.0), MIST));
             let buttons = Node { column_gap: Val::Px(12.0), ..default() };
             card.spawn(buttons).with_children(|buttons| {
                 let cancel = (KeyCode::Escape, Icon::Close, Line::Cancel);

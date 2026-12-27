@@ -136,7 +136,7 @@ fn spawn(
             };
             bubble.spawn(foot).with_children(|foot| {
                 let count = callout.count.as_deref().unwrap_or_default();
-                foot.spawn(words(count, fonts.text(13.0), INK));
+                foot.spawn(words(count, fonts.text(15.0), INK));
                 let button = Node {
                     min_height: Val::Px(44.0),
                     padding: UiRect::horizontal(Val::Px(20.0)),

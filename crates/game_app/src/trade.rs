@@ -9,6 +9,7 @@ use domain_achievements::AchievementId;
 use infra_persistence::{Imported, Library, Palette, SavedHabitat};
 use infra_store::{Arrival, News, Offer, Storefront};
 
+use crate::session::{delete_habitat, refusal, taken_in};
 use crate::shell::{Fault, Notice, Screen};
 
 /// Tells the store the game runs in that the player has these achievements, each by
@@ -42,21 +43,74 @@ pub(crate) fn offer_habitat(
             });
             said
         }
-        Err(error) => Notice::SaveFailed(Fault::from(&error)),
+        Err(error) => Notice::HabitatNotSaved(name.to_owned(), Fault::from(&error)),
     }
 }
 
-/// What the store answered to an offer: a habitat it took keeps the store's name for
-/// it, so that sharing it again renews it.
-pub(crate) fn heard(library: &Library, news: News) -> Notice {
-    match news {
+/// A habitat the store was asked to stop bringing: it is removed once the store says
+/// that it has stopped.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct Farewell {
+    pub(crate) item: u64,
+    pub(crate) name: String,
+    /// How many seconds the store has left to answer.
+    pub(crate) left: f32,
+}
+
+/// How long the store has to say that a subscription is ended.
+pub(crate) const PATIENCE: f32 = 15.0;
+
+/// Asks to wait for the store's answer about `item`, for the habitat `name`. `false`
+/// if that is waited for already: a second request would be answered twice, and the
+/// second answer would find the habitat gone.
+pub(crate) fn part(waiting: &mut Vec<Farewell>, item: u64, name: String) -> bool {
+    if waiting.iter().any(|farewell| farewell.item == item) {
+        return false;
+    }
+    waiting.push(Farewell { item, name, left: PATIENCE });
+    true
+}
+
+/// The store has answered about `item`: with `done`, the habitat that waited for it
+/// is removed - otherwise it stays, and that is said. Nothing if nobody waited.
+pub(crate) fn parted(
+    library: &Library,
+    waiting: &mut Vec<Farewell>,
+    item: u64,
+    done: bool,
+) -> Option<Notice> {
+    let at = waiting.iter().position(|farewell| farewell.item == item)?;
+    let farewell = waiting.remove(at);
+    Some(if done {
+        delete_habitat(library, &farewell.name, true)
+    } else {
+        Notice::HabitatStillHere(farewell.name, None)
+    })
+}
+
+/// `passed` seconds went by: a habitat the store has not answered about in time
+/// stays, and that is said.
+pub(crate) fn overdue(waiting: &mut Vec<Farewell>, passed: f32) -> Option<Notice> {
+    for farewell in waiting.iter_mut() {
+        farewell.left -= passed;
+    }
+    let at = waiting.iter().position(|farewell| farewell.left <= 0.0)?;
+    Some(Notice::HabitatStillHere(waiting.remove(at).name, None))
+}
+
+/// What the store answered: to an offer - a habitat it took keeps the store's name
+/// for it, so that sharing it again renews it - or about a subscription that one of
+/// the habitats in `waiting` wants ended.
+pub(crate) fn heard(library: &Library, waiting: &mut Vec<Farewell>, news: News) -> Option<Notice> {
+    Some(match news {
         News::Published { name, item, terms_open } => {
             // Best effort: without the note the next sharing makes a second item.
             drop(library.note_shared(&name, item));
             if terms_open { Notice::HabitatTermsOpen(name) } else { Notice::HabitatPublished(name) }
         }
         News::Refused { name } => Notice::HabitatRefused(name),
-    }
+        News::Unsubscribed { item, done } => return parted(library, waiting, item, done),
+    })
 }
 
 /// Takes in what the store has brought - each delivery once (`seen`: the item and when
@@ -76,10 +130,9 @@ pub(crate) fn take_in(
             continue;
         }
         match library.import_delivery(&arrival.folder, arrival.item) {
-            Ok(Imported::Added(name)) => said = Some(Notice::HabitatImported(name)),
-            Ok(Imported::Renewed(name)) => said = Some(Notice::HabitatRenewed(name)),
             Ok(Imported::Known(_)) => {}
-            Err(error) => said = Some(Notice::LoadFailed(Fault::from(&error))),
+            Ok(came) => said = Some(taken_in(came)),
+            Err(error) => said = Some(refusal(&error)),
         }
     }
     said
@@ -210,14 +263,17 @@ mod tests {
         let mut store = Market::default();
 
         let missing = offer_habitat(&mine, &mut store, "No Such", &palette());
-        assert!(matches!(missing, Notice::SaveFailed(_)), "nothing saved under that name");
+        assert!(matches!(missing, Notice::HabitatNotSaved(..)), "nothing saved under that name");
         assert!(store.offers.is_empty(), "and nothing offered");
 
         let said = offer_habitat(&mine, &mut store, "My Bog", &palette());
         assert_eq!(said, Notice::HabitatPublishing("My Bog".to_owned()), "on its way");
         assert_eq!(store.offers[0].item, None, "new to the store");
-        let answers: Vec<Notice> =
-            store.news().into_iter().map(|news| heard(&mine, news)).collect();
+        let answers: Vec<Notice> = store
+            .news()
+            .into_iter()
+            .filter_map(|news| heard(&mine, &mut Vec::new(), news))
+            .collect();
         assert_eq!(answers, [Notice::HabitatPublished("My Bog".to_owned())], "it arrived");
         let own = mine.habitats().unwrap();
         assert_eq!(own[0].item, Some(77), "the store's name for it is kept");
@@ -225,9 +281,10 @@ mod tests {
         assert_eq!(store.offers[1].item, Some(77), "shared again, it is renewed");
 
         let open = News::Published { name: "My Bog".to_owned(), item: 77, terms_open: true };
-        assert_eq!(heard(&mine, open), Notice::HabitatTermsOpen("My Bog".to_owned()), "terms");
+        let answer = |news| heard(&mine, &mut Vec::new(), news);
+        assert_eq!(answer(open), Some(Notice::HabitatTermsOpen("My Bog".to_owned())), "terms");
         let refused = News::Refused { name: "My Bog".to_owned() };
-        assert_eq!(heard(&mine, refused), Notice::HabitatRefused("My Bog".to_owned()), "refused");
+        assert_eq!(answer(refused), Some(Notice::HabitatRefused("My Bog".to_owned())), "refused");
 
         // The store brings the folder to somebody else - and to its maker, who is
         // subscribed to their own habitat.
@@ -258,7 +315,10 @@ mod tests {
 
         let empty = [Arrival { item: 5, folder: dir.join("nothing"), stamp: 1 }];
         let failed = take_in(&theirs, &empty, &[], &mut seen);
-        assert!(matches!(failed, Some(Notice::LoadFailed(_))), "a delivery without a habitat");
+        assert!(
+            matches!(failed, Some(Notice::HabitatUnusable(_))),
+            "a delivery without a habitat: {failed:?}"
+        );
         drop(fs::remove_dir_all(&dir));
     }
 
@@ -320,5 +380,63 @@ mod tests {
         assert!(store.0.is_empty(), "nothing unlocked, nothing said");
         told(&mut store, [AchievementId::Abiogenesis, AchievementId::Mastered(HabitatId::TheWall)]);
         assert_eq!(store.0, ["ABIOGENESIS", "MASTERED_THE_WALL"], "each by its name, in order");
+    }
+
+    #[test]
+    fn a_habitat_goes_only_once_the_store_has_ended_the_subscription() {
+        let dir = std::env::temp_dir().join(format!("revolution-parting-{}", std::process::id()));
+        drop(fs::remove_dir_all(&dir));
+        let mine = Library::new(dir.join("mine"));
+        mine.save_habitat("Reef", "", &HabitatId::TheMire.build()).unwrap();
+        mine.save_habitat("Cove", "", &HabitatId::TheWall.build()).unwrap();
+        let farewell = |item, name: &str| Farewell { item, name: name.to_owned(), left: PATIENCE };
+        let mut waiting = vec![farewell(7, "Reef"), farewell(8, "Cove")];
+
+        let nobody = News::Unsubscribed { item: 99, done: true };
+        assert_eq!(heard(&mine, &mut waiting, nobody), None, "nobody waited for that one");
+        assert_eq!(mine.habitats().unwrap().len(), 2, "and nothing is touched");
+
+        let refused = News::Unsubscribed { item: 7, done: false };
+        assert_eq!(
+            heard(&mine, &mut waiting, refused),
+            Some(Notice::HabitatStillHere("Reef".to_owned(), None)),
+            "the store said no: the habitat stays"
+        );
+        assert_eq!(mine.habitats().unwrap().len(), 2, "on disk as well");
+        assert_eq!(waiting, [farewell(8, "Cove")], "and it waits no longer");
+
+        let done = News::Unsubscribed { item: 8, done: true };
+        assert_eq!(
+            heard(&mine, &mut waiting, done),
+            Some(Notice::HabitatUnsubscribed("Cove".to_owned())),
+            "the store said yes: now it is removed"
+        );
+        let left: Vec<String> =
+            mine.habitats().unwrap().into_iter().map(|saved| saved.name).collect();
+        assert_eq!(left, ["Reef"], "only that one");
+        assert!(waiting.is_empty(), "nothing waits any more");
+        drop(fs::remove_dir_all(&dir));
+    }
+
+    #[test]
+    fn a_store_that_does_not_answer_in_time_keeps_the_habitat() {
+        let mut waiting = vec![Farewell { item: 7, name: "Reef".to_owned(), left: PATIENCE }];
+        assert_eq!(overdue(&mut waiting, PATIENCE / 2.0), None, "there is time yet");
+        assert_eq!(waiting.len(), 1, "it still waits");
+        assert_eq!(
+            overdue(&mut waiting, PATIENCE),
+            Some(Notice::HabitatStillHere("Reef".to_owned(), None)),
+            "no answer: nothing is deleted, and that is said"
+        );
+        assert!(waiting.is_empty(), "and a late answer finds nobody waiting");
+    }
+
+    #[test]
+    fn a_goodbye_that_is_waited_for_is_not_asked_for_twice() {
+        let mut waiting = Vec::new();
+        assert!(part(&mut waiting, 7, "Bog".to_owned()), "the first request waits");
+        assert!(!part(&mut waiting, 7, "Bog".to_owned()), "the same again does not");
+        assert!(part(&mut waiting, 8, "Reef".to_owned()), "another habitat does");
+        assert_eq!(waiting.len(), 2, "one wait for each habitat");
     }
 }

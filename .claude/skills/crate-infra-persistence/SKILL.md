@@ -18,7 +18,8 @@ Depends on experiment, simulation, habitat, achievements, i18n, `serde`, `serde_
 | `crates/infra_persistence/src/lib.rs` | `SaveGame`, `SaveSummary`, `Career`, `fingerprint`, `SAVE_FORMAT`, `ACHIEVEMENTS_FORMAT`, `CAREER_FORMAT`, `HABITAT_FORMAT`, `SETTINGS_FORMAT`, `GAME_VERSION`, `save`, `load`, `summary`, `PersistenceError`; JSON for habitats and settings. |
 | `crates/infra_persistence/src/binary.rs` | The binary layout: header (`rEvo`, format, flags) + postcard body + seal; `encode`, `read`, `read_head`, `write`, `is_outdated` - each takes the format number of the kind of file. |
 | `crates/infra_persistence/src/library.rs` | `Library` (the data folder): `save_game`, `games`, `settings`, `save_settings`, `achievements`, `save_achievements`, `career`, `save_career`, `discard_outdated`; `Unlocked` (achievement -> moment); `file_stem`. |
-| `crates/infra_persistence/src/habitat_file.rs` | `HabitatFile`: a custom habitat as its JSON file holds it (game version, seal, mastered), `sealed` to write, `opened` to check and read; the habitats of a `Library`: `save_habitat`, `note_mastered`, `habitats`. |
+| `crates/infra_persistence/src/paths.rs` | `file_stem` (the file name of a name), `files` (what a folder holds, sorted), `has_extension`. |
+| `crates/infra_persistence/src/habitat_file.rs` | `HabitatFile`: a custom habitat as its JSON file holds it (game version, seal, mastered), `sealed` to write, `opened` to check and read; the habitats of a `Library`: `save_habitat`, `note_mastered`, `habitats`, `delete_habitat` (only a listed habitat's file; `NotFound` otherwise). A file carries `created` and `updated` (`#[serde(default)]`, set from `Library::dated(now)`; a library without a date writes none). |
 | `crates/infra_persistence/src/seal.rs` | `digest` (the checksum of every sealed file and of the settings code) and `replace`: write beside the file, read back, check, only then rename over it. |
 | `crates/infra_persistence/src/settings.rs` | `Settings`, `DisplayMode`, `Volume`, `RESOLUTIONS`, `WINDOW_MIN`/`WINDOW_MAX`, `UI_SCALE_MIN`/`UI_SCALE_MAX`, `checked`. |
 | `crates/infra_persistence/tests/save_load.rs` | Integration tests against real files: saves, the pinned layout, habitats, removing other formats. |
@@ -125,7 +126,7 @@ dash - so a typed name can never leave the folder. Same stem = same file = repla
 - `crates/infra_persistence/src/exchange.rs`: `Library::share_habitat(name, &Palette)` writes
   the saved habitat - as nobody has mastered it - and its picture into `shared/` (`SHARED`)
   and returns the folder. `Library::import_habitat(path)` answers `Imported::Added(name)`
-  or `Imported::Known(name)` (the very habitat is there already); a taken file name gets
+  or `Imported::Known(name)` (the very habitat is there already) or `Imported::Renamed { name, wanted }` (the name was taken); a taken file name gets
   the next free number (`free_name`).
 - **Import trusts nothing.** A plain file (no folder, pipe, device) of at most 1 MiB, the
   habitat format, a seal that is there and fits, everything `HabitatFile::opened` asks, no

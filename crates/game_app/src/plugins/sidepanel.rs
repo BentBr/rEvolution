@@ -147,7 +147,7 @@ fn portrait(parent: &mut ChildSpawnerCommands, kit: &Kit, shown: &Portrait) {
         row.spawn(lines).with_children(|lines| {
             lines.spawn(words(&shown.state, kit.fonts.display(16.0), color));
             for line in &shown.lines {
-                lines.spawn(words(line, kit.fonts.text(12.0), MIST));
+                lines.spawn(words(line, kit.fonts.text(15.0), MIST));
             }
         });
     });
@@ -181,8 +181,8 @@ fn gene(
         ));
         let names = Node { flex_grow: 1.0, flex_direction: FlexDirection::Column, ..default() };
         inside.spawn(names).with_children(|names| {
-            names.spawn(words(&row.name, kit.fonts.display(13.0), ink));
-            names.spawn(words(&row.note, kit.fonts.text(10.0), faint));
+            names.spawn(words(&row.name, kit.fonts.display(15.0), ink));
+            names.spawn(words(&row.note, kit.fonts.text(15.0), faint));
         });
         for (index, letter) in compass.iter().enumerate() {
             let column = Node {
@@ -217,8 +217,8 @@ fn temperament(parent: &mut ChildSpawnerCommands, kit: &Kit, rows: &[TraitRow]) 
             line.spawn((column, Hint(row.hint.clone()))).with_children(|column| {
                 let caption = Node { justify_content: JustifyContent::SpaceBetween, ..default() };
                 column.spawn(caption).with_children(|caption| {
-                    caption.spawn(words(&row.name, kit.fonts.text(11.0), MIST));
-                    caption.spawn(words(&number(row.value), kit.fonts.strong(11.0), SHELL));
+                    caption.spawn(words(&row.name, kit.fonts.text(15.0), MIST));
+                    caption.spawn(words(&number(row.value), kit.fonts.strong(15.0), SHELL));
                 });
                 meter(column, Val::Percent(100.0), row.value, row.survivors, (EVOLY, WATER));
             });
@@ -232,7 +232,7 @@ fn fill(parent: &mut ChildSpawnerCommands, kit: &Kit, (model, next): &Shown, scr
         portrait(parent, kit, shown);
     }
     for line in &model.lines {
-        parent.spawn(words(line, kit.fonts.text(12.0), MIST));
+        parent.spawn(words(line, kit.fonts.text(15.0), MIST));
     }
     let height = if model.genes.len() > ROOMY { 28.0 } else { 38.0 };
     // The list gives way when the genome is longer than the sidebar: it scrolls, and
@@ -255,7 +255,7 @@ fn fill(parent: &mut ChildSpawnerCommands, kit: &Kit, (model, next): &Shown, scr
         temperament(parent, kit, &model.traits);
     }
     if let Some(legend) = &model.legend {
-        parent.spawn(words(legend, kit.fonts.text(10.0), MIST));
+        parent.spawn(words(legend, kit.fonts.text(15.0), MIST));
     }
     if !model.family_title.is_empty() {
         parent.spawn(line(6.0)).with_children(|heading| {
@@ -264,7 +264,7 @@ fn fill(parent: &mut ChildSpawnerCommands, kit: &Kit, (model, next): &Shown, scr
         });
     }
     for line in &model.family {
-        parent.spawn(words(line, kit.fonts.text(12.0), MIST));
+        parent.spawn(words(line, kit.fonts.text(15.0), MIST));
     }
     foot(parent, kit, model.keep.as_ref(), next.as_ref());
 }
@@ -283,7 +283,7 @@ pub(crate) fn draw(
     if *drawn == wanted {
         return;
     }
-    let kit = Kit { fonts: &fonts, server: &server, current: None };
+    let kit = Kit { fonts: &fonts, server: &server };
     for panel in &panels {
         let mut entity = commands.entity(panel);
         entity.despawn_related::<Children>();

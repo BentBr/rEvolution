@@ -41,6 +41,19 @@ pub(crate) struct Card {
     /// For a habitat in the picker: how hard it is (a built-in one) and how the player
     /// stands with it.
     pub(crate) standing: Option<(Option<Level>, Access)>,
+    /// Whether what it shows has just come in: it is marked for a moment.
+    pub(crate) fresh: bool,
+    /// A button on the card that takes what it shows away: what it does and what it
+    /// is called.
+    pub(crate) remove: Option<(UiAction, String)>,
+}
+
+/// What stands beside the title of a part of a page: how more of its kind get here.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Aside {
+    /// Whether they come from the store by themselves, not as files dropped here.
+    pub(crate) store: bool,
+    pub(crate) text: String,
 }
 
 /// One line of a menu.
@@ -54,6 +67,11 @@ pub(crate) enum Row {
     Rule,
     /// The heading of the rows that follow.
     Group(String),
+    /// The title of a part of a page of cards.
+    Section {
+        title: String,
+        aside: Option<Aside>,
+    },
     Button(String, UiAction),
     /// A labelled value with a button to either side.
     Stepper {
@@ -116,6 +134,41 @@ pub(crate) enum Row {
         part: usize,
         whole: usize,
     },
+    /// What is open: a small label and, below it, the name.
+    Named {
+        label: String,
+        name: String,
+    },
+    /// Whether what is open is on disk as it is: said in words, with a picture.
+    State {
+        saved: bool,
+        text: String,
+    },
+    /// A tool to choose; `chosen` is the one in the hand.
+    Tool {
+        caption: String,
+        action: UiAction,
+        chosen: bool,
+    },
+    /// Buttons side by side that show a picture only: the name of each (its tooltip),
+    /// what it does, and whether it can be pressed right now.
+    Icons(Vec<(String, UiAction, bool)>),
+    /// One button that shows a picture only: its name (its tooltip) and what it does.
+    Pictured(String, UiAction),
+    /// A button that cannot be pressed right now. Its action is what it would do, and
+    /// gives it its picture.
+    Idle(String, UiAction),
+    /// What the thing in the hand does: its picture (from `action`), its name, a sentence.
+    Hint {
+        action: UiAction,
+        name: String,
+        text: String,
+    },
+    /// Whether what is being made can be used, and if not, why.
+    Verdict {
+        usable: bool,
+        text: String,
+    },
 }
 
 /// How the rows of a screen are arranged.
@@ -130,8 +183,9 @@ pub(crate) enum Layout {
     Page,
     /// The chosen habitat on the west side, every setting on the east side.
     Setup,
-    /// Buttons side by side along the top edge, texts below them.
-    TopBar,
+    /// The creator: files along the top, tools on the west side, the hint and the
+    /// verdict along the bottom; the habitat has the rest.
+    Workbench,
 }
 
 #[derive(Debug, Clone, PartialEq, Default)]

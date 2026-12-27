@@ -317,6 +317,8 @@ mod tests {
             mastered: false,
             imported: false,
             item: None,
+            created: None,
+            updated: None,
         }
     }
 

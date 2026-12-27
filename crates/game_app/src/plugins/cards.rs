@@ -2,6 +2,7 @@
 
 use bevy::ecs::hierarchy::ChildSpawnerCommands;
 use bevy::prelude::*;
+use bevy::text::LineHeight;
 use bevy::ui::widget::NodeImageMode;
 use domain_achievements::AchievementId;
 use domain_habitat::{Habitat, HabitatId, Level};
@@ -143,10 +144,10 @@ fn padlock(parent: &mut ChildSpawnerCommands, kit: &Kit, habitat: &Habitat, widt
 /// The texts of a badge, below it and centred: its name, what it took, and when.
 fn badge_texts(parent: &mut ChildSpawnerCommands, kit: &Kit, card: &Card) {
     let centred = TextLayout::justify(Justify::Center);
-    parent.spawn((words(&card.title, kit.fonts.display(14.0), SHELL), centred));
+    parent.spawn((words(&card.title, kit.fonts.display(15.0), SHELL), centred));
     for (index, text) in card.lines.iter().enumerate() {
         let color = if index == 0 { SHELL } else { MIST };
-        parent.spawn((words(text, kit.fonts.text(11.0), color), centred));
+        parent.spawn((words(text, kit.fonts.text(15.0), color), centred));
     }
 }
 
@@ -156,7 +157,8 @@ fn card_texts(parent: &mut ChildSpawnerCommands, kit: &Kit, card: &Card, title: 
         texts.spawn(words(&card.title, kit.fonts.display(title), SHELL));
         for (index, text) in card.lines.iter().enumerate() {
             let color = if index == 0 { SHELL } else { MIST };
-            texts.spawn(words(text, kit.fonts.text(14.0), color));
+            let spaced = LineHeight::Px(20.0);
+            texts.spawn((words(text, kit.fonts.text(16.0), color), spaced));
         }
     });
 }
@@ -173,7 +175,9 @@ pub(crate) fn card(parent: &mut ChildSpawnerCommands, kit: &Kit, card: &Card, wi
         overflow: Overflow::clip(),
         ..default()
     };
-    let edge = if card.chosen {
+    let edge = if card.fresh {
+        KELP
+    } else if card.chosen {
         EVOLY
     } else if locked {
         HULL
@@ -206,9 +210,12 @@ pub(crate) fn card(parent: &mut ChildSpawnerCommands, kit: &Kit, card: &Card, wi
                             Node { width: size, height: size, flex_shrink: 0.0, ..default() };
                         below.spawn((spot, ImageNode::new(kit.server.load(level_path(level)))));
                     }
-                    card_texts(below, kit, card, 18.0);
+                    card_texts(below, kit, card, 19.0);
                     if card.standing.is_some_and(|(_, access)| access == Access::Mastered) {
                         below.spawn(icon(kit, Icon::Mastered, 28.0, KELP));
+                    }
+                    if let Some((action, name)) = &card.remove {
+                        super::shelf::remove(below, kit, *action, name);
                     }
                 });
             });

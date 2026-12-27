@@ -148,6 +148,8 @@ fn the_library_keeps_custom_habitats_and_drops_invalid_ones() {
         mastered: false,
         imported: false,
         item: None,
+        created: None,
+        updated: None,
     })
     .expect("json")
     .replace("780.0", "815.0");

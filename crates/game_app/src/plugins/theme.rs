@@ -1,8 +1,9 @@
 //! The look of the window as data: the colours, type and sizes of `docs/design/tokens.json`,
 //! the two font families, and the scale that keeps every screen in proportion.
 //!
-//! Colour carries meaning: [`EVOLY`] is "alive now" (the primary button, the current
-//! tool), [`KELP`] survival, [`SPAWN`] birth, [`EMBER`] loss. Nothing else uses them.
+//! Colour carries meaning: [`EVOLY`] is "alive now" (the primary button), [`KELP`]
+//! survival, [`EMBER`] loss. Nothing else uses them. What is chosen is [`SHELL`] with
+//! [`INK`].
 
 #![expect(
     clippy::needless_pass_by_value,
@@ -26,6 +27,8 @@ pub(crate) const WATER: Color = Color::srgb_u8(0x12, 0x38, 0x40);
 pub(crate) const HULL: Color = Color::srgb_u8(0x18, 0x47, 0x50);
 /// Secondary buttons and hovered rows.
 pub(crate) const LIFT: Color = Color::srgb_u8(0x23, 0x60, 0x6a);
+/// Dividers between panels. Too faint for the border of a control.
+pub(crate) const LINE: Color = Color::srgb_u8(0x3a, 0x7a, 0x83);
 /// Borders of empty slots and inputs.
 pub(crate) const EDGE: Color = Color::srgb_u8(0x5f, 0xa3, 0xaa);
 /// Main text and icons on every dark surface; the tooltip's background.
@@ -40,6 +43,11 @@ pub(crate) const EVOLY: Color = Color::srgb_u8(0xff, 0xc2, 0x4d);
 pub(crate) const EVOLY_BRIGHT: Color = Color::srgb_u8(0xff, 0xd2, 0x7a);
 /// Survival.
 pub(crate) const KELP: Color = Color::srgb_u8(0x7f, 0xe0, 0xa0);
+/// The ground of good news that fills a whole field, and the text on it.
+/// The nursery's violet: something to know, neither good nor bad.
+pub(crate) const SPAWN: Color = Color::srgb_u8(0xa9, 0xb6, 0xff);
+pub(crate) const KELP_DEEP: Color = Color::srgb_u8(0x17, 0x52, 0x3f);
+pub(crate) const KELP_PALE: Color = Color::srgb_u8(0xd3, 0xf9, 0xdd);
 /// Loss.
 pub(crate) const EMBER: Color = Color::srgb_u8(0xff, 0x8a, 0x70);
 /// `EMBER` under the pointer.

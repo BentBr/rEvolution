@@ -44,7 +44,8 @@ New experiment form there, and define the experiment for --headless.
   --start <SCREEN>   (window) open on menu | setup | picker | load | lab | creator |
                      habitats | achievements | settings | credits (default menu);
                      overview | retune | founders: a page over a running experiment;
-                     extinct: the question after an extinction (needs a save)
+                     extinct: the question after an extinction (needs a save);
+                     unsaved: the creator's question before unsaved changes are left
   --screenshot <FILE> (window) save a PNG of the window after a few seconds, then exit
   --achievement-table  print every achievement as a store lists it (JSON): its fixed
                      name, its pictures, title and description in every language
@@ -107,6 +108,7 @@ fn screen(name: &str) -> Option<Screen> {
         "retune" => Some(Screen::Retune),
         "founders" => Some(Screen::Refound),
         "extinct" => Some(Screen::Extinct),
+        "unsaved" => Some(Screen::Unsaved(crate::shell::Leaving::Back)),
         _ => None,
     }
 }
@@ -348,6 +350,7 @@ mod tests {
             ("retune", Screen::Retune),
             ("founders", Screen::Refound),
             ("extinct", Screen::Extinct),
+            ("unsaved", Screen::Unsaved(crate::shell::Leaving::Back)),
         ] {
             assert_eq!(parse_str(&["--start", name]).unwrap().start, expected, "--start {name}");
         }

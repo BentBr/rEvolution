@@ -22,7 +22,7 @@ use crate::trade::told;
 
 /// The local date and time right now, for the record of when something was unlocked.
 /// `None` only for a clock outside the years 0 to 65535.
-fn now() -> Option<DateTime> {
+pub(crate) fn now() -> Option<DateTime> {
     #[expect(
         clippy::disallowed_methods,
         reason = "when an achievement was unlocked is a fact about the player's day; \

@@ -8,6 +8,7 @@ use domain_i18n::Msg;
 
 use super::field::{level_name, preset_name};
 use super::panel::{Access, Card, Picture, Row};
+use super::shelf::Shelf;
 use super::{Effect, Screen, Shell, UiAction};
 
 /// What a built-in habitat asks of its Evolies, in one line.
@@ -58,7 +59,11 @@ impl Shell {
     }
 
     /// Every habitat as a picture; `chosen` is marked, a click does `action(index)`.
-    fn habitat_cards(&self, chosen: Option<usize>, action: fn(usize) -> UiAction) -> Vec<Row> {
+    pub(super) fn habitat_cards(
+        &self,
+        chosen: Option<usize>,
+        action: fn(usize) -> UiAction,
+    ) -> Vec<Row> {
         self.habitats()
             .into_iter()
             .enumerate()
@@ -78,21 +83,28 @@ impl Shell {
                     action: Some(action(index)),
                     chosen: chosen == Some(index),
                     standing: mastered.map(|done| (None, access(done))),
+                    remove: None,
+                    fresh: false,
                 })
             })
             .collect()
+    }
+
+    /// The cards of the built-in habitats with their level and how the player stands
+    /// with each; the others as they are.
+    fn with_standing(&self, cards: Vec<Row>) -> Vec<Row> {
+        let standing = |(index, row)| match (row, HabitatId::ALL.get(index)) {
+            (Row::Card(card), Some(habitat)) => Row::Card(self.standing_card(card, *habitat)),
+            (other, _) => other,
+        };
+        cards.into_iter().enumerate().map(standing).collect()
     }
 
     /// Every habitat an experiment can run in. The one chosen in the form is marked.
     pub(super) fn habitat_picker(&self) -> Vec<Row> {
         let mut rows = vec![Row::Title(self.label(Msg::HabitatPickTitle))];
         let cards = self.habitat_cards(Some(self.form.habitat_index()), UiAction::PickHabitat);
-        rows.extend(cards.into_iter().enumerate().map(|(index, row)| {
-            match (row, HabitatId::ALL.get(index)) {
-                (Row::Card(card), Some(habitat)) => Row::Card(self.standing_card(card, *habitat)),
-                (other, _) => other,
-            }
-        }));
+        rows.extend(self.shelved(self.with_standing(cards), Shelf::Choice));
         rows.push(self.back());
         rows
     }
@@ -117,12 +129,7 @@ impl Shell {
             Row::Text(self.label(Msg::NextGenerationHeading)),
         ];
         let cards = self.habitat_cards(here, UiAction::MoveTo);
-        rows.extend(cards.into_iter().enumerate().map(|(index, row)| {
-            match (row, HabitatId::ALL.get(index)) {
-                (Row::Card(card), Some(habitat)) => Row::Card(self.standing_card(card, *habitat)),
-                (other, _) => other,
-            }
-        }));
+        rows.extend(self.shelved(self.with_standing(cards), Shelf::Choice));
         rows.push(self.back());
         rows
     }
@@ -254,28 +261,6 @@ impl Shell {
     pub(crate) fn built(&self) -> usize {
         self.customs.iter().filter(|saved| !saved.imported).count()
     }
-
-    /// Everything the creator can open: the built-in habitats, then the saved ones.
-    pub(super) fn habitat_list(&self) -> Vec<Row> {
-        let mut rows = vec![
-            Row::Title(self.label(Msg::CreatorLoad)),
-            Row::Text(self.label(if self.at_a_store() {
-                Msg::HabitatWorkshopHint
-            } else {
-                Msg::HabitatDropHint
-            })),
-        ];
-        let cards = self.habitat_cards(None, UiAction::LoadHabitat);
-        rows.extend(cards.into_iter().enumerate().map(|(index, row)| match row {
-            // Built-in habitats cannot be overwritten: the list says which they are.
-            Row::Card(card) if index < HabitatId::ALL.len() => {
-                Row::Card(Card { title: Msg::BuiltIn.with(self.locale, &[&card.title]), ..card })
-            }
-            other => other,
-        }));
-        rows.push(self.back());
-        rows
-    }
 }
 
 #[cfg(test)]
@@ -299,6 +284,15 @@ mod tests {
             .into_iter()
             .filter_map(|row| if let Row::Card(card) = row { Some(card) } else { None })
             .collect()
+    }
+
+    /// What stands beside the title of the player's habitats: whether the store
+    /// brings them, and the words.
+    fn aside(shell: &Shell) -> Option<(bool, String)> {
+        shell.panel().rows.into_iter().find_map(|row| match row {
+            Row::Section { aside: Some(aside), .. } => Some((aside.store, aside.text)),
+            _ => None,
+        })
     }
 
     #[test]
@@ -372,6 +366,8 @@ mod tests {
                 mastered: false,
                 imported: false,
                 item: None,
+                created: None,
+                updated: None,
             })
             .collect();
         let built_in = HabitatId::ALL.len();
@@ -515,7 +511,7 @@ mod tests {
         shell.screen = Screen::HabitatList;
         assert!(shell.takes_files(), "and so does the list of habitats");
         let hint = "Got a habitat from somebody else? Drop its file on this window.";
-        assert!(shell.panel().rows.contains(&Row::Text(hint.to_owned())), "which says so");
+        assert_eq!(aside(&shell), Some((false, hint.to_owned())), "which says so");
         assert!(shell.apply(UiAction::ShareHabitat).is_empty(), "sharing is for the creator");
         for elsewhere in [Screen::MainMenu, Screen::Setup, Screen::Lab, Screen::Pause] {
             shell.screen = elsewhere;
@@ -533,6 +529,8 @@ mod tests {
             mastered,
             imported,
             item,
+            created: None,
+            updated: None,
         };
         let mut shell = Shell::unlocked(Locale::En, &ExperimentConfig::default());
         shell.creator.name = Some("My Bog".to_owned());
@@ -548,7 +546,7 @@ mod tests {
         shell.screen = Screen::HabitatList;
         assert!(!shell.takes_files(), "in the list of habitats neither");
         let hint = "Habitats you subscribe to in the Steam Workshop appear here by themselves.";
-        assert!(shell.panel().rows.contains(&Row::Text(hint.to_owned())), "which says how");
+        assert_eq!(aside(&shell), Some((true, hint.to_owned())), "which says how");
 
         let both = Trade { shared: true, foreign_mastered: true };
         assert_eq!(shell.trade(), Some(both), "one shared, one of somebody else mastered");
@@ -568,6 +566,8 @@ mod tests {
             mastered: false,
             imported,
             item: None,
+            created: None,
+            updated: None,
         };
         let mut shell = Shell::unlocked(Locale::En, &ExperimentConfig::default());
         shell.customs = vec![

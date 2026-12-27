@@ -14,7 +14,7 @@ workspace: the game tells the store names and folders, the store knows nothing o
 
 | File | Responsibility |
 |---|---|
-| `crates/infra_store/src/lib.rs` | `Storefront` (`unlock`, `shares_habitats`, `publish(Offer)`, `news() -> Vec<News>`, `arrivals() -> Vec<Arrival>`), `Offline` (no store: nothing happens), `connect()`. |
+| `crates/infra_store/src/lib.rs` | `Storefront` (`unlock`, `shares_habitats`, `publish(Offer)`, `news() -> Vec<News>`, `arrivals() -> Vec<Arrival>`, `subscribed() -> Vec<u64>`, `unsubscribe(item)` answered by `News::Unsubscribed { item, done }`), `Offline` (no store: nothing happens), `connect()`. |
 | `crates/infra_store/src/steam.rs` | Only with the feature `steam`: `Steam` over the `steamworks` crate. Answers of Steam land in an inbox that `news` empties after `run_callbacks`. |
 
 ## Building for Steam

@@ -93,10 +93,12 @@ is the test that is still missing, and the list at the end is its plan.
 
 ### Known gaps [open]
 
-- **Unsubscribing** removes nothing from the game; deleting an imported habitat while
-  still subscribed brings it back at the next start.
-- A player who deletes their own shared habitat in the game and stays subscribed gets it
-  back as somebody else's - and could then earn *Invasive Species* with it.
+- **Unsubscribing at Steam** removes nothing from the game. The other way round is built
+  [not yet run against Steam]: deleting a habitat the player is subscribed to - somebody
+  else's, or their own shared one - asks "Delete and unsubscribe?", unsubscribes first and
+  deletes once Steam has answered - until then the overlay says that the subscription is
+  being ended, and asking again sends nothing twice; if Steam does not answer within 15 s,
+  the habitat stays and the player is told. So a deleted habitat does not come back at the next start.
 - If the item was **deleted at Steam**, renewing it is refused, and the habitat keeps the
   dead number.
 - There is no browsing, rating or removing of Workshop items in the game.

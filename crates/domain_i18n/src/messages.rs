@@ -210,12 +210,17 @@ messages! {
         FastEntry, FastEntryHint, FastEntryStart, FastEntryCancel,
     ];
     "creator" => [
-        ToolNursery, ToolRefuge, ToolBarrier, ToolImpediment, ToolTarPit, ToolMove, ToolErase, Selected,
-        CreatorClear, CreatorLoad, CreatorEditing, BuiltIn, NameReserved, CreatorSave,
-        CreatorHint, CreatorValid, FlawOutside, FlawTooSmall, FlawOverlap, FlawWalledIn,
+        ToolNursery, ToolRefuge, ToolBarrier, ToolImpediment, ToolTarPit, ToolMove, ToolErase,
+        CreatorClear, CreatorLoad, NameReserved, CreatorSave,
+        CreatorValid, FlawOutside, FlawTooSmall, FlawOverlap, FlawWalledIn,
         FlawThin, HabitatSaved,
-        CreatorShare, HabitatShared, HabitatImported, HabitatKnown, HabitatDropHint, HabitatForeign, CreatorPublish, HabitatPublishing, HabitatPublished, HabitatTermsOpen,
-        HabitatRefused, HabitatWorkshopHint, HabitatRenewed,
+        CreatorShare, HabitatImported, HabitatKnown, HabitatDropHint, HabitatForeign, CreatorPublish, HabitatPublishing, HabitatPublished,         HabitatRefused, HabitatWorkshopHint, HabitatRenewed,
+        CreatorEditingLabel, CreatorUnnamed, CreatorUnsaved, CreatorSaved, CreatorGroupDraw,
+        CreatorGroupChange, ToolNurseryHint, ToolRefugeHint, ToolBarrierHint, ToolImpedimentHint,
+        ToolTarPitHint, ToolMoveHint, ToolEraseHint,
+        CreatorUndo, CreatorRedo, UnsavedTitle, UnsavedText, UnsavedSaveOpen, UnsavedOpen, UnsavedSaveLeave, UnsavedLeave, UnsavedStay,
+        CreatorDelete, UnsavedDropText, HabitatDeleteTitle, HabitatDeleteText, HabitatDeleteShared, HabitatUnsubscribeTitle, HabitatUnsubscribeText, HabitatUnsubscribeYes, HabitatUnsubscribedMore, HabitatStillHere, HabitatStillHereMore, HabitatNotDeletedMore, HabitatDeleteYes, HabitatDeleteNo, HabitatDeleted, HabitatDeletedMore, HabitatPublishedMore, HabitatTermsMore, DropOpenTitle, DropAddTitle, DropText, HabitatsOwn, HabitatsBuiltIn, HabitatFindMore, HabitatOpenMore, HabitatRenamedMore, HabitatKnownMore, HabitatSharedTitle, HabitatSharedMore, HabitatSharedAsSaved, HabitatNotOne, HabitatNotOneMore, HabitatUnusable, HabitatUnusableMore, HabitatNotSaved, HabitatNotSavedMore,
+        HabitatParting, HabitatPartingMore, DrawingKept,
     ];
     "formats" => [
         DateTime, DecimalPoint, SizeBytes, SizeKilobytes, SizeMegabytes,

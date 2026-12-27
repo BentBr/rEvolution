@@ -23,6 +23,10 @@ pub(crate) enum Screen {
     HabitatNameDialog,
     /// The habitats that can be put on the creator's canvas.
     HabitatList,
+    /// Asks whether the creator's unsaved drawing is saved before the player goes on.
+    Unsaved(Leaving),
+    /// Asks whether one of the player's habitats should really be removed.
+    DeleteHabitat,
     /// Every habitat with a small picture, to choose one for the new experiment.
     HabitatPicker,
     /// Random founders or every saved experiment, to choose who founds the new one.
@@ -45,6 +49,17 @@ pub(crate) enum Screen {
     ExperimentSettings,
 }
 
+/// Where the player was going when the creator's drawing had unsaved changes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Leaving {
+    /// Out of the creator.
+    Back,
+    /// To the list of habitats, to open another one.
+    Load,
+    /// To the habitat of a file that was dropped on the creator.
+    Drop,
+}
+
 /// Something the player did.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum UiAction {
@@ -56,6 +71,8 @@ pub(crate) enum UiAction {
     EditCode,
     /// Type what a habitat of one's own is about, instead of its name.
     Describe,
+    /// Type the name again, after what the habitat is about.
+    NameIt,
     /// Give the setup form another random seed.
     Reseed,
     /// Switch something of the setup form on or off.
@@ -114,9 +131,23 @@ pub(crate) enum UiAction {
     Type(char),
     Erase,
     Tool(Tool),
+    /// Empty the creator's drawing.
     ClearDraft,
+    /// Take the last finished action of the drawing back, or do it again.
+    Undo,
+    Redo,
+    /// Go on without saving the creator's drawing: what was changed is given up.
+    Discard,
+    /// Save the creator's drawing, then go on.
+    SaveAnd,
     /// Put the saved habitat on the creator's canvas out for others, with its picture.
     ShareHabitat,
+    /// Ask whether the saved habitat at this place among the player's own is removed.
+    AskDelete(usize),
+    /// Remove the habitat that was asked about.
+    DeleteHabitat,
+    /// Put away what the overlay says.
+    CloseNotice,
     /// Remove every unlocked achievement (asked for on the confirmation screen).
     ResetAchievements,
 }
@@ -180,6 +211,14 @@ pub(crate) enum Effect {
     },
     /// Put this saved habitat and its picture into the folder for sharing, and show it.
     ShareHabitat(String),
+    /// Remove this saved habitat for good.
+    DeleteHabitat(String),
+    /// End the subscription to `item` at the store, and remove the habitat of this
+    /// name once the store has said that it is ended.
+    Unsubscribe {
+        name: String,
+        item: u64,
+    },
     SaveSettings,
     /// Store what the career has noted.
     SaveCareer,

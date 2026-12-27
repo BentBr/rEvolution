@@ -242,6 +242,8 @@ mod tests {
             mastered: false,
             imported: false,
             item: None,
+            created: None,
+            updated: None,
         };
         let choice = HabitatChoice::Custom { name: "My.Bog".to_owned(), habitat };
         let config = ExperimentConfig { habitat: choice, ..tuned() };

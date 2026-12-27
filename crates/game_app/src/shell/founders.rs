@@ -48,6 +48,8 @@ impl Shell {
                 action: Some(UiAction::Founders(index)),
                 chosen: marked,
                 standing: None,
+                remove: None,
+                fresh: false,
             })
         };
         let mut rows = vec![

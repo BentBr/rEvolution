@@ -5,8 +5,10 @@
 - `assets/` holds every picture and font. The build compiles the folder into the binary (`bevy_embedded_assets`, set up in `crates/game_app/src/main.rs`): the game is one file and needs no folder beside it. A changed picture shows after the next build.
 - `crates/game_app/src/plugins/art.rs` and `crates/game_app/src/plugins/view.rs` draw textured habitats and animated Evolies that turn to their heading, hatch, and turn green in the refuge. The selected one has a ring.
 - `crates/game_app/src/plugins/theme.rs` holds the colours, radii, fonts and icons, and scales the interface from the designed 1280 x 720 to the window.
-- Every menu is drawn from the design: main menu over a pool with drifting Evolies, setup with the habitat picture and grouped settings, habitat picker and habitat list as picture cards, achievements as badge cards with a progress bar, load, settings, credits, the dialogs, the creator's tool bar (`crates/game_app/src/plugins/screens.rs`, `crates/game_app/src/plugins/opening.rs`, `crates/game_app/src/plugins/cards.rs`, `crates/game_app/src/plugins/widgets.rs`).
+- Every menu is drawn from the design: main menu over a pool with drifting Evolies, setup with the habitat picture and grouped settings, habitat picker and habitat list as picture cards, achievements as badge cards with a progress bar, load, settings, credits, the dialogs (a question has its answers in a row, a text field its frame and caret: `crates/game_app/src/plugins/dialog.rs`, `crates/game_app/src/plugins/field.rs`) (`crates/game_app/src/plugins/screens.rs`, `crates/game_app/src/plugins/opening.rs`, `crates/game_app/src/plugins/cards.rs`, `crates/game_app/src/plugins/widgets.rs`).
 - A running experiment has opaque panels around the habitat: top bar with counters and the lifespan bar, sidebar, bottom bar with the run controls and the survival chart of all generations; the camera fits the habitat into what is left (`crates/game_app/src/plugins/bars.rs`, `crates/game_app/src/plugins/stage.rs`).
+- The habitat creator as designed in `docs/design/habitat-creator.md`: top bar, tool rail and bottom bar around the canvas, undo and redo (`crates/game_app/src/plugins/workbench.rs`, `crates/game_app/src/plugins/rail.rs`); the list of habitats with the player's own first and a delete button on their cards (`crates/game_app/src/plugins/shelf.rs`).
+- The overlay that tells what happened to a habitat, with its film (`crates/game_app/src/plugins/overlay.rs`), and a dropped file: shade, plate, flight and ring (`crates/game_app/src/plugins/dropping.rs`, `crates/game_app/src/plugins/dropscene.rs`).
 - Tooltip and achievement pop-up (with the badge) use the design's colours and fonts.
 - Run controls to click: pause, the seven speeds, "until all survive", "skip generations" (`crates/game_app/src/plugins/press.rs`).
 - The sidebar as designed: population or selected Evoly, gene arrows as pictures, the active gene in amber, family line with buttons (`crates/game_app/src/plugins/sidepanel.rs`).
@@ -16,7 +18,8 @@
 ## 2. What is open
 
 - Habitat pictures in the load list (a save's summary does not carry its habitat yet).
-- "Keep this resolution?" after a change. Highlighting in the creator.
+- "Keep this resolution?" after a change. Highlighting in the creator (the outlines in `assets/editor` are not used).
+- A setting "without motion" for the overlay and the drop.
 - Sounds for what happens in an experiment (the cull, total adaptation): music and the sounds of the buttons are built, see `docs/design/music.md`.
 
 ## 3. How rotation works
@@ -83,7 +86,7 @@ fn sized(font: &Handle<Font>, size: f32) -> TextFont {
 }
 ```
 
-Texts that contain ← → ↑ ↓ need the old monospace font until pictures replace the arrows.
+The game loads these through `theme::Fonts`, and Nunito beside them for the languages the two have no letters for. None of them has arrow characters: a direction is always a picture.
 
 ## 7. Gene arrows and the active gene
 
@@ -134,7 +137,7 @@ fn gene_row(active: bool) -> impl Bundle {
 
 ## 8. Habitat pictures
 
-`view::miniature` draws a habitat small from its own rectangles. Use the same function for the load screen of the creator. For the textured look give its nodes an `ImageNode` with `NodeImageMode::Tiled` and the tiles from `assets/habitat`.
+`stage::miniature` works out a habitat small from its own rectangles and `cards::habitat_picture` draws it: on the cards of the picker and of the creator's load screen, in the delete dialog and as the picture that flies in after a drop. For the textured look give its nodes an `ImageNode` with `NodeImageMode::Tiled` and the tiles from `assets/habitat`.
 
 ## 9. Tooltips
 

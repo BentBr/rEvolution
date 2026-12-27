@@ -147,7 +147,11 @@ pub(crate) fn miniature(habitat: &Habitat, width: f32) -> (Vec<Patch>, f32) {
 /// Every rectangle to draw for the current screen, back to front.
 pub(crate) fn stage(shell: &Shell, lab: Option<&Lab>) -> Vec<(Layer, Area)> {
     match shell.screen {
-        Screen::Creator | Screen::HabitatNameDialog | Screen::HabitatList => {
+        Screen::Creator
+        | Screen::HabitatNameDialog
+        | Screen::HabitatList
+        | Screen::Unsaved(_)
+        | Screen::DeleteHabitat => {
             let creator = &shell.creator;
             let mut stage = vec![(Layer::Ground, creator.draft.bounds())];
             stage.extend(
@@ -224,13 +228,6 @@ pub(crate) fn framing(width: f32, height: f32, insets: Insets) -> Framing {
     }
 }
 
-/// The height of the creator's bar: the tallest one measured, or `before` while the bar
-/// is being redrawn and has no size yet - otherwise the habitat would jump for a frame.
-pub(crate) fn bar_height(before: f32, measured: impl Iterator<Item = f32>) -> f32 {
-    let tallest = measured.fold(0.0, f32::max);
-    if tallest > 0.0 { tallest } else { before }
-}
-
 #[cfg(test)]
 mod tests {
     use domain_experiment::ExperimentConfig;
@@ -247,15 +244,6 @@ mod tests {
 
     fn layers(stage: &[(Layer, Area)]) -> Vec<Layer> {
         stage.iter().map(|(layer, _)| *layer).collect()
-    }
-
-    #[test]
-    fn the_creator_bar_keeps_its_height_while_it_is_redrawn() {
-        assert!((bar_height(0.0, [130.0, 90.0].into_iter()) - 130.0).abs() < 0.01, "the tallest");
-        // Choosing a tool redraws the bar: for a frame it has no size, or does not exist.
-        assert!((bar_height(130.0, [0.0].into_iter()) - 130.0).abs() < 0.01, "not laid out yet");
-        assert!((bar_height(130.0, std::iter::empty()) - 130.0).abs() < 0.01, "not there yet");
-        assert!((bar_height(130.0, [150.0].into_iter()) - 150.0).abs() < 0.01, "a new height");
     }
 
     #[test]

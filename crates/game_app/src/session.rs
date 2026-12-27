@@ -12,7 +12,8 @@ use domain_habitat::Habitat;
 use domain_i18n::DateTime;
 use domain_opening::PATIENCE;
 use infra_persistence::{
-    Career, Imported, Library, Palette, SaveGame, SavedHabitat, Unlocked, fingerprint, load,
+    Career, Imported, Library, Palette, PersistenceError, SaveGame, SavedHabitat, Unlocked,
+    fingerprint, load,
 };
 
 use crate::lab::Lab;
@@ -99,31 +100,64 @@ pub(crate) fn save_habitat(
 ) -> Notice {
     match library.save_habitat(name, description, habitat) {
         Ok(_) => Notice::HabitatSaved(name.to_owned()),
-        Err(error) => Notice::SaveFailed(Fault::from(&error)),
+        Err(error) => Notice::HabitatNotSaved(name.to_owned(), Fault::from(&error)),
     }
 }
 
 /// Puts the saved habitat `name` out for others. Says what happened, and where the
-/// file and its picture are.
+/// file and its picture are. `stale` says that the drawing has changes that are not
+/// saved: they do not go out.
 pub(crate) fn share_habitat(
     library: &Library,
     name: &str,
     palette: &Palette,
+    stale: bool,
 ) -> (Notice, Option<PathBuf>) {
     match library.share_habitat(name, palette) {
-        Ok(folder) => (Notice::HabitatShared(name.to_owned()), Some(folder)),
-        Err(error) => (Notice::SaveFailed(Fault::from(&error)), None),
+        Ok(folder) => (Notice::HabitatShared(name.to_owned(), stale), Some(folder)),
+        Err(error) => (Notice::HabitatNotSaved(name.to_owned(), Fault::from(&error)), None),
+    }
+}
+
+/// Removes the saved habitat `name` for good. `unsubscribed` says that the store has
+/// just stopped bringing it.
+pub(crate) fn delete_habitat(library: &Library, name: &str, unsubscribed: bool) -> Notice {
+    match library.delete_habitat(name) {
+        Ok(()) if unsubscribed => Notice::HabitatUnsubscribed(name.to_owned()),
+        Ok(()) => Notice::HabitatDeleted(name.to_owned()),
+        Err(error) => Notice::HabitatStillHere(name.to_owned(), Some(Fault::from(&error))),
+    }
+}
+
+/// What a habitat that came in says.
+pub(crate) fn taken_in(imported: Imported) -> Notice {
+    match imported {
+        Imported::Added(name) => Notice::HabitatImported(name),
+        Imported::Renamed { name, wanted } => Notice::HabitatRenamed { name, wanted },
+        Imported::Known(name) => Notice::HabitatKnown(name),
+        Imported::Renewed(name) => Notice::HabitatRenewed(name),
+    }
+}
+
+/// Why a file was not taken in as a habitat: it is none, it is one the game cannot
+/// use, or it could not be read at all.
+pub(crate) fn refusal(error: &PersistenceError) -> Notice {
+    match error {
+        // No text, or text that is not what the game writes.
+        PersistenceError::Format(_) | PersistenceError::Encoding(_) => Notice::HabitatNotOne,
+        PersistenceError::Io(io) if io.kind() == std::io::ErrorKind::InvalidData => {
+            Notice::HabitatNotOne
+        }
+        PersistenceError::Damaged(_) | PersistenceError::Incompatible { .. } => {
+            Notice::HabitatUnusable(None)
+        }
+        PersistenceError::Io(_) => Notice::HabitatUnusable(Some(Fault::from(error))),
     }
 }
 
 /// Takes the habitat file at `path` in among the player's habitats.
 pub(crate) fn import_habitat(library: &Library, path: &Path) -> Notice {
-    match library.import_habitat(path) {
-        Ok(Imported::Added(name)) => Notice::HabitatImported(name),
-        Ok(Imported::Known(name)) => Notice::HabitatKnown(name),
-        Ok(Imported::Renewed(name)) => Notice::HabitatRenewed(name),
-        Err(error) => Notice::LoadFailed(Fault::from(&error)),
-    }
+    library.import_habitat(path).map_or_else(|error| refusal(&error), taken_in)
 }
 
 /// What the experiment on screen has shown so far, kept up to date generation by
@@ -348,7 +382,7 @@ mod tests {
         );
         let habitat = HabitatId::TheMire.build();
         assert!(
-            matches!(save_habitat(&library, "x", "", &habitat), Notice::SaveFailed(_)),
+            matches!(save_habitat(&library, "x", "", &habitat), Notice::HabitatNotSaved(..)),
             "habitat failure is shown"
         );
     }
@@ -366,11 +400,12 @@ mod tests {
             barrier: [6; 3],
         };
         let maker = Library::new(scratch.0.join("maker"));
-        let nothing = share_habitat(&maker, "My Bog", &palette);
-        assert!(matches!(nothing, (Notice::SaveFailed(_), None)), "nothing saved: {nothing:?}");
+        let nothing = share_habitat(&maker, "My Bog", &palette, false);
+        let unsaved = matches!(nothing, (Notice::HabitatNotSaved(..), None));
+        assert!(unsaved, "nothing saved: {nothing:?}");
         save_habitat(&maker, "My Bog", "Slow going", &HabitatId::TheMire.build());
-        let (said, folder) = share_habitat(&maker, "My Bog", &palette);
-        assert_eq!(said, Notice::HabitatShared("My Bog".to_owned()), "the player is told");
+        let (said, folder) = share_habitat(&maker, "My Bog", &palette, false);
+        assert_eq!(said, Notice::HabitatShared("My Bog".to_owned(), false), "the player is told");
         let folder = folder.expect("where it lies");
         assert!(folder.join("my-bog.png").is_file(), "the picture is there to show");
 
@@ -381,10 +416,48 @@ mod tests {
         let again = import_habitat(&other, &file);
         assert_eq!(again, Notice::HabitatKnown("My Bog".to_owned()), "once is enough");
         let picture = import_habitat(&other, &folder.join("my-bog.png"));
-        assert_eq!(picture, Notice::LoadFailed(Fault::Damaged), "a picture is no habitat");
+        assert_eq!(picture, Notice::HabitatNotOne, "a picture is no habitat");
+        let notes = scratch.0.join("notes.json");
+        fs::write(&notes, "remember the milk").unwrap();
+        assert_eq!(import_habitat(&other, &notes), Notice::HabitatNotOne, "nor is any text");
+        let forged = scratch.0.join("forged.json");
+        fs::write(&forged, fs::read_to_string(&file).unwrap().replace("My Bog", "My Fog")).unwrap();
+        assert_eq!(
+            import_habitat(&other, &forged),
+            Notice::HabitatUnusable(None),
+            "a habitat file changed by hand is one, but not one to use"
+        );
         let missing = import_habitat(&other, &folder.join("nothing.json"));
-        assert_eq!(missing, Notice::LoadFailed(Fault::Missing), "and no file is no file");
+        assert_eq!(
+            missing,
+            Notice::HabitatUnusable(Some(Fault::Missing)),
+            "and a file that cannot be read says why"
+        );
         assert_eq!(other.habitats().unwrap().len(), 1, "one habitat came of all this");
+
+        let renamed = Library::new(scratch.0.join("renamed"));
+        save_habitat(&renamed, "My Bog", "", &HabitatId::TheWall.build());
+        assert_eq!(
+            import_habitat(&renamed, &file),
+            Notice::HabitatRenamed { name: "My Bog 2".to_owned(), wanted: "My Bog".to_owned() },
+            "where the name is taken it comes in under another one, and says so"
+        );
+        assert_eq!(
+            delete_habitat(&renamed, "My Bog 2", false),
+            Notice::HabitatDeleted("My Bog 2".to_owned()),
+            "a habitat can be removed again"
+        );
+        assert_eq!(
+            delete_habitat(&renamed, "My Bog", true),
+            Notice::HabitatUnsubscribed("My Bog".to_owned()),
+            "also one the store has just stopped bringing"
+        );
+        assert_eq!(
+            delete_habitat(&renamed, "My Bog", false),
+            Notice::HabitatStillHere("My Bog".to_owned(), Some(Fault::Missing)),
+            "what is not there cannot be removed, and that is said"
+        );
+        assert_eq!(renamed.habitats().unwrap().len(), 0, "nothing is left");
     }
 
     #[test]

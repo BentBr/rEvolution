@@ -292,6 +292,16 @@ seeds can always run side by side — see [measurement](07-measurement.md).
   count. Resetting the achievements empties it.
 - Custom habitats and the settings are the exception: they are JSON (`habitats/name.json`,
   `settings.json`) for simplicity, with their own format numbers, and are never removed.
+- **When a habitat was made** [built]: its file says when it was first saved and when it
+  was last changed. The lists of habitats show the player's own first, newest first, then
+  the built-in ones - in the creator's list and in the picker of a new experiment alike.
+- **What happened to a habitat** [built]: saving, sharing, taking in, deleting and their
+  failures are said in an overlay below the top bar, with a short film and a rim in the
+  colour of the outcome (survival, birth, a note, loss) - never by the colour alone. Good
+  news goes by itself after 5 s; anything else stays until it is closed. What is under
+  way - a habitat on its way to the Workshop, a subscription Steam is asked to end - is
+  said too, until the answer comes. A click on the overlay never reaches what is below
+  it. The achievement pop-up stands aside at the east edge on these screens.
 - **A habitat for somebody else** [built]: "Share habitat" in the creator puts the saved
   habitat on its canvas - as it was saved, not as it is being changed - into `shared/` in
   the data folder, with a picture of it (PNG, 640 x 360), and shows that folder. The file
@@ -316,6 +326,15 @@ seeds can always run side by side — see [measurement](07-measurement.md).
   and piece is a real rectangle inside it, texts of the lengths the game gives and without
   invisible signs. What comes in is written anew by the game; anything else is refused
   and the player is told. A habitat file made by hand can still be put into `habitats/`.
+  While a file hangs over the window, the window is shaded, framed in dashes and says what
+  letting go does; let go, a film shows what came of it (1.2 s) and a new habitat flies to
+  its place (0.45 s): to its card, which is ringed for a moment, or onto the creator's
+  canvas, where it is opened. A creator with unsaved changes asks first - the habitat is
+  the player's whatever the answer; after "save and open" the overlay also names the
+  drawing that was saved. Several files come one after the other, and the creator opens
+  the last. The flight is laid out in the window as it is, at every interface scale. The pointer's
+  place is not known during a drag, so nothing follows it. Not checked by hand yet: a real
+  drag on macOS and Windows.
 - Files live in `~/.rEvolution` on macOS, in `C:\Users\<name>\Saved Games\rEvolution` on
   Windows and in `~/.local/share/rEvolution` on Linux - or in the folder given with
   `--data-dir`. Inside: `saves/`, `habitats/`, `shared/`, `market/` (only at a store), `settings.json`, `achievements.revo`,

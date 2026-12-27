@@ -70,6 +70,9 @@ fn creator_made(habitat: &Habitat) -> bool {
 pub enum Imported {
     /// It is among the player's habitats now, under this name.
     Added(String),
+    /// It is among the player's habitats now, as `name`: the player had a habitat
+    /// called `wanted` already.
+    Renamed { name: String, wanted: String },
     /// The player has this very habitat already, under this name.
     Known(String),
     /// A habitat that came from a store before was changed by its maker: the one of
@@ -153,7 +156,11 @@ impl Library {
                 &foreign.habitat,
                 taken_in,
             );
-            write_json(&self.file(HABITATS, &earlier.name, JSON)?, &file.at_the_store(item))?;
+            let dates = (earlier.created, self.now().or(earlier.updated));
+            write_json(
+                &self.file(HABITATS, &earlier.name, JSON)?,
+                &file.at_the_store(item).dated(dates),
+            )?;
             return Ok(Imported::Renewed(earlier.name.clone()));
         }
         if let Some(same) = own.iter().find(|saved| saved.habitat == foreign.habitat) {
@@ -161,8 +168,12 @@ impl Library {
         }
         let name = free_name(&foreign.name, &own);
         let file = HabitatFile::sealed(&name, &foreign.description, &foreign.habitat, taken_in);
-        write_json(&self.file(HABITATS, &name, JSON)?, &file.at_the_store(item))?;
-        Ok(Imported::Added(name))
+        let arrived = (self.now(), self.now());
+        write_json(&self.file(HABITATS, &name, JSON)?, &file.at_the_store(item).dated(arrived))?;
+        if name == foreign.name {
+            return Ok(Imported::Added(name));
+        }
+        Ok(Imported::Renamed { name, wanted: foreign.name.clone() })
     }
 }
 
@@ -295,6 +306,8 @@ mod tests {
             mastered: false,
             imported: false,
             item: None,
+            created: None,
+            updated: None,
         };
         assert_eq!(free_name("Bog", &[]), "Bog", "free as it is");
         assert_eq!(free_name("Bog", &[saved("bog!")]), "Bog 2", "the file name counts");

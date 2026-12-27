@@ -89,8 +89,26 @@ the canvas.
 **Load habitat** puts a habitat on the canvas to be changed: any saved one, or a built-in
 one as a starting point. A saved habitat is saved again under its own name, which replaces
 it. Built-in habitats cannot be overwritten: their names (in either language) are refused,
-so a changed built-in habitat needs a name of its own. **Reset** returns to the empty
-habitat. The canvas is drawn below the tool bar, never under it.
+so a changed built-in habitat needs a name of its own. **Reset** empties the drawing; the
+name stays, and the step can be undone.
+
+The creator has three panels and the canvas between them: a top bar (back, the habitat's name
+and whether it has unsaved changes, load, share, delete, save), a rail of tools at the west
+(drawing tools, then move and erase, undo and redo, reset) and a bar at the bottom that says
+what the chosen tool does and whether the habitat can be used. The tool in use is light, not
+amber. Every finished action can be **undone and redone** (Ctrl/Cmd+Z, Shift+Ctrl/Cmd+Z);
+loading another habitat forgets the steps.
+
+Leaving a drawing with unsaved changes - back, loading another, or a dropped habitat that
+wants the canvas - asks first: keep editing, go on without saving, or save and go on. A
+drawing with a flaw cannot be saved from there. "Save and go on" goes on only once the
+drawing is on disk: if it cannot be saved, the player is still at it and is told why. A
+drawing is called by a new name only once it is saved under it.
+
+**Delete** removes one of the player's own habitats for good, after a question that names
+it and shows its picture - from the creator's top bar or from its card in the list. Saved
+experiments in that habitat keep working: a save holds its habitat. Built-in habitats
+cannot be deleted.
 
 A habitat can be saved under a name once it is valid, and is then offered in the experiment
 setup next to the built-in ones. Valid means:

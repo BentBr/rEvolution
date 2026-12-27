@@ -5,14 +5,17 @@ use bevy::prelude::*;
 
 use super::cards::card;
 use super::controls::{choice, entry, facts, languages, slider};
+use super::dialog::dialog;
 use super::menu::MenuRoot;
 use super::opening::{main_menu, setup};
 use super::scroll::PageBody;
+use super::shelf::section;
 use super::stepper::{check, stepper};
-use super::theme::{ABYSS, EMBER, EVOLY, HULL, Icon, MIST, RADIUS_PANEL, SHELL, VEIL};
+use super::theme::{ABYSS, EMBER, EVOLY, Icon, MIST, SHELL};
 use super::widgets::{
-    Kit, Shape, Tone, button, column, head, icon, icon_button, line, look, progress, rounded, words,
+    Kit, Shape, Tone, button, column, icon, icon_button, idle, line, progress, words,
 };
+use super::workbench::workbench;
 use crate::shell::{Card, Layout, Panel, Picture, Row, UiAction};
 
 /// The width a page has for its content at the designed window size.
@@ -39,18 +42,19 @@ pub(crate) fn plain(parent: &mut ChildSpawnerCommands, kit: &Kit, row: &Row, ton
             parent.spawn(words(title, kit.fonts.display(32.0), SHELL));
         }
         Row::Text(text) => {
-            parent.spawn(words(text, kit.fonts.text(16.0), MIST));
+            parent.spawn(words(text, kit.fonts.text(17.0), MIST));
         }
         Row::Warning(text) => {
             parent.spawn(line(8.0)).with_children(|warning| {
                 warning.spawn(icon(kit, Icon::Warning, 20.0, EMBER));
-                warning.spawn(words(text, kit.fonts.text(16.0), SHELL));
+                warning.spawn(words(text, kit.fonts.text(17.0), SHELL));
             });
         }
         Row::Rule => {
             let line = Node { width: Val::Percent(100.0), height: Val::Px(2.0), ..default() };
             parent.spawn((line, BackgroundColor(super::theme::LIFT)));
         }
+        Row::Section { title, aside } => section(parent, kit, title, aside.as_ref()),
         Row::Group(heading) => {
             let node = Node { margin: UiRect::top(Val::Px(10.0)), ..default() };
             parent.spawn(node).with_children(|node| {
@@ -79,6 +83,17 @@ pub(crate) fn plain(parent: &mut ChildSpawnerCommands, kit: &Kit, row: &Row, ton
             slider(parent, kit, (label, value), (*dial, *share), *muted);
         }
         Row::Progress { part, whole } => progress(parent, (*part, *whole), (220.0, 10.0), EVOLY),
+        Row::Idle(caption, action) => {
+            idle(parent, kit, caption, *action, Shape::new(46.0, 18.0, tone));
+        }
+        // These have their places in the creator and nowhere else.
+        Row::Icons(_)
+        | Row::Pictured(..)
+        | Row::Named { .. }
+        | Row::State { .. }
+        | Row::Tool { .. }
+        | Row::Hint { .. }
+        | Row::Verdict { .. } => {}
     }
 }
 
@@ -86,7 +101,7 @@ pub(crate) fn plain(parent: &mut ChildSpawnerCommands, kit: &Kit, row: &Row, ton
 fn card_width(cards: &[&Card]) -> f32 {
     let per_line: f32 = match cards.first().map(|card| &card.picture) {
         Some(Picture::None) => 2.0,
-        Some(Picture::Habitat(_)) if cards.len() > 6 => 4.0,
+        Some(Picture::Habitat(_)) => 4.0,
         // Six badges abreast: the seven habitats and the milestones, on a page that scrolls.
         Some(Picture::Badge(_)) => 6.0,
         _ => 3.0,
@@ -199,88 +214,13 @@ fn page(commands: &mut Commands, kit: &Kit, panel: &Panel) {
     });
 }
 
-/// A card in the middle of the window; what lies behind it is dimmed.
-fn dialog(commands: &mut Commands, kit: &Kit, panel: &Panel) {
-    let screen = Node {
-        justify_content: JustifyContent::Center,
-        align_items: AlignItems::Center,
-        ..full_screen()
-    };
-    commands.spawn((MenuRoot, screen, BackgroundColor(VEIL))).with_children(|screen| {
-        let window = Node {
-            width: Val::Px(440.0),
-            padding: UiRect::all(Val::Px(26.0)),
-            border_radius: rounded(RADIUS_PANEL),
-            ..column(10.0)
-        };
-        let heads = panel.rows.iter().find_map(|row| match row {
-            Row::Button(_, action) => head(*action),
-            _ => None,
-        });
-        screen.spawn((window, BackgroundColor(HULL))).with_children(|window| {
-            for row in &panel.rows {
-                match row {
-                    Row::Title(title) => {
-                        window.spawn(line(10.0)).with_children(|title_line| {
-                            if let Some(picture) = heads {
-                                title_line.spawn(icon(kit, picture, 30.0, EMBER));
-                            }
-                            title_line.spawn(words(title, kit.fonts.display(26.0), SHELL));
-                        });
-                    }
-                    Row::Text(text) => {
-                        window.spawn(words(text, kit.fonts.text(16.0), SHELL));
-                    }
-                    Row::Button(caption, action) => {
-                        let tone = match action {
-                            UiAction::ResetAchievements => Tone::Danger,
-                            _ if look(*action).1 => Tone::Primary,
-                            _ => Tone::Raised,
-                        };
-                        let shape = Shape::new(46.0, 17.0, tone).centered();
-                        button(window, kit, caption, *action, shape);
-                    }
-                    _ => plain(window, kit, row, Tone::Raised),
-                }
-            }
-        });
-    });
-}
-
-/// The creator's tools along the top edge, what it has to say below them.
-fn top_bar(commands: &mut Commands, kit: &Kit, panel: &Panel) {
-    let bar = Node {
-        position_type: PositionType::Absolute,
-        top: Val::Px(0.0),
-        left: Val::Px(0.0),
-        width: Val::Percent(100.0),
-        padding: UiRect::axes(Val::Px(12.0), Val::Px(8.0)),
-        ..column(6.0)
-    };
-    commands.spawn((MenuRoot, bar, BackgroundColor(HULL))).with_children(|bar| {
-        let buttons = Node { flex_wrap: FlexWrap::Wrap, row_gap: Val::Px(6.0), ..line(8.0) };
-        bar.spawn(buttons).with_children(|buttons| {
-            for row in &panel.rows {
-                if let Row::Button(caption, action) = row {
-                    button(buttons, kit, caption, *action, Shape::new(40.0, 16.0, Tone::Raised));
-                }
-            }
-        });
-        for row in &panel.rows {
-            if let Row::Text(text) = row {
-                bar.spawn(words(text, kit.fonts.text(15.0), SHELL));
-            }
-        }
-    });
-}
-
 pub(crate) fn spawn(commands: &mut Commands, kit: &Kit, panel: &Panel) {
     match panel.layout {
         Layout::Dialog => dialog(commands, kit, panel),
         Layout::Main => main_menu(commands, kit, panel),
         Layout::Page => page(commands, kit, panel),
         Layout::Setup => setup(commands, kit, panel),
-        Layout::TopBar => top_bar(commands, kit, panel),
+        Layout::Workbench => workbench(commands, kit, panel),
     }
 }
 
@@ -291,6 +231,8 @@ mod tests {
     fn card(picture: Picture) -> Card {
         Card {
             standing: None,
+            remove: None,
+            fresh: false,
             picture,
             title: String::new(),
             lines: Vec::new(),
@@ -300,7 +242,7 @@ mod tests {
     }
 
     #[test]
-    fn cards_fill_their_lines_six_three_four_or_two_abreast() {
+    fn cards_fill_their_lines_six_four_or_two_abreast() {
         let badge = card(Picture::Badge(None));
         let badges = vec![&badge; 25];
         let six = card_width(&badges);
@@ -314,14 +256,17 @@ mod tests {
             "saves in two columns"
         );
         let habitat = card(Picture::Habitat(Box::new(domain_habitat::HabitatId::TheWall.build())));
-        let few = vec![&habitat; 5];
+        let few = vec![&habitat; 2];
         let many = vec![&habitat; 9];
-        assert!((card_width(&few) - three).abs() < 0.01, "a few habitats are shown large");
         let four = card_width(&many);
         assert!(
-            four.mul_add(4.0, GAP * 3.0) <= PAGE_WIDTH,
-            "many habitats: four fit a line: {four}"
+            four.mul_add(4.0, GAP * 3.0) <= PAGE_WIDTH && four.mul_add(5.0, GAP * 4.0) > PAGE_WIDTH,
+            "habitats: four fit a line: {four}"
         );
-        assert!(four < card_width(&few), "and each is smaller");
+        assert!(
+            (card_width(&few) - four).abs() < 0.01,
+            "a part with few habitats has cards of the same size as one with many"
+        );
+        assert!(four < three, "smaller than three abreast would be");
     }
 }
