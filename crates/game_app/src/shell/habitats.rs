@@ -177,6 +177,22 @@ impl Shell {
         effects
     }
 
+    /// Starts the paused experiment anew with the settings it has now, its seed
+    /// included: the same history again, unless a setting was changed on the way. Who
+    /// founds it is what the setup says, as at its first start.
+    pub(super) fn restart(&mut self) -> Vec<Effect> {
+        let (Screen::Pause, Some(config)) = (self.screen, self.running.clone()) else {
+            return Vec::new();
+        };
+        self.screen = Screen::Lab;
+        self.notice = None;
+        let from = self.founders_save().map(|(path, _)| path.clone());
+        vec![from.map_or_else(
+            || Effect::Start(config.clone()),
+            |path| Effect::Found(config.clone(), path),
+        )]
+    }
+
     /// The card of a built-in habitat with its level, and how the player stands with
     /// it: mastered, open, or locked - then it says what opens it and cannot be chosen.
     fn standing_card(&self, card: Card, habitat: HabitatId) -> Card {
@@ -407,5 +423,26 @@ mod tests {
         shell.career.mastered.insert(chosen);
         assert_eq!(standing(&shell), Some((Some(chosen.level()), Access::Mastered)), "the medal");
         assert_eq!(shell.stands_with(999), None, "no habitat, no standing");
+    }
+
+    #[test]
+    fn the_pause_menu_restarts_the_experiment_with_the_settings_it_has() {
+        let mut shell = paused(HabitatId::TheMire);
+        let running = shell.running.clone().unwrap();
+        assert!(
+            shell.panel().rows.contains(&Row::Button("Restart".to_owned(), UiAction::Restart)),
+            "the pause menu offers it"
+        );
+        // A setting changed on the way stays changed: the experiment as it is, anew.
+        shell.running = Some(ExperimentConfig { lifespan_seconds: 31, ..running.clone() });
+        let effects = shell.apply(UiAction::Restart);
+        let expected = ExperimentConfig { lifespan_seconds: 31, ..running };
+        assert_eq!(effects, vec![Effect::Start(expected.clone())], "a new lab, the same seed");
+        assert_eq!(shell.screen, Screen::Lab, "and it is on screen");
+        assert_eq!(shell.running, Some(expected), "what runs is what ran");
+        assert!(shell.apply(UiAction::Restart).is_empty(), "only from the pause menu");
+        shell.screen = Screen::Pause;
+        shell.running = None;
+        assert!(shell.apply(UiAction::Restart).is_empty(), "and only an experiment restarts");
     }
 }

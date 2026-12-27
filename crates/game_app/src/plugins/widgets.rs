@@ -56,9 +56,9 @@ pub(crate) const fn look(action: UiAction) -> (Option<Icon>, bool) {
     match action {
         UiAction::Start | UiAction::Open(Screen::Setup | Screen::Lab) => (Some(Icon::Play), true),
         UiAction::Confirm => (Some(Icon::Check), true),
-        UiAction::ResetAchievements | UiAction::Open(Screen::AchievementsReset) => {
-            (Some(Icon::Reset), false)
-        }
+        UiAction::ResetAchievements
+        | UiAction::Restart
+        | UiAction::Open(Screen::AchievementsReset) => (Some(Icon::Reset), false),
         UiAction::Open(Screen::Load | Screen::HabitatList) => (Some(Icon::Open), false),
         UiAction::Open(Screen::Creator) => (Some(Icon::Barrier), false),
         UiAction::Open(Screen::Achievements) => (Some(Icon::Trophy), false),
@@ -318,6 +318,7 @@ mod tests {
         assert_eq!(head(UiAction::Recolonise(true)), Some(Icon::Extinct), "the question");
         assert_eq!(head(UiAction::Confirm), None, "other dialogs have a plain head");
         assert_eq!(look(UiAction::NextHabitat), (Some(Icon::Next), false), "on to the next");
+        assert_eq!(look(UiAction::Restart), (Some(Icon::Reset), false), "from the start again");
         assert_eq!(
             look(UiAction::ResetAchievements),
             (Some(Icon::Reset), false),

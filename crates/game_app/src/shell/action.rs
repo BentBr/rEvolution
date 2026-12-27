@@ -100,6 +100,8 @@ pub(crate) enum UiAction {
     /// Leave the mastered habitat of the running experiment for the setup of the next
     /// one that is not mastered yet.
     NextHabitat,
+    /// Start the experiment on screen anew: the same settings, the same seed.
+    Restart,
     Quit,
     /// Show one of the addresses of the credits page in the browser.
     OpenLink(Link),

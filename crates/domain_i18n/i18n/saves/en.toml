@@ -5,6 +5,7 @@
 no_saves = "No saved experiments yet"
 paused_title = "Paused"
 resume = "Resume"
+restart = "Restart"
 save_experiment = "Save experiment"
 main_menu = "Main menu"
 name_label = "Name: {0}_"

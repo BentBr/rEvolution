@@ -5,6 +5,7 @@
 no_saves = "Nessun esperimento salvato"
 paused_title = "In pausa"
 resume = "Riprendi"
+restart = "Ricomincia"
 save_experiment = "Salva esperimento"
 main_menu = "Menu principale"
 name_label = "Nome: {0}_"

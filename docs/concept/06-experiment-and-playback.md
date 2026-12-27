@@ -116,7 +116,8 @@ mutation have no flags.
   the window comes from the translation files (`crates/domain_i18n/i18n/`, one folder per
   area, one TOML file per language); the
   command-line output is English only.
-- **Esc** in a running experiment opens the pause menu: resume, save, the settings of this
+- **Esc** in a running experiment opens the pause menu: resume, save, restart (the experiment anew with the settings
+  it has now and the same seed; what was not saved is gone), the settings of this
   experiment, change habitat, change settings, founders from a saved experiment (each once
   it is open, [15](15-the-game.md)), main menu.
 - **Settings of this experiment** [built]: every line of the setup form with the value the

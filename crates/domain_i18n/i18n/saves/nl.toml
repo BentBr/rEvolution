@@ -5,6 +5,7 @@
 no_saves = "Nog geen opgeslagen experimenten"
 paused_title = "Gepauzeerd"
 resume = "Verder"
+restart = "Opnieuw beginnen"
 save_experiment = "Experiment opslaan"
 main_menu = "Hoofdmenu"
 name_label = "Naam: {0}_"

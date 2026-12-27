@@ -5,6 +5,7 @@
 no_saves = "Ainda não há experiências guardadas"
 paused_title = "Em pausa"
 resume = "Continuar"
+restart = "Recomeçar"
 save_experiment = "Guardar experiência"
 main_menu = "Menu principal"
 name_label = "Nome: {0}_"

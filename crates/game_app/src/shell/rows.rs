@@ -186,6 +186,7 @@ impl Shell {
             Row::Title(self.label(Msg::PausedTitle)),
             self.button(Msg::Resume, UiAction::Open(Screen::Lab)),
             self.button(Msg::SaveExperiment, UiAction::Open(Screen::SaveDialog)),
+            self.button(Msg::Restart, UiAction::Restart),
             self.button(Msg::ExperimentSettings, UiAction::Open(Screen::ExperimentSettings)),
             self.button(Msg::NextHabitat, UiAction::NextHabitat),
             self.button(Msg::ChangeHabitat, UiAction::Open(Screen::HabitatChange)),

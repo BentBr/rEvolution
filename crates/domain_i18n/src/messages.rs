@@ -101,7 +101,7 @@ messages! {
         HabitatLevel, HabitatMastered, HabitatLocked,
     ];
     "saves" => [
-        NoSaves, SaveGenerations, SaveFile, PausedTitle, Resume, SaveExperiment, MainMenu, NameLabel, NameHint, DescriptionLabel, DescriptionHint,
+        NoSaves, SaveGenerations, SaveFile, PausedTitle, Resume, Restart, SaveExperiment, MainMenu, NameLabel, NameHint, DescriptionLabel, DescriptionHint,
         Save, Saved, SaveFailed, LoadFailed, NameRequired, DataFolder,
         ExperimentSettings, ExperimentSettingsNote, CopySeed, CopySettings, Copied,
     ];
