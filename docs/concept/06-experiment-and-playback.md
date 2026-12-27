@@ -302,7 +302,7 @@ seeds can always run side by side — see [measurement](07-measurement.md).
   in a folder under `market/` with its picture beside it, and Steam fetches both. Shared
   again, the same Workshop item is renewed - the habitat's file keeps the item's number.
   A habitat the player subscribes to in the Workshop appears among their habitats by
-  itself, at the start and while the game runs; it comes in exactly as a dropped file
+  itself, at the start and whenever a list of habitats opens; it comes in exactly as a dropped file
   does, with every check. When its maker shares a changed version, it is renewed where
   it is ([Steam](16-steam.md)). Dropped files are not looked at then. The player's own shared
   habitat does not come back as somebody else's. Started without Steam, the same build

@@ -6,39 +6,44 @@
     reason = "Bevy system parameters (Res, Query, ...) are taken by value by design"
 )]
 
-use std::collections::BTreeSet;
-
 use bevy::prelude::*;
 
 use super::awards::Shop;
 use super::effects::Store;
-use crate::shell::Shell;
-use crate::trade::{heard, take_in};
+use crate::shell::{Screen, Shell};
+use crate::trade::{Fetch, Seen, heard, looks};
 
-/// How long the store is left alone between two looks at what it has brought.
-const BETWEEN_LOOKS: f32 = 3.0;
-
-/// Lets the store work, every frame, and tells the player what it answered. Every few
-/// seconds it also takes in the habitats of others that have arrived.
+/// Lets the store work, every frame, and tells the player what it answered. At the
+/// start of the game and whenever a list of habitats opens it also takes in the habitats
+/// of others that the store has brought - beside the window, on a thread of its own.
 pub(crate) fn trade(
-    time: Res<Time<Real>>,
     store: Res<Store>,
     mut shop: ResMut<Shop>,
     mut shell: ResMut<Shell>,
-    mut seen: Local<BTreeSet<(u64, u64)>>,
-    mut wait: Local<f32>,
+    mut seen: Local<Seen>,
+    mut before: Local<Option<Screen>>,
+    mut fetch: Local<Fetch>,
 ) {
     let mut said = None;
     for news in shop.0.news() {
         said = Some(heard(&store.0, news));
     }
-    *wait -= time.delta_secs();
-    if shell.at_a_store() && *wait <= 0.0 {
-        *wait = BETWEEN_LOOKS;
-        let arrivals = shop.0.arrivals();
-        said = take_in(&store.0, &arrivals, &shell.customs, &mut seen).or(said);
+    let look = looks(*before, shell.screen);
+    *before = Some(shell.screen);
+    if look && shell.at_a_store() && !fetch.is_running() {
+        fetch.start(store.0.clone(), shop.0.arrivals(), shell.customs.clone(), seen.clone());
     }
-    // Only then is the shell touched: a touched shell is drawn anew.
+    // Only when there is something to say is the shell touched: a touched shell is
+    // drawn anew.
+    if let Some(brought) = fetch.finished() {
+        *seen = brought.seen;
+        if let Some(customs) = brought.customs {
+            shell.customs = customs;
+            shell.notice = brought.said;
+        } else if brought.said.is_some() {
+            shell.notice = brought.said;
+        }
+    }
     if said.is_some() {
         shell.notice = said;
         shell.customs = store.0.habitats().unwrap_or_default();

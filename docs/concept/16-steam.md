@@ -67,9 +67,11 @@ is the test that is still missing, and the list at the end is its plan.
   item. Sharing the habitat again - changed or not - renews that item and makes no second.
 - **[built]** **The terms.** Steam may answer that the player has yet to accept the
   Workshop's terms; the game says so, and that others see the habitat only afterwards.
-- **[built]** **Getting.** Subscribing happens in Steam, not in the game. The game looks
-  every three seconds at what Steam has put on the machine and takes each item in once
-  per start. It comes in exactly like a dropped file: only a sealed habitat file of at
+- **[built]** **Getting.** Subscribing happens in Steam, not in the game. The game looks at
+  what Steam has put on the machine when it starts and whenever a list of habitats to
+  choose from opens (the creator's, and the one of a new experiment), and takes each
+  delivery in once. The files are read and checked beside the window, on a thread of
+  their own: the game never waits for them. It comes in exactly like a dropped file: only a sealed habitat file of at
   most 1 MiB that the creator could have made, written anew by the game, not mastered,
   marked as somebody else's, under a free name. The very same habitat is not taken in
   twice, and the player's own shared habitat does not come back as somebody else's.
@@ -142,10 +144,11 @@ Steam's own documentation when doing it.
    - a habitat is published, shows in the Workshop with name, text and picture, and
      *Panspermia* unlocks;
    - sharing it again changes the same item;
-   - a second account subscribes, the habitat appears in its game within seconds,
+   - a second account subscribes, the habitat appears in its game when a list of
+     habitats is opened,
      mastering it unlocks *Invasive Species*;
    - the first account changes the habitat and shares it again: at the second it is
-     renewed in place, within seconds or at the next start;
+     renewed in place when a list of habitats is opened, or at the next start;
    - with Steam closed the same build starts and behaves like the ordinary one.
 4. Decide the gaps above.
 5. Windows first. A macOS build at Steam additionally needs an Apple developer account,

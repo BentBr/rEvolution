@@ -2,12 +2,14 @@
 //! it, what the store answers and what it brings. The file work behind `plugins/market.rs`.
 
 use std::collections::BTreeSet;
+use std::sync::{Arc, Mutex};
+use std::thread::{Builder, JoinHandle};
 
 use domain_achievements::AchievementId;
 use infra_persistence::{Imported, Library, Palette, SavedHabitat};
 use infra_store::{Arrival, News, Offer, Storefront};
 
-use crate::shell::{Fault, Notice};
+use crate::shell::{Fault, Notice, Screen};
 
 /// Tells the store the game runs in that the player has these achievements, each by
 /// the name the store knows it by.
@@ -65,7 +67,7 @@ pub(crate) fn take_in(
     library: &Library,
     arrivals: &[Arrival],
     own: &[SavedHabitat],
-    seen: &mut BTreeSet<(u64, u64)>,
+    seen: &mut Seen,
 ) -> Option<Notice> {
     let mut said = None;
     for arrival in arrivals {
@@ -81,6 +83,77 @@ pub(crate) fn take_in(
         }
     }
     said
+}
+
+/// Whether now is a moment to look at what the store has brought: at the start of the
+/// game (`before` is nothing), and whenever a list of habitats to choose from opens -
+/// the creator's and the one of a new experiment.
+pub(crate) fn looks(before: Option<Screen>, now: Screen) -> bool {
+    let lists = matches!(now, Screen::HabitatList | Screen::HabitatPicker);
+    before.is_none_or(|before| before != now && lists)
+}
+
+/// Which deliveries were taken in already: the item and when the store put it there.
+pub(crate) type Seen = BTreeSet<(u64, u64)>;
+
+/// What a look at the store's deliveries came to.
+#[derive(Debug)]
+pub(crate) struct Brought {
+    /// What to tell the player, if anything.
+    pub(crate) said: Option<Notice>,
+    /// Every delivery taken in so far.
+    pub(crate) seen: Seen,
+    /// The player's habitats as they are now, if the look changed anything.
+    pub(crate) customs: Option<Vec<SavedHabitat>>,
+}
+
+/// Where a look leaves what it came to.
+type Result = Arc<Mutex<Option<Brought>>>;
+
+/// Taking in what the store brought, on a thread of its own: reading and checking
+/// files never holds up the window.
+#[derive(Debug, Default)]
+pub(crate) struct Fetch(Option<(Result, JoinHandle<()>)>);
+
+impl Fetch {
+    /// Whether a look is under way.
+    pub(crate) const fn is_running(&self) -> bool {
+        self.0.is_some()
+    }
+
+    /// Starts taking `arrivals` in. If no thread is to be had nothing happens now: the
+    /// next look tries again.
+    pub(crate) fn start(
+        &mut self,
+        library: Library,
+        arrivals: Vec<Arrival>,
+        own: Vec<SavedHabitat>,
+        mut seen: Seen,
+    ) {
+        let slot: Result = Arc::new(Mutex::new(None));
+        let done = Arc::clone(&slot);
+        let work = move || {
+            let said = take_in(&library, &arrivals, &own, &mut seen);
+            let customs = said.as_ref().and_then(|_| library.habitats().ok());
+            if let Ok(mut result) = done.lock() {
+                *result = Some(Brought { said, seen, customs });
+            }
+        };
+        if let Ok(thread) = Builder::new().name("workshop".to_owned()).spawn(work) {
+            self.0 = Some((slot, thread));
+        }
+    }
+
+    /// What the look came to, once, when it is done. Until then nothing.
+    pub(crate) fn finished(&mut self) -> Option<Brought> {
+        let (slot, thread) = self.0.as_ref()?;
+        let brought = slot.lock().ok().and_then(|mut result| result.take());
+        // A look that ended without a result has failed: the next one starts afresh.
+        if brought.is_some() || thread.is_finished() {
+            self.0 = None;
+        }
+        brought
+    }
 }
 
 #[cfg(test)]
@@ -186,6 +259,50 @@ mod tests {
         let empty = [Arrival { item: 5, folder: dir.join("nothing"), stamp: 1 }];
         let failed = take_in(&theirs, &empty, &[], &mut seen);
         assert!(matches!(failed, Some(Notice::LoadFailed(_))), "a delivery without a habitat");
+        drop(fs::remove_dir_all(&dir));
+    }
+
+    #[test]
+    fn the_store_is_looked_at_on_start_and_when_a_list_of_habitats_opens() {
+        assert!(looks(None, Screen::MainMenu), "at the start, wherever the game opens");
+        assert!(looks(Some(Screen::Creator), Screen::HabitatList), "the creator's list opens");
+        assert!(looks(Some(Screen::Setup), Screen::HabitatPicker), "the setup's list opens");
+        assert!(!looks(Some(Screen::HabitatList), Screen::HabitatList), "not while it stays open");
+        assert!(!looks(Some(Screen::HabitatPicker), Screen::HabitatPicker), "nor this one");
+        for elsewhere in [Screen::MainMenu, Screen::Setup, Screen::Creator, Screen::Lab] {
+            assert!(!looks(Some(Screen::HabitatList), elsewhere), "{elsewhere:?} is no list");
+        }
+    }
+
+    #[test]
+    fn deliveries_are_taken_in_beside_the_window_and_reported_once() {
+        let dir = std::env::temp_dir().join(format!("revolution-fetch-{}", std::process::id()));
+        drop(fs::remove_dir_all(&dir));
+        let (maker, theirs) = (Library::new(dir.join("maker")), Library::new(dir.join("theirs")));
+        maker.save_habitat("My Bog", "wet", &HabitatId::TheMire.build()).unwrap();
+        let staged = maker.stage_habitat("My Bog", &palette()).unwrap();
+        let arrivals = vec![Arrival { item: 3, folder: staged.folder, stamp: 1 }];
+
+        let mut fetch = Fetch::default();
+        assert!(!fetch.is_running() && fetch.finished().is_none(), "nothing under way");
+        fetch.start(theirs.clone(), arrivals.clone(), Vec::new(), Seen::new());
+        assert!(fetch.is_running(), "started, and the caller goes on");
+        let wait = |look: &mut Fetch| loop {
+            if let Some(brought) = look.finished() {
+                break brought;
+            }
+            assert!(look.is_running(), "a look ends with what it came to");
+            std::thread::yield_now();
+        };
+        let brought = wait(&mut fetch);
+        assert_eq!(brought.said, Some(Notice::HabitatImported("My Bog".to_owned())), "it came");
+        assert_eq!(brought.seen, Seen::from([(3, 1)]), "and is remembered");
+        assert_eq!(brought.customs.map(|customs| customs.len()), Some(1), "the new list with it");
+        assert!(!fetch.is_running() && fetch.finished().is_none(), "reported once");
+
+        fetch.start(theirs, arrivals, Vec::new(), brought.seen);
+        let again = wait(&mut fetch);
+        assert!(again.said.is_none() && again.customs.is_none(), "nothing new: nothing changes");
         drop(fs::remove_dir_all(&dir));
     }
 
