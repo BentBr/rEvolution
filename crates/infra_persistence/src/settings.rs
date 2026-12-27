@@ -52,6 +52,10 @@ impl Volume {
 #[serde(default)]
 pub struct Settings {
     pub locale: Locale,
+    /// The language is the one of the operating system, taken at every start, until
+    /// the player chooses one. A file written before this existed has a chosen one.
+    #[serde(default)]
+    pub language_from_system: bool,
     pub display: DisplayMode,
     /// The size of the window, in logical pixels; used in [`DisplayMode::Window`]. One
     /// of [`RESOLUTIONS`], or whatever the player dragged the window to.
@@ -69,6 +73,7 @@ impl Default for Settings {
     fn default() -> Self {
         Self {
             locale: Locale::default(),
+            language_from_system: true,
             display: DisplayMode::default(),
             resolution: DEFAULT_RESOLUTION,
             ui_scale: 100,

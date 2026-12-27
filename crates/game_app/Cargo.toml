@@ -12,6 +12,7 @@ workspace = true
 [dependencies]
 bevy.workspace = true
 bevy_embedded_assets.workspace = true
+sys-locale.workspace = true
 chrono.workspace = true
 domain_achievements.workspace = true
 domain_ancestry.workspace = true

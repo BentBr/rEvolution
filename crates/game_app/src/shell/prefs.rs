@@ -171,6 +171,9 @@ impl Shell {
                 label: self.label(Msg::SettingsLanguage),
                 chosen: self.locale,
                 open: self.languages_open,
+                system: settings
+                    .language_from_system
+                    .then(|| self.label(Msg::SettingsLanguageSystem)),
             },
             Row::Group(self.label(Msg::SettingsGraphics)),
             Row::Choice {
@@ -353,5 +356,27 @@ mod tests {
             ],
             "every slider with its value, and whether it is silenced"
         );
+    }
+
+    #[test]
+    fn the_language_of_the_system_says_so_until_one_is_chosen() {
+        let behind = |shown: &Shell| {
+            shown.panel().rows.into_iter().find_map(|row| match row {
+                Row::Languages { system, .. } => Some(system),
+                _ => None,
+            })
+        };
+        let mut shell = shell();
+        assert!(shell.settings.language_from_system, "nobody chose a language yet");
+        assert_eq!(behind(&shell), Some(Some("(system)".to_owned())), "the settings say so");
+        // Picking the very language the system set is a choice too.
+        shell.apply(UiAction::Languages);
+        let effects = shell.apply(UiAction::Locale(Locale::En));
+        assert_eq!(effects, vec![Effect::SaveSettings], "the choice is stored");
+        assert!(!shell.settings.language_from_system, "it is the player's now");
+        assert_eq!(behind(&shell), Some(None), "and nothing stands behind its name");
+        shell.settings.language_from_system = true;
+        shell.locale = Locale::De;
+        assert_eq!(behind(&shell), Some(Some("(System)".to_owned())), "in the language shown");
     }
 }

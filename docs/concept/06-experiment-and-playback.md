@@ -110,7 +110,10 @@ mutation have no flags.
   ones show what they were given for and when; the others show their name and a padlock.
   A bar shows how many are unlocked.
 - **Language**: English, German, French, Spanish, Italian, Portuguese, Dutch, Swedish, Polish and Ukrainian,
-  chosen in the settings and remembered. The translations other than English and German are
+  chosen in the settings and remembered. Until the player chooses one, the game speaks the
+  language of the operating system (the first of its preferred languages the game has,
+  English otherwise), looked up at every start, and the settings say "(system)" behind its
+  name [built]. The translations other than English and German are
   machine-made and not yet read by native speakers. Polish and Ukrainian are set in another
   font (Nunito), because the design's fonts lack their letters. Every text of
   the window comes from the translation files (`crates/domain_i18n/i18n/`, one folder per

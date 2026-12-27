@@ -101,7 +101,7 @@ pub(crate) fn facts(parent: &mut ChildSpawnerCommands, kit: &Kit, pairs: &[(Stri
 fn language(
     parent: &mut ChildSpawnerCommands,
     kit: &Kit,
-    locale: Locale,
+    (locale, system): (Locale, Option<&str>),
     action: UiAction,
     (chosen, width): (bool, Val),
 ) {
@@ -118,7 +118,11 @@ fn language(
             let flag = Node { width: Val::Px(30.0), height: Val::Px(20.0), ..default() };
             let picture = format!("flags/{}.png", locale.code());
             inside.spawn((flag, ImageNode::new(kit.server.load(picture))));
-            inside.spawn((words(locale.name(), kit.fonts.names(15.0), ink), KeepFont));
+            let name = system.map_or_else(
+                || locale.name().to_owned(),
+                |system| format!("{} {system}", locale.name()),
+            );
+            inside.spawn((words(&name, kit.fonts.names(15.0), ink), KeepFont));
         },
     );
 }
@@ -127,14 +131,17 @@ fn language(
 pub(crate) fn languages(
     parent: &mut ChildSpawnerCommands,
     kit: &Kit,
-    label: &str,
+    (label, system): (&str, Option<&str>),
     chosen: Locale,
     open: bool,
 ) {
     let row = Node { width: Val::Px(ROW), min_height: Val::Px(48.0), ..line(12.0) };
     parent.spawn(row).with_children(|row| {
         labelled(row, kit, label);
-        language(row, kit, chosen, UiAction::Languages, (false, Val::Px(LANGUAGE)));
+        // Behind the name of a language nobody chose: that it is the system's. The
+        // button is then as wide as both need.
+        let width = if system.is_some() { Val::Auto } else { Val::Px(LANGUAGE) };
+        language(row, kit, (chosen, system), UiAction::Languages, (false, width));
     });
     if !open {
         return;
@@ -150,7 +157,7 @@ pub(crate) fn languages(
     parent.spawn(list).with_children(|list| {
         for locale in Locale::ALL {
             let pick = UiAction::Locale(locale);
-            language(list, kit, locale, pick, (locale == chosen, Val::Px(LANGUAGE)));
+            language(list, kit, (locale, None), pick, (locale == chosen, Val::Px(LANGUAGE)));
         }
     });
 }

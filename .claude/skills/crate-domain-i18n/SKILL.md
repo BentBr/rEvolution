@@ -16,7 +16,7 @@ Every text the window shows, in every supported language. Depends on `serde` and
 | `crates/domain_i18n/src/catalog.rs` | Reads the embedded files once into a `Catalog`; `key` (variant -> `snake_case`). |
 | `crates/domain_i18n/src/date.rs` | `DateTime` (stored as `2026-12-23T18:04:11`), `format(pattern)`, `localized(locale)`. |
 | `crates/domain_i18n/src/size.rs` | `size(bytes, locale)`: a file size as a person reads it. |
-| `crates/domain_i18n/src/lib.rs` | `Locale` (`En`, `De`, `Fr`, `Es`, `It`, `Pt`, `Nl`, `Sv`, `Pl`, `Uk`; `ALL`, `code`, `from_code`, `name` - the language's own name for itself), `Msg::text`, `Msg::with`, `fill`, `problems`. |
+| `crates/domain_i18n/src/lib.rs` | `Locale` (`En`, `De`, `Fr`, `Es`, `It`, `Pt`, `Nl`, `Sv`, `Pl`, `Uk`; `ALL`, `code`, `from_code`, `from_tag` (a tag of the operating system such as `de-DE`), `name` - the language's own name for itself), `Msg::text`, `Msg::with`, `fill`, `problems`. |
 
 This is the same pattern as the sibling Rust projects: typed keys in code, text in TOML,
 embedded with `include_str!`, completeness enforced by a test.

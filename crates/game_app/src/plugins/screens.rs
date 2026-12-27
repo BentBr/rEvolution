@@ -70,7 +70,9 @@ pub(crate) fn plain(parent: &mut ChildSpawnerCommands, kit: &Kit, row: &Row, ton
         Row::Entry { label, value, edit, typing } => {
             entry(parent, kit, (label, value), *edit, *typing);
         }
-        Row::Languages { label, chosen, open } => languages(parent, kit, label, *chosen, *open),
+        Row::Languages { label, chosen, open, system } => {
+            languages(parent, kit, (label, system.as_deref()), *chosen, *open);
+        }
         Row::Card(shown) => card(parent, kit, shown, PAGE_WIDTH),
         Row::Choice { label, options, chosen } => choice(parent, kit, label, options, *chosen),
         Row::Slider { label, dial, share, value, muted } => {

@@ -72,6 +72,15 @@ impl Locale {
         Self::ALL.into_iter().find(|locale| locale.code() == code)
     }
 
+    /// The language a tag of the operating system names, such as `de-DE`, `pt_BR.UTF-8`
+    /// or `uk`: its part before the region decides, in any case. None for a language
+    /// the game is not written in.
+    #[must_use]
+    pub fn from_tag(tag: &str) -> Option<Self> {
+        let language = tag.split(['-', '_', '.', '@']).next()?.to_ascii_lowercase();
+        Self::from_code(&language)
+    }
+
     /// The language's own name for itself.
     #[must_use]
     pub const fn name(self) -> &'static str {
@@ -153,6 +162,23 @@ mod tests {
     /// The placeholder numbers a text uses.
     fn placeholders(text: &str) -> BTreeSet<usize> {
         (0..10).filter(|index| text.contains(&format!("{{{index}}}"))).collect()
+    }
+
+    #[test]
+    fn a_tag_of_the_operating_system_names_its_language() {
+        let named = [
+            ("de-DE", Some(Locale::De)),
+            ("pt_BR.UTF-8", Some(Locale::Pt)),
+            ("uk", Some(Locale::Uk)),
+            ("EN-gb", Some(Locale::En)),
+            ("sv_SE@euro", Some(Locale::Sv)),
+            ("ja-JP", None),
+            ("C", None),
+            ("", None),
+        ];
+        for (tag, language) in named {
+            assert_eq!(Locale::from_tag(tag), language, "the language of {tag:?}");
+        }
     }
 
     #[test]

@@ -81,6 +81,7 @@ opengameart.org/content/scientific - re-encoded.
 | `thiserror` | error types | MIT or Apache-2.0 |
 | `toml` | the translation files | MIT or Apache-2.0 |
 | [`bevy_embedded_assets`](https://github.com/vleue/bevy_embedded_assets) | compiles pictures and fonts into the binary | MIT or Apache-2.0 |
+| [`sys-locale`](https://github.com/1Password/sys-locale) | the language of the operating system, for the first start | MIT or Apache-2.0 |
 | [`arboard`](https://github.com/1Password/arboard) | pasting a seed from the clipboard | MIT OR Apache-2.0 |
 | [`winit`](https://github.com/rust-windowing/winit) | the window's icon (Bevy opens its windows with it) | Apache-2.0 |
 | [`winresource`](https://github.com/BenjaminRi/winresource) | the icon of the Windows executable (build time only) | MIT |

@@ -48,6 +48,8 @@ infra_persistence = { path = "crates/infra_persistence" }
 # 2D-only feature set: no audio, no 3D. Pictures are PNG; the fonts are in `assets/fonts`.
 # Compiles the `assets` folder into the binary: the game is one file.
 bevy_embedded_assets = "0.17"
+# The language of the operating system, for the first start.
+sys-locale = "0.3"
 bevy = { version = "0.20", default-features = false, features = [
     "bevy_asset",
     "bevy_audio",

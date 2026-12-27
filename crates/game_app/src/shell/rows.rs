@@ -341,7 +341,7 @@ mod tests {
         assert_eq!(buttons(&german.panel()), ["Mitwirkende und Lizenz", "Zurück"], "in German");
         let language = |settings: &Panel| {
             settings.rows.iter().find_map(|row| match row {
-                Row::Languages { label, chosen, open } => Some((label.clone(), *chosen, *open)),
+                Row::Languages { label, chosen, open, .. } => Some((label.clone(), *chosen, *open)),
                 _ => None,
             })
         };

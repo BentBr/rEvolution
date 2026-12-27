@@ -198,7 +198,9 @@ impl Shell {
             }
             UiAction::Locale(locale) => {
                 self.languages_open = false;
-                if self.locale == locale {
+                // A language picked is a language chosen, also the one the system set.
+                let chosen = std::mem::take(&mut self.settings.language_from_system);
+                if self.locale == locale && !chosen {
                     return Vec::new();
                 }
                 self.locale = locale;
@@ -338,6 +340,7 @@ mod tests {
             "stored right away"
         );
         assert_eq!(shell.locale, Locale::Uk, "the chosen language");
+        assert!(!shell.settings.language_from_system, "chosen, no longer the system's");
         assert!(!shell.languages_open, "and the list is closed again");
         shell.apply(UiAction::Languages);
         assert_eq!(shell.apply(UiAction::Locale(Locale::Uk)), Vec::new(), "the same: nothing new");

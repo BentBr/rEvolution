@@ -2545,6 +2545,7 @@ dependencies = [
  "domain_selection",
  "domain_simulation",
  "infra_persistence",
+ "sys-locale",
  "winit",
  "winresource",
 ]

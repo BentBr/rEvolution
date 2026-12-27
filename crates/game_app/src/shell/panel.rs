@@ -91,6 +91,8 @@ pub(crate) enum Row {
         label: String,
         chosen: Locale,
         open: bool,
+        /// What stands behind its name while it is the one of the operating system.
+        system: Option<String>,
     },
     Card(Card),
     /// A labelled choice of one among a few, all of them visible.

@@ -75,6 +75,7 @@ messages! {
         SettingsGame, OpenEverything, OpenEverythingHint,
         SoundSilent, Credits, CreditsMadeBy, CreditsBuiltWith, CreditsGraphics,
         CreditsFonts, CreditsMusic, CreditsLicence, CreditsLicenceText, CreditsFile, SettingsLanguage,
+        SettingsLanguageSystem,
     ];
     "setup" => [
         SetupTitle, StartExperiment, FieldHabitat, FieldSeed, FieldFounders, FieldCapacity,

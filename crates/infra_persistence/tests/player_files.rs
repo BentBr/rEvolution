@@ -97,8 +97,10 @@ fn settings_default_until_saved() {
     let scratch = Scratch::new("settings");
     let library = Library::new(scratch.0.join("fresh"));
     assert_eq!(library.settings(), Settings::default(), "no file yet");
+    assert!(library.settings().language_from_system, "a first start: the system's language");
     let chosen = Settings {
         locale: Locale::De,
+        language_from_system: false,
         display: DisplayMode::Borderless,
         resolution: (1920, 1080),
         ui_scale: 115,
@@ -112,7 +114,8 @@ fn settings_default_until_saved() {
     assert_eq!(
         stored,
         concat!(
-            r#"{"format":1,"locale":"De","display":"borderless","resolution":[1920,1080],"#,
+            r#"{"format":1,"locale":"De","language_from_system":false,"display":"borderless","#,
+            r#""resolution":[1920,1080],"#,
             r#""ui_scale":115,"overall":{"percent":80,"muted":false},"#,
             r#""music":{"percent":35,"muted":true},"effects":{"percent":70,"muted":false},"#,
             r#""everything_open":true}"#
@@ -128,7 +131,12 @@ fn settings_default_until_saved() {
     .expect("write");
     assert_eq!(
         library.settings(),
-        Settings { locale: Locale::De, ui_scale: 115, ..Settings::default() },
+        Settings {
+            locale: Locale::De,
+            language_from_system: false,
+            ui_scale: 115,
+            ..Settings::default()
+        },
         "a line the game no longer knows spoils nothing"
     );
     // A file from before the window and sound settings existed.
@@ -136,8 +144,8 @@ fn settings_default_until_saved() {
         .expect("write");
     assert_eq!(
         library.settings(),
-        Settings { locale: Locale::De, ..Settings::default() },
-        "an older file keeps its language and gets the defaults for the rest"
+        Settings { locale: Locale::De, language_from_system: false, ..Settings::default() },
+        "an older file keeps its language - it was chosen - and gets the defaults for the rest"
     );
     // A file edited by hand to something the game does not offer.
     fs::write(scratch.0.join("fresh/settings.json"), r#"{"format":1,"ui_scale":3}"#)

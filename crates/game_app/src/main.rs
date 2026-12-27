@@ -9,6 +9,7 @@ mod cli;
 mod headless;
 mod keep;
 mod lab;
+mod language;
 mod lineage;
 mod plugins;
 mod reachable;
@@ -27,6 +28,7 @@ use std::process::ExitCode;
 use bevy::prelude::*;
 use bevy::window::WindowResolution;
 use bevy_embedded_assets::{EmbeddedAssetPlugin, PluginMode};
+use domain_i18n::Locale;
 use infra_persistence::Library;
 
 use crate::cli::{Mode, Options};
@@ -41,8 +43,8 @@ use crate::shell::{Asked, Screen, Shell, UiAction};
 const FALLBACK_DATA_DIR: &str = "savegame";
 
 /// The shell on its start screen, and the effects opening that screen asks for.
-fn opening(options: &Options, library: &Library) -> (Shell, Pending) {
-    let settings = library.settings();
+fn opening(options: &Options, library: &Library, system: Option<Locale>) -> (Shell, Pending) {
+    let settings = language::settled(library.settings(), system);
     let locale = options.locale.unwrap_or(settings.locale);
     let mut shell = Shell::new(locale, &options.config);
     shell.settings = settings;
@@ -81,7 +83,7 @@ fn run_window(options: &Options) {
     // Files of another version cannot be read: they go, before anything is listed.
     // If that fails they simply stay unlisted.
     drop(library.discard_outdated());
-    let (shell, pending) = opening(options, &library);
+    let (shell, pending) = opening(options, &library, language::of_the_system());
     let (width, height) = shell.settings.resolution;
     let window = Window {
         title: "rEvolution".to_owned(),
@@ -152,12 +154,14 @@ mod tests {
         let options =
             cli::parse(["--unlocked", "--start", "extinct"].map(String::from).into_iter())
                 .expect("flags");
-        let (alone, _) = opening(&options, &library);
+        let (alone, _) = opening(&options, &library, Some(Locale::De));
+        assert_eq!(alone.locale, Locale::De, "a first start speaks the language of the system");
+        assert!(alone.settings.language_from_system, "and knows that nobody chose it");
         assert_eq!(alone.screen, Screen::Lab, "no save, nothing to ask: the experiment runs");
         let lab = lab::Lab::new(1, options.config.clone());
         let saved = session::save_lab(&library, "Trained", &lab);
         assert!(matches!(saved, shell::Notice::Saved(..)), "a save to take over: {saved:?}");
-        let (asked, _) = opening(&options, &library);
+        let (asked, _) = opening(&options, &library, None);
         assert_eq!(asked.screen, Screen::Extinct, "with a save the question is asked");
         std::fs::remove_dir_all(&root).expect("clean up");
     }
