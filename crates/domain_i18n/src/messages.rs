@@ -149,6 +149,8 @@ messages! {
         CalloutSeedText,
         CalloutHabitatsTitle,
         CalloutHabitatsText,
+        CalloutNextHabitatTitle,
+        CalloutNextHabitatText,
         CalloutMutationTitle,
         CalloutMutationText,
         CalloutLineageTitle,

@@ -173,6 +173,9 @@ told in the running experiment, where its step is earned - the tours of steps 4 
 what is new in the setup instead of pointing at it there, so that the player learns at once
 that going back to the setup is worth it. The callout of step 6 also says what mutation
 rate and mutation step mean, and that the harder habitats are mastered with less of both.
+The tour of step 5 - the Open Plain is mastered - has a second callout at the sidebar: there
+the button "Next habitat" stands for the first time, and the callout says that it leads to
+the next habitat not yet mastered, until every habitat carries its medal.
 Who opens everything in the settings is told nothing.
 
 Nothing of this is stored on its own: what is open is a pure function of what the player

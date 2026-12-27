@@ -45,7 +45,12 @@ pub(crate) const fn stops(step: Step) -> &'static [Stop] {
         ],
         Step::Time => &[(Target::Controls, Msg::CalloutTimeTitle, Msg::CalloutTimeText)],
         Step::Saves => &[(Target::Nothing, Msg::CalloutSeedTitle, Msg::CalloutSeedText)],
-        Step::Habitats => &[(Target::Nothing, Msg::CalloutHabitatsTitle, Msg::CalloutHabitatsText)],
+        // The Open Plain is mastered, and with it the button "Next habitat" is there for
+        // the first time, at the foot of the sidebar.
+        Step::Habitats => &[
+            (Target::Nothing, Msg::CalloutHabitatsTitle, Msg::CalloutHabitatsText),
+            (Target::Sidebar, Msg::CalloutNextHabitatTitle, Msg::CalloutNextHabitatText),
+        ],
         Step::Mutation => &[(Target::Nothing, Msg::CalloutMutationTitle, Msg::CalloutMutationText)],
         Step::Lineage => &[(Target::Nothing, Msg::CalloutLineageTitle, Msg::CalloutLineageText)],
         Step::Traits => &[(Target::Nothing, Msg::CalloutTraitsTitle, Msg::CalloutTraitsText)],
@@ -151,7 +156,8 @@ mod tests {
     use std::collections::BTreeSet;
 
     use domain_achievements::AchievementId;
-    use domain_experiment::ExperimentConfig;
+    use domain_experiment::{ExperimentConfig, HabitatChoice};
+    use domain_habitat::HabitatId;
     use domain_i18n::Locale;
 
     use super::super::UiAction;
@@ -173,7 +179,7 @@ mod tests {
                 assert!(seen.insert(text.name()), "{text:?} twice");
             }
         }
-        assert_eq!(seen.len(), 26, "thirteen callouts in all");
+        assert_eq!(seen.len(), 28, "fourteen callouts in all");
     }
 
     #[test]
@@ -229,6 +235,36 @@ mod tests {
         assert!(!shell.begin_tour(2), "but not in the same generation");
         assert!(shell.begin_tour(3), "in the next");
         assert_eq!(shell.callout().map(|callout| callout.target), Some(Target::Habitat), "genes");
+    }
+
+    #[test]
+    fn the_first_mastered_habitat_explains_the_button_that_leads_on() {
+        let mut shell = lab();
+        shell.running = Some(ExperimentConfig {
+            habitat: HabitatChoice::Preset(HabitatId::OpenPlain),
+            ..ExperimentConfig::default()
+        });
+        shell.achievements.insert(AchievementId::Abiogenesis, None);
+        shell.achievements.insert(AchievementId::FirstRefuge, None);
+        shell.career.patience = true;
+        shell.career.half_home = true;
+        shell.career.explained.extend([0, 1, 2, 3, 4]);
+        assert_eq!(shell.untold(), None, "nothing new before the Open Plain is mastered");
+        assert_eq!(shell.next_habitat(), None, "and no button that leads on");
+
+        shell.career.mastered.insert(HabitatId::OpenPlain);
+        assert!(shell.next_habitat().is_some(), "mastered: the button is there");
+        assert!(shell.begin_tour(7), "and the game says what it is for");
+        let first = shell.callout().expect("other habitats exist");
+        assert_eq!(first.count.as_deref(), Some("1 of 2"), "two callouts now");
+        shell.apply(UiAction::CalloutNext);
+        let second = shell.callout().expect("the button");
+        assert_eq!(second.target, Target::Sidebar, "it stands at the foot of the sidebar");
+        assert_eq!(second.title, "On to the next habitat", "its title");
+        assert!(second.text.contains("\"Next habitat\""), "it names the button: {}", second.text);
+        assert_eq!(shell.apply(UiAction::CalloutNext), vec![Effect::SaveCareer], "told once");
+        assert!(shell.career.explained.contains(&5), "the career remembers");
+        assert!(!shell.begin_tour(8), "and it is not told again");
     }
 
     #[test]
