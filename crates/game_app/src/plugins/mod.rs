@@ -94,7 +94,7 @@ pub(crate) fn plugin(app: &mut App) {
                     playback::fast_forward,
                 )
                     .chain(),
-                effects::perform,
+                (effects::dropped, effects::perform).chain(),
                 (awards::clock, awards::record).chain(),
                 toast::show,
                 toast::badge,

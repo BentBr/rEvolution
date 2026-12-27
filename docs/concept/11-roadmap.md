@@ -150,6 +150,10 @@ The plan is [15 — From simulator to game](15-the-game.md); its build order in 
 - **Localisation** of the command-line output, if wanted.
 - **Sound** — music and the sounds of the buttons are built (see `docs/design/music.md`);
   sounds for the cull and for total adaptation are optional and late.
+- **Habitats to and from others** [built] — a saved habitat goes out as a file with its
+  picture, a file from somebody else comes in by dropping it on the window; see
+  [experiment and playback](06-experiment-and-playback.md). The Workshop will move these
+  very files.
 - **Steam** [planned] — a release on Steam as an optional layer: Steam achievements and the
   Workshop for sharing custom habitats and saved experiments (*Panspermia* waits for it).
   The game stays complete without it and never needs a connection.

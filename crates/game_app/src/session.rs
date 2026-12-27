@@ -2,7 +2,7 @@
 
 use std::collections::BTreeSet;
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use domain_achievements::{AchievementId, Player, Progress, earned, earned_by_player};
 use domain_chronicle::Chronicle;
@@ -11,8 +11,9 @@ use domain_genetics::Genome;
 use domain_habitat::Habitat;
 use domain_i18n::DateTime;
 use domain_opening::PATIENCE;
-use infra_persistence::{Career, Library, SaveGame, SavedHabitat, Unlocked, fingerprint, load};
-
+use infra_persistence::{
+    Career, Imported, Library, Palette, SaveGame, SavedHabitat, Unlocked, fingerprint, load,
+};
 use crate::lab::Lab;
 use crate::shell::{Fault, Notice};
 
@@ -98,6 +99,28 @@ pub(crate) fn save_habitat(
     match library.save_habitat(name, description, habitat) {
         Ok(_) => Notice::HabitatSaved(name.to_owned()),
         Err(error) => Notice::SaveFailed(Fault::from(&error)),
+    }
+}
+
+/// Puts the saved habitat `name` out for others. Says what happened, and where the
+/// file and its picture are.
+pub(crate) fn share_habitat(
+    library: &Library,
+    name: &str,
+    palette: &Palette,
+) -> (Notice, Option<PathBuf>) {
+    match library.share_habitat(name, palette) {
+        Ok(folder) => (Notice::HabitatShared(name.to_owned()), Some(folder)),
+        Err(error) => (Notice::SaveFailed(Fault::from(&error)), None),
+    }
+}
+
+/// Takes the habitat file at `path` in among the player's habitats.
+pub(crate) fn import_habitat(library: &Library, path: &Path) -> Notice {
+    match library.import_habitat(path) {
+        Ok(Imported::Added(name)) => Notice::HabitatImported(name),
+        Ok(Imported::Known(name)) => Notice::HabitatKnown(name),
+        Err(error) => Notice::LoadFailed(Fault::from(&error)),
     }
 }
 
@@ -326,6 +349,40 @@ mod tests {
             matches!(save_habitat(&library, "x", "", &habitat), Notice::SaveFailed(_)),
             "habitat failure is shown"
         );
+    }
+
+    #[test]
+    fn a_habitat_goes_out_with_its_picture_and_comes_in_from_a_file() {
+        let scratch = Scratch::new("exchange");
+        let palette = Palette {
+            around: [0; 3],
+            ground: [1; 3],
+            impediment: [2; 3],
+            tar_pit: [3; 3],
+            nursery: [4; 3],
+            refuge: [5; 3],
+            barrier: [6; 3],
+        };
+        let maker = Library::new(scratch.0.join("maker"));
+        let nothing = share_habitat(&maker, "My Bog", &palette);
+        assert!(matches!(nothing, (Notice::SaveFailed(_), None)), "nothing saved: {nothing:?}");
+        save_habitat(&maker, "My Bog", "Slow going", &HabitatId::TheMire.build());
+        let (said, folder) = share_habitat(&maker, "My Bog", &palette);
+        assert_eq!(said, Notice::HabitatShared("My Bog".to_owned()), "the player is told");
+        let folder = folder.expect("where it lies");
+        assert!(folder.join("my-bog.png").is_file(), "the picture is there to show");
+
+        let other = Library::new(scratch.0.join("other"));
+        let file = folder.join("my-bog.json");
+        let taken = import_habitat(&other, &file);
+        assert_eq!(taken, Notice::HabitatImported("My Bog".to_owned()), "it came in");
+        let again = import_habitat(&other, &file);
+        assert_eq!(again, Notice::HabitatKnown("My Bog".to_owned()), "once is enough");
+        let picture = import_habitat(&other, &folder.join("my-bog.png"));
+        assert_eq!(picture, Notice::LoadFailed(Fault::Damaged), "a picture is no habitat");
+        let missing = import_habitat(&other, &folder.join("nothing.json"));
+        assert_eq!(missing, Notice::LoadFailed(Fault::Missing), "and no file is no file");
+        assert_eq!(other.habitats().unwrap().len(), 1, "one habitat came of all this");
     }
 
     #[test]

@@ -13,8 +13,10 @@
 //! [`PersistenceError::Incompatible`] instead of being misread.
 
 mod binary;
+mod exchange;
 mod habitat_file;
 mod library;
+mod preview;
 mod seal;
 mod settings;
 
@@ -28,7 +30,9 @@ use domain_achievements::AchievementId;
 use domain_experiment::{Experiment, ExperimentConfig};
 use domain_habitat::HabitatId;
 use domain_simulation::Generation;
+pub use exchange::{Imported, SHARED};
 pub use library::{Library, SavedHabitat, Unlocked, file_stem};
+pub use preview::{PREVIEW_HEIGHT, PREVIEW_WIDTH, Palette, pixels, png};
 pub use seal::digest;
 use serde::{Deserialize, Serialize};
 pub use settings::{

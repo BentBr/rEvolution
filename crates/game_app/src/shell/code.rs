@@ -240,6 +240,7 @@ mod tests {
             description: String::new(),
             habitat: habitat.clone(),
             mastered: false,
+            imported: false,
         };
         let choice = HabitatChoice::Custom { name: "My.Bog".to_owned(), habitat };
         let config = ExperimentConfig { habitat: choice, ..tuned() };

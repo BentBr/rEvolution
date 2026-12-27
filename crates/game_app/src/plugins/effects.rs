@@ -6,12 +6,15 @@
 )]
 
 use bevy::prelude::*;
+use bevy::window::FileDragAndDrop;
 use infra_persistence::{Library, Settings};
 
 use super::menu::Pending;
+use super::stage::palette;
 use crate::lab::{Lab, Playback};
 use crate::session::{
-    found_lab, load_lab, refound_lab, resettle_lab, save_habitat, save_lab, stirred,
+    found_lab, import_habitat, load_lab, refound_lab, resettle_lab, save_habitat, save_lab,
+    share_habitat, stirred,
 };
 use crate::shell::{Effect, Fault, Notice, Screen, Shell};
 
@@ -112,6 +115,7 @@ pub(crate) fn perform(
                 // Read again at once: a habitat of one's own is an achievement.
                 shell.customs = store.0.habitats().unwrap_or_default();
             }
+            Effect::ShareHabitat(name) => share(&mut shell, &store.0, &name),
             Effect::SaveSettings => {
                 if let Err(error) =
                     store.0.save_settings(Settings { locale: shell.locale, ..shell.settings })
@@ -167,6 +171,33 @@ fn entropy() -> u64 {
         .duration_since(std::time::UNIX_EPOCH)
         .map_or((0, 0), |since| (since.as_secs(), since.subsec_nanos()));
     stirred(seconds, nanos)
+}
+
+/// Puts a saved habitat out for others and shows the folder it lies in: from there
+/// the file goes wherever it should.
+fn share(shell: &mut Shell, library: &Library, name: &str) {
+    let (said, folder) = share_habitat(library, name, &palette());
+    shell.notice = Some(said);
+    if let Some(folder) = folder {
+        let (program, before) = browser();
+        let _shown = std::process::Command::new(program).args(before).arg(folder).spawn();
+    }
+}
+
+/// A file dropped on the window is a habitat of somebody else - where habitats are at
+/// home. Anywhere else it is not looked at.
+pub(crate) fn dropped(
+    mut drops: MessageReader<FileDragAndDrop>,
+    mut shell: ResMut<Shell>,
+    store: Res<Store>,
+) {
+    for dropped in drops.read() {
+        let FileDragAndDrop::DroppedFile { path_buf, .. } = dropped else { continue };
+        if shell.takes_files() {
+            shell.notice = Some(import_habitat(&store.0, path_buf));
+            shell.customs = store.0.habitats().unwrap_or_default();
+        }
+    }
 }
 
 /// The program that shows an address in the browser on this system, and what it wants

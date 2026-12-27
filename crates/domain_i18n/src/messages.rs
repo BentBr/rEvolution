@@ -213,6 +213,7 @@ messages! {
         CreatorClear, CreatorLoad, CreatorEditing, BuiltIn, NameReserved, CreatorSave,
         CreatorHint, CreatorValid, FlawOutside, FlawTooSmall, FlawOverlap, FlawWalledIn,
         FlawThin, HabitatSaved,
+        CreatorShare, HabitatShared, HabitatImported, HabitatKnown, HabitatDropHint, HabitatForeign,
     ];
     "formats" => [
         DateTime, DecimalPoint, SizeBytes, SizeKilobytes, SizeMegabytes,

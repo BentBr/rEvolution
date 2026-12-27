@@ -53,6 +53,9 @@ pub struct SavedHabitat {
     /// long as the habitat itself stays as it is.
     #[serde(default)]
     pub mastered: bool,
+    /// Made by somebody else and taken in from a file ([`Library::import_habitat`]).
+    #[serde(default)]
+    pub imported: bool,
 }
 
 /// A file name for `name`: lower-case letters and digits, everything else a dash.

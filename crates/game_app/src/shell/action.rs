@@ -115,6 +115,8 @@ pub(crate) enum UiAction {
     Erase,
     Tool(Tool),
     ClearDraft,
+    /// Put the saved habitat on the creator's canvas out for others, with its picture.
+    ShareHabitat,
     /// Remove every unlocked achievement (asked for on the confirmation screen).
     ResetAchievements,
 }
@@ -176,6 +178,8 @@ pub(crate) enum Effect {
         description: String,
         habitat: Habitat,
     },
+    /// Put this saved habitat and its picture into the folder for sharing, and show it.
+    ShareHabitat(String),
     SaveSettings,
     /// Store what the career has noted.
     SaveCareer,

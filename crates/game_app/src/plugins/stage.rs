@@ -4,8 +4,10 @@
 use bevy::prelude::*;
 use domain_habitat::{Habitat, HabitatId, PieceKind, STANDARD_HEIGHT, STANDARD_WIDTH};
 use domain_math::{Rect as Area, Vec2 as Point};
+use infra_persistence::Palette;
 
 use super::art::Surface;
+use super::theme::ABYSS;
 use crate::lab::Lab;
 use crate::shell::{Screen, Shell};
 
@@ -81,6 +83,23 @@ impl Layer {
             PieceKind::Impediment => Self::Impediment,
             PieceKind::TarPit => Self::TarPit,
         }
+    }
+}
+
+/// The colours of a habitat's picture for others: those of the layers, as bytes.
+pub(crate) fn palette() -> Palette {
+    let bytes = |color: Color| {
+        let [red, green, blue, _] = color.to_srgba().to_u8_array();
+        [red, green, blue]
+    };
+    Palette {
+        around: bytes(ABYSS),
+        ground: bytes(Layer::Ground.color()),
+        impediment: bytes(Layer::Impediment.color()),
+        tar_pit: bytes(Layer::TarPit.color()),
+        nursery: bytes(Layer::Nursery.color()),
+        refuge: bytes(Layer::Refuge.color()),
+        barrier: bytes(Layer::Barrier.color()),
     }
 }
 

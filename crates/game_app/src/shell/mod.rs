@@ -249,6 +249,11 @@ impl Shell {
                 self.creator.clear();
                 Vec::new()
             }
+            // What goes out is the habitat as it was saved, not the canvas.
+            UiAction::ShareHabitat => match (self.screen, &self.creator.name) {
+                (Screen::Creator, Some(name)) => vec![Effect::ShareHabitat(name.clone())],
+                _ => Vec::new(),
+            },
             UiAction::ResetAchievements => {
                 self.achievements.clear();
                 self.career = Career::default();
@@ -487,6 +492,9 @@ mod tests {
             Notice::LoadFailed(Fault::Missing),
             Notice::NameRequired,
             Notice::HabitatSaved("d".to_owned()),
+            Notice::HabitatShared("e".to_owned()),
+            Notice::HabitatImported("f".to_owned()),
+            Notice::HabitatKnown("g".to_owned()),
             Notice::Flaw(HabitatFlaw::ZonesOverlap),
             Notice::AllSurvived(12),
             Notice::NameReserved,
@@ -511,6 +519,7 @@ mod tests {
             description: String::new(),
             habitat: id.build(),
             mastered: false,
+            imported: false,
         }
     }
 

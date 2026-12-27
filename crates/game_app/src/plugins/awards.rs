@@ -116,7 +116,7 @@ pub(crate) fn record(
     }
     let (mastered, opened) = shell.standing();
     let player = Player {
-        habitats: shell.customs.len(),
+        habitats: shell.built(),
         adapted: shell.career.adapted.len(),
         unpaused_seconds: unpaused.seconds(),
         mastered,

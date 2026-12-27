@@ -219,6 +219,10 @@ impl Shell {
         rows.push(self.button(Msg::CreatorLoad, UiAction::Open(Screen::HabitatList)));
         rows.push(self.button(Msg::CreatorClear, UiAction::ClearDraft));
         rows.push(self.button(Msg::CreatorSave, UiAction::Open(Screen::HabitatNameDialog)));
+        // Only a saved habitat can go out to others.
+        if self.creator.name.is_some() {
+            rows.push(self.button(Msg::CreatorShare, UiAction::ShareHabitat));
+        }
         rows.push(self.back());
         let verdict = self.creator.draft.build().map_or_else(flaw_text, |_| Msg::CreatorValid);
         let verdict = self.label(verdict);
@@ -524,6 +528,7 @@ mod tests {
             description: String::new(),
             habitat: HabitatId::TheMire.build(),
             mastered: false,
+            imported: false,
         }];
         let panel = shell.panel();
         let cards: Vec<&Card> = panel
@@ -677,6 +682,7 @@ mod tests {
             description: String::new(),
             habitat: HabitatId::TheMire.build(),
             mastered: false,
+            imported: false,
         }];
         shell.form.pick_habitat(12, 1);
         let pictures: Vec<Card> = shell
@@ -754,6 +760,7 @@ mod tests {
             description: description.to_owned(),
             habitat: HabitatId::TheMire.build(),
             mastered: false,
+            imported: false,
         };
         let mut shell = shell(Screen::HabitatPicker);
         shell.customs = vec![saved("Bog", "Wade or walk around."), saved("Fen", "")];

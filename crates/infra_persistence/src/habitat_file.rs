@@ -29,6 +29,9 @@ pub(crate) struct HabitatFile {
     habitat: Habitat,
     #[serde(default)]
     mastered: bool,
+    /// Made by somebody else and taken in from a file.
+    #[serde(default)]
+    imported: bool,
 }
 
 /// The longest name and description a habitat carries, in characters, and the most
@@ -38,7 +41,12 @@ const MOST_DESCRIPTION: usize = 240;
 const MOST_PIECES: usize = 256;
 
 impl HabitatFile {
-    pub(crate) fn sealed(name: &str, description: &str, habitat: &Habitat, mastered: bool) -> Self {
+    pub(crate) fn sealed(
+        name: &str,
+        description: &str,
+        habitat: &Habitat,
+        (mastered, imported): (bool, bool),
+    ) -> Self {
         let mut file = Self {
             format: HABITAT_FORMAT,
             game_version: GAME_VERSION.to_owned(),
@@ -47,6 +55,7 @@ impl HabitatFile {
             description: description.trim().to_owned(),
             habitat: habitat.clone(),
             mastered,
+            imported,
         };
         file.seal = Some(file.checksum());
         file
@@ -55,6 +64,9 @@ impl HabitatFile {
     /// The checksum over everything but itself, in the stored order.
     fn checksum(&self) -> String {
         let habitat = postcard::to_allocvec(&self.habitat).unwrap_or_default();
+        // Only a habitat from elsewhere says so: the seal of every other file stays
+        // what it was before files could be taken in.
+        let origin: &[u8] = if self.imported { &[1] } else { &[] };
         let sum = digest(&[
             &self.format.to_le_bytes(),
             self.game_version.as_bytes(),
@@ -65,8 +77,14 @@ impl HabitatFile {
             &[0],
             &habitat,
             &[u8::from(self.mastered)],
+            origin,
         ]);
         format!("{sum:016x}")
+    }
+
+    /// Whether the file carries a checksum: every file this game writes does.
+    pub(crate) const fn is_sealed(&self) -> bool {
+        self.seal.is_some()
     }
 
     /// What the game uses of the file - if its checksum fits (where it has one), the
@@ -92,6 +110,7 @@ impl HabitatFile {
             description: self.description,
             habitat: self.habitat,
             mastered: self.mastered,
+            imported: self.imported,
         })
     }
 }
@@ -111,13 +130,14 @@ impl Library {
         let path = self.file(HABITATS, name, JSON)?;
         // Saved again as it was, a mastered habitat stays mastered; a changed one is
         // another habitat and has to be mastered again.
-        let mastered =
-            Self::stored(&path).is_some_and(|was| was.mastered && was.habitat == *habitat);
-        write_json(&path, &HabitatFile::sealed(name, description, habitat, mastered))?;
+        // The same holds for where it came from: changed, it is the player's own.
+        let was = Self::stored(&path).filter(|was| was.habitat == *habitat);
+        let kept = was.map_or((false, false), |was| (was.mastered, was.imported));
+        write_json(&path, &HabitatFile::sealed(name, description, habitat, kept))?;
         Ok(path)
     }
 
-    fn stored(path: &Path) -> Option<SavedHabitat> {
+    pub(crate) fn stored(path: &Path) -> Option<SavedHabitat> {
         read_json::<HabitatFile>(path, HABITAT_FORMAT).ok().flatten().and_then(HabitatFile::opened)
     }
 
@@ -134,7 +154,8 @@ impl Library {
         if saved.mastered {
             return Ok(false);
         }
-        write_json(&path, &HabitatFile::sealed(&saved.name, &saved.description, habitat, true))?;
+        let noted = (true, saved.imported);
+        write_json(&path, &HabitatFile::sealed(&saved.name, &saved.description, habitat, noted))?;
         Ok(true)
     }
 

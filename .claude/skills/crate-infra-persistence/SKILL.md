@@ -111,6 +111,27 @@ dash - so a typed name can never leave the folder. Same stem = same file = repla
   between `WINDOW_MIN` and `WINDOW_MAX` - one of `RESOLUTIONS` or the size of a window
   resized by hand -, `UI_SCALE_MIN`..`UI_SCALE_MAX`, 0..100).
 
+## Habitats to and from others
+
+- `crates/infra_persistence/src/exchange.rs`: `Library::share_habitat(name, &Palette)` writes
+  the saved habitat - as nobody has mastered it - and its picture into `shared/` (`SHARED`)
+  and returns the folder. `Library::import_habitat(path)` answers `Imported::Added(name)`
+  or `Imported::Known(name)` (the very habitat is there already); a taken file name gets
+  the next free number (`free_name`).
+- **Import trusts nothing.** A plain file (no folder, pipe, device) of at most 1 MiB, the
+  habitat format, a seal that is there and fits, everything `HabitatFile::opened` asks, no
+  invisible signs in name or description (`is_invisible`), and a habitat the creator could
+  have made (`creator_made`: the standard size, every zone and piece finite, with a size,
+  inside the bounds - JSON can hold `1e39`, which reads as infinity). The game then writes
+  its own file; nothing of the foreign one is kept. A new way in (the Workshop) goes
+  through `import_habitat`, never around it.
+- `SavedHabitat::imported` marks a habitat from somebody else. It is kept while the habitat
+  stays as it is and dropped when it is changed and saved; it joins the seal only when
+  true, so files sealed before it existed still fit.
+- `crates/infra_persistence/src/preview.rs`: `pixels` and `png` draw a habitat as plain
+  colours, 640 x 360 (`PREVIEW_WIDTH`, `PREVIEW_HEIGHT`), north at the top; the PNG is
+  written by hand with `flate2` (no picture crate).
+
 ## Sealed, checked, written safely
 
 - **Seal.** Every binary file ends in 8 bytes: `seal::digest` over everything before

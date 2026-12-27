@@ -85,7 +85,7 @@ compile into the tests without them:
 | **The Great Dying** | 10 000 000 deaths in one experiment. |
 | **C-Value Paradox** | A survivor has 16 motor genes, in an experiment whose first survivors had fewer. |
 | **Tar Pit** | In one generation tar pits kill more Evolies than the cull, and at least 20. |
-| **Niche Construction** | *player:* a custom habitat is saved. |
+| **Niche Construction** | *player:* a custom habitat is saved - one the player built, not one taken in from somebody else's file. |
 | **Adaptive Radiation** | *player:* total adaptation in 10 different experiments. |
 | **Cambrian Explosion** | *player:* total adaptation in 100 different experiments. |
 | **Long-Term Experiment** | *player:* the simulation has run for one hour of real time without a pause. |

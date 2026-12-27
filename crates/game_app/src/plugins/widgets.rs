@@ -59,7 +59,10 @@ pub(crate) const fn look(action: UiAction) -> (Option<Icon>, bool) {
         UiAction::ResetAchievements
         | UiAction::Restart
         | UiAction::Open(Screen::AchievementsReset) => (Some(Icon::Reset), false),
-        UiAction::Open(Screen::Load | Screen::HabitatList) => (Some(Icon::Open), false),
+        // Sharing has no picture of its own yet: the folder it leads to.
+        UiAction::Open(Screen::Load | Screen::HabitatList) | UiAction::ShareHabitat => {
+            (Some(Icon::Open), false)
+        }
         UiAction::Open(Screen::Creator) => (Some(Icon::Barrier), false),
         UiAction::Open(Screen::Achievements) => (Some(Icon::Trophy), false),
         UiAction::Open(Screen::Settings | Screen::ExperimentSettings) => {

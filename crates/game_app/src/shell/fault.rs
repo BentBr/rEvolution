@@ -29,6 +29,8 @@ impl From<&io::Error> for Fault {
             io::ErrorKind::NotFound => Self::Missing,
             io::ErrorKind::PermissionDenied | io::ErrorKind::ReadOnlyFilesystem => Self::Denied,
             io::ErrorKind::StorageFull | io::ErrorKind::QuotaExceeded => Self::Full,
+            // Not text at all, where text was expected: a picture, a program.
+            io::ErrorKind::InvalidData => Self::Damaged,
             _ => Self::Other,
         }
     }
@@ -76,6 +78,7 @@ mod tests {
         assert_eq!(io(io::ErrorKind::PermissionDenied), Fault::Denied, "not allowed");
         assert_eq!(io(io::ErrorKind::StorageFull), Fault::Full, "no room");
         assert_eq!(io(io::ErrorKind::TimedOut), Fault::Other, "whatever else");
+        assert_eq!(io(io::ErrorKind::InvalidData), Fault::Damaged, "not what was expected");
         let old = PersistenceError::Incompatible { found: 9, supported: 10 };
         assert_eq!(Fault::from(&old), Fault::Outdated { found: 9, supported: 10 }, "a format");
         let broken = PersistenceError::Damaged("checksum".to_owned());

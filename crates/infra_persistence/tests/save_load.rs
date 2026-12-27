@@ -146,6 +146,7 @@ fn the_library_keeps_custom_habitats_and_drops_invalid_ones() {
         description: String::new(),
         habitat: HabitatId::TheWall.build(),
         mastered: false,
+        imported: false,
     })
     .expect("json")
     .replace("780.0", "815.0");

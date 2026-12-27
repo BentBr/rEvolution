@@ -37,7 +37,7 @@ impl Shell {
         let customs = self.customs.iter().map(|saved| {
             // What its maker wrote about it, or that it is the player's own.
             let about = if saved.description.is_empty() {
-                self.label(Msg::HabitatOwn)
+                self.label(if saved.imported { Msg::HabitatForeign } else { Msg::HabitatOwn })
             } else {
                 saved.description.clone()
             };
@@ -216,9 +216,24 @@ impl Shell {
         Card { lines, action, standing: Some((Some(level), access)), ..card }
     }
 
+    /// Whether a habitat file dropped on the window is taken in right now: where the
+    /// player's habitats are at home, and nothing else is going on.
+    pub(crate) const fn takes_files(&self) -> bool {
+        matches!(self.screen, Screen::Creator | Screen::HabitatList)
+    }
+
+    /// How many habitats the player built: one taken in from somebody else's file is
+    /// no habitat of one's own, and earns nothing.
+    pub(crate) fn built(&self) -> usize {
+        self.customs.iter().filter(|saved| !saved.imported).count()
+    }
+
     /// Everything the creator can open: the built-in habitats, then the saved ones.
     pub(super) fn habitat_list(&self) -> Vec<Row> {
-        let mut rows = vec![Row::Title(self.label(Msg::CreatorLoad))];
+        let mut rows = vec![
+            Row::Title(self.label(Msg::CreatorLoad)),
+            Row::Text(self.label(Msg::HabitatDropHint)),
+        ];
         let cards = self.habitat_cards(None, UiAction::LoadHabitat);
         rows.extend(cards.into_iter().enumerate().map(|(index, row)| match row {
             // Built-in habitats cannot be overwritten: the list says which they are.
@@ -324,6 +339,7 @@ mod tests {
                 description: String::new(),
                 habitat: HabitatId::TheMire.build(),
                 mastered: false,
+                imported: false,
             })
             .collect();
         let built_in = HabitatId::ALL.len();
@@ -444,5 +460,66 @@ mod tests {
         shell.screen = Screen::Pause;
         shell.running = None;
         assert!(shell.apply(UiAction::Restart).is_empty(), "and only an experiment restarts");
+    }
+
+    #[test]
+    fn a_saved_habitat_can_go_out_and_a_file_can_come_in_where_habitats_are_at_home() {
+        let mut shell = Shell::unlocked(Locale::En, &ExperimentConfig::default());
+        shell.screen = Screen::Creator;
+        let offered = |shown: &Shell| {
+            shown
+                .panel()
+                .rows
+                .contains(&Row::Button("Share habitat".to_owned(), UiAction::ShareHabitat))
+        };
+        assert!(!offered(&shell), "a habitat that was never saved cannot go out");
+        assert!(shell.apply(UiAction::ShareHabitat).is_empty(), "and nothing happens");
+        shell.creator.name = Some("My Bog".to_owned());
+        assert!(offered(&shell), "a saved one can");
+        let effects = shell.apply(UiAction::ShareHabitat);
+        assert_eq!(effects, vec![Effect::ShareHabitat("My Bog".to_owned())], "as it was saved");
+
+        assert!(shell.takes_files(), "the creator takes a dropped file");
+        shell.screen = Screen::HabitatList;
+        assert!(shell.takes_files(), "and so does the list of habitats");
+        let hint = "Got a habitat from somebody else? Drop its file on this window.";
+        assert!(shell.panel().rows.contains(&Row::Text(hint.to_owned())), "which says so");
+        assert!(shell.apply(UiAction::ShareHabitat).is_empty(), "sharing is for the creator");
+        for elsewhere in [Screen::MainMenu, Screen::Setup, Screen::Lab, Screen::Pause] {
+            shell.screen = elsewhere;
+            assert!(!shell.takes_files(), "{elsewhere:?} does not look at dropped files");
+        }
+    }
+
+    #[test]
+    fn a_habitat_from_somebody_else_says_so_unless_its_maker_wrote_something() {
+        let saved = |name: &str, description: &str, imported| infra_persistence::SavedHabitat {
+            format: 1,
+            name: name.to_owned(),
+            description: description.to_owned(),
+            habitat: HabitatId::TheMire.build(),
+            mastered: false,
+            imported,
+        };
+        let mut shell = Shell::unlocked(Locale::En, &ExperimentConfig::default());
+        shell.customs = vec![
+            saved("Mine", "", false),
+            saved("Theirs", "", true),
+            saved("Told", "Go north", true),
+        ];
+        let about: Vec<String> = shell
+            .habitats()
+            .into_iter()
+            .skip(HabitatId::ALL.len())
+            .map(|(_, about, _)| about)
+            .collect();
+        assert_eq!(
+            about,
+            ["Your own habitat", "A habitat from somebody else", "Go north"],
+            "where each one comes from"
+        );
+        // Bug: a habitat from a file counted as built by the player and unlocked the
+        // achievement for building one.
+        assert_eq!(shell.built(), 1, "only the player's own counts as built");
     }
 }

@@ -2887,6 +2887,7 @@ dependencies = [
  "domain_experiment",
  "domain_habitat",
  "domain_i18n",
+ "domain_math",
  "domain_simulation",
  "flate2",
  "postcard",

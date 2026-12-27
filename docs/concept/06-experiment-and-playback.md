@@ -292,9 +292,22 @@ seeds can always run side by side — see [measurement](07-measurement.md).
   count. Resetting the achievements empties it.
 - Custom habitats and the settings are the exception: they are JSON (`habitats/name.json`,
   `settings.json`) for simplicity, with their own format numbers, and are never removed.
+- **A habitat for somebody else** [built]: "Share habitat" in the creator puts the saved
+  habitat on its canvas - as it was saved, not as it is being changed - into `shared/` in
+  the data folder, with a picture of it (PNG, 640 x 360), and shows that folder. The file
+  says of nobody that they mastered it.
+- **A habitat from somebody else** [built]: its file is dropped on the window, in the
+  creator or its list of habitats. It comes in not mastered, under a name no habitat of
+  the player has ("Bog 2"), marked as from somebody else - which it stays until the player
+  changes it - and does not count as a habitat the player built. The very same habitat is
+  not taken in twice. A file from elsewhere is trusted in nothing: only a plain file of at
+  most 1 MiB with a seal that fits, a valid habitat of the standard size whose every zone
+  and piece is a real rectangle inside it, texts of the lengths the game gives and without
+  invisible signs. What comes in is written anew by the game; anything else is refused
+  and the player is told. A habitat file made by hand can still be put into `habitats/`.
 - Files live in `~/.rEvolution` on macOS, in `C:\Users\<name>\Saved Games\rEvolution` on
   Windows and in `~/.local/share/rEvolution` on Linux - or in the folder given with
-  `--data-dir`. Inside: `saves/`, `habitats/`, `settings.json`, `achievements.revo`,
+  `--data-dir`. Inside: `saves/`, `habitats/`, `shared/`, `settings.json`, `achievements.revo`,
   `career.revo`. The load
   screen names the folder.
 - `--headless N --save file.revo` writes the same kind of file; it can be loaded in the game.

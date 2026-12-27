@@ -315,6 +315,7 @@ mod tests {
             description: String::new(),
             habitat: HabitatId::TheMire.build(),
             mastered: false,
+            imported: false,
         }
     }
 

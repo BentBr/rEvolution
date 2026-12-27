@@ -18,6 +18,12 @@ pub(crate) enum Notice {
     /// The name belongs to a built-in habitat.
     NameReserved,
     HabitatSaved(String),
+    /// This habitat lies in the folder for sharing, with its picture.
+    HabitatShared(String),
+    /// A habitat from a file is among the player's own now, under this name.
+    HabitatImported(String),
+    /// The habitat of a file is one the player has already, under this name.
+    HabitatKnown(String),
     Flaw(HabitatFlaw),
     /// Fast-forward stopped: every Evoly survived this generation.
     AllSurvived(u32),
@@ -70,6 +76,9 @@ impl Notice {
             | Self::CodeHabitat(_) => true,
             Self::Saved(..)
             | Self::HabitatSaved(_)
+            | Self::HabitatShared(_)
+            | Self::HabitatImported(_)
+            | Self::HabitatKnown(_)
             | Self::AllSurvived(_)
             | Self::FastDone(_)
             | Self::AchievementsReset
@@ -85,6 +94,9 @@ impl Notice {
             Self::NameRequired => Msg::NameRequired.text(locale).to_owned(),
             Self::NameReserved => Msg::NameReserved.text(locale).to_owned(),
             Self::HabitatSaved(name) => Msg::HabitatSaved.with(locale, &[name]),
+            Self::HabitatShared(name) => Msg::HabitatShared.with(locale, &[name]),
+            Self::HabitatImported(name) => Msg::HabitatImported.with(locale, &[name]),
+            Self::HabitatKnown(name) => Msg::HabitatKnown.with(locale, &[name]),
             Self::Flaw(flaw) => flaw_text(*flaw).text(locale).to_owned(),
             Self::AllSurvived(generation) => {
                 Msg::FastReached.with(locale, &[&generation.to_string()])
