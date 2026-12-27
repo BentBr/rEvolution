@@ -103,7 +103,8 @@ messages! {
     ];
     "saves" => [
         NoSaves, SaveGenerations, SaveFile, PausedTitle, Resume, Restart, SaveExperiment, MainMenu, NameLabel, NameHint, DescriptionLabel, DescriptionHint,
-        Save, Saved, SaveFailed, LoadFailed, NameRequired, DataFolder,
+        Save, Saved, SaveFailed, LoadFailed,
+        FaultMissing, FaultDenied, FaultFull, FaultOutdated, FaultDamaged, FaultOther, NameRequired, DataFolder,
         ExperimentSettings, ExperimentSettingsNote, CopySeed, CopySettings, Copied,
     ];
     "achievements" => [

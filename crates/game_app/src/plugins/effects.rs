@@ -13,7 +13,7 @@ use crate::lab::{Lab, Playback};
 use crate::session::{
     found_lab, load_lab, refound_lab, resettle_lab, save_habitat, save_lab, stirred,
 };
-use crate::shell::{Effect, Notice, Screen, Shell};
+use crate::shell::{Effect, Fault, Notice, Screen, Shell};
 
 /// The folder saves, habitats and settings live in.
 #[derive(Debug, Resource)]
@@ -116,7 +116,7 @@ pub(crate) fn perform(
                 if let Err(error) =
                     store.0.save_settings(Settings { locale: shell.locale, ..shell.settings })
                 {
-                    shell.notice = Some(Notice::SaveFailed(error.to_string()));
+                    shell.notice = Some(Notice::SaveFailed(Fault::from(&error)));
                 }
             }
             Effect::SaveCareer => drop(store.0.save_career(&shell.career)),
@@ -126,7 +126,7 @@ pub(crate) fn perform(
                     .save_achievements(&shell.achievements)
                     .and_then(|()| store.0.save_career(&shell.career));
                 if let Err(error) = stored {
-                    shell.notice = Some(Notice::SaveFailed(error.to_string()));
+                    shell.notice = Some(Notice::SaveFailed(Fault::from(&error)));
                 }
             }
             Effect::NewSeed => shell.form.reseed(entropy()),

@@ -229,6 +229,7 @@ mod tests {
     use domain_i18n::Locale;
 
     use super::*;
+    use crate::shell::Fault;
 
     fn shell(screen: Screen) -> Shell {
         let mut shell = Shell::unlocked(Locale::En, &ExperimentConfig::default());
@@ -294,7 +295,7 @@ mod tests {
         assert_eq!(said, "Jedes Evoly hat Generation 42 überlebt", "the notice, in German");
         assert!(noted.text(Slot::Last).is_empty(), "and nothing beside it");
         assert!(!noted.warns, "good news carries no warning sign");
-        shell.notice = Some(Notice::SaveFailed("disk full".to_owned()));
+        shell.notice = Some(Notice::SaveFailed(Fault::Full));
         assert!(Shown::of(&shell, Some(&lab), Playback::default(), None).warns, "a failure does");
         shell.notice = Some(Notice::AllSurvived(42));
         let asking = Playback { entry: Some(25), ..Playback::default() };

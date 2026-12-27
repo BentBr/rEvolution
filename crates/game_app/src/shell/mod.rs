@@ -13,6 +13,7 @@ mod creator;
 mod credits;
 mod entry;
 mod extinct;
+mod fault;
 mod field;
 mod form;
 mod founders;
@@ -37,6 +38,7 @@ pub(crate) use creator::{Creator, Tool};
 use domain_experiment::{Change, ExperimentConfig};
 use domain_i18n::Locale;
 pub(crate) use extinct::ASK_FROM;
+pub(crate) use fault::Fault;
 pub(crate) use field::{Field, Step, Switch, preset_name};
 pub(crate) use form::SetupForm;
 use infra_persistence::{Career, SaveSummary, SavedHabitat, Settings, Unlocked};
@@ -468,8 +470,8 @@ mod tests {
     fn every_notice_has_a_text_in_every_language() {
         let notices = [
             Notice::Saved("a".to_owned(), 1),
-            Notice::SaveFailed("b".to_owned()),
-            Notice::LoadFailed("c".to_owned()),
+            Notice::SaveFailed(Fault::Full),
+            Notice::LoadFailed(Fault::Missing),
             Notice::NameRequired,
             Notice::HabitatSaved("d".to_owned()),
             Notice::Flaw(HabitatFlaw::ZonesOverlap),

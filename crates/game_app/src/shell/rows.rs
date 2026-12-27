@@ -271,7 +271,7 @@ mod tests {
     use domain_i18n::Locale;
     use infra_persistence::SaveSummary;
 
-    use super::super::{Access, Notice, Switch};
+    use super::super::{Access, Fault, Notice, Switch};
     use super::*;
 
     fn shell(screen: Screen) -> Shell {
@@ -504,14 +504,14 @@ mod tests {
             Some(&Row::Text("Saved as \"Wall run\" (2.5 MB)".to_owned())),
             "notice last"
         );
-        shell.notice = Some(Notice::SaveFailed("disk full".to_owned()));
+        shell.notice = Some(Notice::SaveFailed(Fault::Full));
         assert!(
-            matches!(shell.panel().rows.last(), Some(Row::Warning(said)) if said.contains("disk full")),
+            matches!(shell.panel().rows.last(), Some(Row::Warning(said)) if said.contains("the disk is full")),
             "a failure is a warning"
         );
         let fine = [Notice::Copied, Notice::AchievementsReset, Notice::FastDone(3)];
         assert!(fine.iter().all(|notice| !notice.warns()), "good news carries no warning sign");
-        let bad = [Notice::LoadFailed(String::new()), Notice::NameRequired, Notice::CodeInvalid];
+        let bad = [Notice::LoadFailed(Fault::Missing), Notice::NameRequired, Notice::CodeInvalid];
         assert!(bad.iter().all(Notice::warns), "what failed or was refused does");
     }
 

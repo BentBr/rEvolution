@@ -14,7 +14,7 @@ use domain_opening::PATIENCE;
 use infra_persistence::{Career, Library, SaveGame, SavedHabitat, Unlocked, fingerprint, load};
 
 use crate::lab::Lab;
-use crate::shell::Notice;
+use crate::shell::{Fault, Notice};
 
 /// Saves the lab under `name` exactly as it stands, mid-lifespan included.
 pub(crate) fn save_lab(library: &Library, name: &str, lab: &Lab) -> Notice {
@@ -33,7 +33,7 @@ pub(crate) fn save_lab(library: &Library, name: &str, lab: &Lab) -> Notice {
             let bytes = fs::metadata(path).map_or(0, |file| file.len());
             Notice::Saved(name.to_owned(), bytes)
         }
-        Err(error) => Notice::SaveFailed(error.to_string()),
+        Err(error) => Notice::SaveFailed(Fault::from(&error)),
     }
 }
 
@@ -48,8 +48,8 @@ pub(crate) fn load_lab(path: &Path, id: u32) -> Result<Lab, Notice> {
             }
             Ok(lab)
         }
-        Ok(None) => Err(Notice::LoadFailed(path.display().to_string())),
-        Err(error) => Err(Notice::LoadFailed(error.to_string())),
+        Ok(None) => Err(Notice::LoadFailed(Fault::Missing)),
+        Err(error) => Err(Notice::LoadFailed(Fault::from(&error))),
     }
 }
 
@@ -58,8 +58,8 @@ pub(crate) fn load_lab(path: &Path, id: u32) -> Result<Lab, Notice> {
 pub(crate) fn found_lab(path: &Path, id: u32, config: ExperimentConfig) -> Result<Lab, Notice> {
     match load(path) {
         Ok(Some(game)) => Ok(Lab::founded(id, config, game.experiment.genomes().to_vec())),
-        Ok(None) => Err(Notice::LoadFailed(path.display().to_string())),
-        Err(error) => Err(Notice::LoadFailed(error.to_string())),
+        Ok(None) => Err(Notice::LoadFailed(Fault::Missing)),
+        Err(error) => Err(Notice::LoadFailed(Fault::from(&error))),
     }
 }
 
@@ -83,8 +83,8 @@ pub(crate) fn resettle_lab(lab: &mut Lab, path: &Path) -> Result<(), Notice> {
 pub(crate) fn founders_of(path: &Path) -> Result<(String, Vec<Genome>), Notice> {
     match load(path) {
         Ok(Some(game)) => Ok((game.name, game.experiment.genomes().to_vec())),
-        Ok(None) => Err(Notice::LoadFailed(path.display().to_string())),
-        Err(error) => Err(Notice::LoadFailed(error.to_string())),
+        Ok(None) => Err(Notice::LoadFailed(Fault::Missing)),
+        Err(error) => Err(Notice::LoadFailed(Fault::from(&error))),
     }
 }
 
@@ -97,7 +97,7 @@ pub(crate) fn save_habitat(
 ) -> Notice {
     match library.save_habitat(name, description, habitat) {
         Ok(_) => Notice::HabitatSaved(name.to_owned()),
-        Err(error) => Notice::SaveFailed(error.to_string()),
+        Err(error) => Notice::SaveFailed(Fault::from(&error)),
     }
 }
 

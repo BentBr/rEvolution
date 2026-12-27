@@ -4,6 +4,7 @@ use domain_habitat::{HabitatFlaw, HabitatId};
 use domain_i18n::{Locale, Msg, size};
 
 use super::entry::{is_share, written};
+use super::fault::Fault;
 use super::field::{Field, preset_name};
 
 /// A one-line message for the player, kept until the next action.
@@ -11,8 +12,8 @@ use super::field::{Field, preset_name};
 pub(crate) enum Notice {
     /// Saved under this name; the file has this many bytes.
     Saved(String, u64),
-    SaveFailed(String),
-    LoadFailed(String),
+    SaveFailed(Fault),
+    LoadFailed(Fault),
     NameRequired,
     /// The name belongs to a built-in habitat.
     NameReserved,
@@ -79,8 +80,8 @@ impl Notice {
     pub(crate) fn text(&self, locale: Locale) -> String {
         match self {
             Self::Saved(name, bytes) => Msg::Saved.with(locale, &[name, &size(*bytes, locale)]),
-            Self::SaveFailed(reason) => Msg::SaveFailed.with(locale, &[reason]),
-            Self::LoadFailed(reason) => Msg::LoadFailed.with(locale, &[reason]),
+            Self::SaveFailed(why) => Msg::SaveFailed.with(locale, &[&why.text(locale)]),
+            Self::LoadFailed(why) => Msg::LoadFailed.with(locale, &[&why.text(locale)]),
             Self::NameRequired => Msg::NameRequired.text(locale).to_owned(),
             Self::NameReserved => Msg::NameReserved.text(locale).to_owned(),
             Self::HabitatSaved(name) => Msg::HabitatSaved.with(locale, &[name]),
