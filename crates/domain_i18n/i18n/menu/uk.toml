@@ -37,6 +37,7 @@ credits_licence_text = "Business Source License 1.1: безкоштовно дл
 credits_file = "Усі згадки з посиланнями та ліцензіями містяться у файлі CREDITS.md."
 settings_language = "Мова"
 settings_language_system = "(системна)"
+settings_language_follow = "Система"
 credits_music = "Музика і звуки"
 settings_game = "Гра"
 open_everything = "Усе відкрито від початку"

@@ -171,9 +171,10 @@ impl Shell {
                 label: self.label(Msg::SettingsLanguage),
                 chosen: self.locale,
                 open: self.languages_open,
-                system: settings
-                    .language_from_system
-                    .then(|| self.label(Msg::SettingsLanguageSystem)),
+                system: (
+                    self.label(Msg::SettingsLanguageFollow),
+                    settings.language_from_system.then(|| self.label(Msg::SettingsLanguageSystem)),
+                ),
             },
             Row::Group(self.label(Msg::SettingsGraphics)),
             Row::Choice {
@@ -362,7 +363,7 @@ mod tests {
     fn the_language_of_the_system_says_so_until_one_is_chosen() {
         let behind = |shown: &Shell| {
             shown.panel().rows.into_iter().find_map(|row| match row {
-                Row::Languages { system, .. } => Some(system),
+                Row::Languages { system, .. } => Some(system.1),
                 _ => None,
             })
         };
@@ -378,5 +379,19 @@ mod tests {
         shell.settings.language_from_system = true;
         shell.locale = Locale::De;
         assert_eq!(behind(&shell), Some(Some("(System)".to_owned())), "in the language shown");
+        // The list has an entry for the system: the way back from a chosen language.
+        let mut chosen = self::shell();
+        chosen.system = Some(Locale::Sv);
+        chosen.apply(UiAction::Locale(Locale::Pl));
+        chosen.apply(UiAction::Languages);
+        let followed = chosen.apply(UiAction::LocaleOfSystem);
+        assert_eq!(followed, vec![Effect::SaveSettings], "following the system is stored");
+        assert_eq!(chosen.locale, Locale::Sv, "its language at once");
+        assert!(chosen.settings.language_from_system && !chosen.languages_open, "and it says so");
+        assert!(chosen.apply(UiAction::LocaleOfSystem).is_empty(), "already there: nothing new");
+        chosen.apply(UiAction::Locale(Locale::Pl));
+        chosen.system = None;
+        chosen.apply(UiAction::LocaleOfSystem);
+        assert_eq!(chosen.locale, Locale::En, "English where the game lacks the system's");
     }
 }

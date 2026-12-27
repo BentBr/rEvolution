@@ -48,6 +48,7 @@ fn opening(options: &Options, library: &Library, system: Option<Locale>) -> (She
     let locale = options.locale.unwrap_or(settings.locale);
     let mut shell = Shell::new(locale, &options.config);
     shell.settings = settings;
+    shell.system = system;
     shell.asked = Asked { seed: options.seed_given, everything: options.unlocked };
     shell.achievements = library.achievements();
     shell.career = library.career();

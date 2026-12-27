@@ -37,6 +37,7 @@ credits_licence_text = "Business Source License 1.1: gratis voor persoonlijk, ni
 credits_file = "Alle vermeldingen met link en licentie staan in het bestand CREDITS.md."
 settings_language = "Taal"
 settings_language_system = "(systeem)"
+settings_language_follow = "Systeem"
 credits_music = "Muziek en geluiden"
 settings_game = "Spel"
 open_everything = "Alles vanaf het begin open"

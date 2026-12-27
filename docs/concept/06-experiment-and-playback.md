@@ -113,7 +113,11 @@ mutation have no flags.
   chosen in the settings and remembered. Until the player chooses one, the game speaks the
   language of the operating system (the first of its preferred languages the game has,
   English otherwise), looked up at every start, and the settings say "(system)" behind its
-  name [built]. The translations other than English and German are
+  name. The list of languages begins with "System": the way back from a chosen language
+  [built]. No word of the window is left untranslated: the game holds no text outside its
+  translation files, and a failure of saving or loading is told in the player's language
+  (file missing, no permission, disk full, other format, damaged), never in the words of
+  the operating system [built]. The translations other than English and German are
   machine-made and not yet read by native speakers. Polish and Ukrainian are set in another
   font (Nunito), because the design's fonts lack their letters. Every text of
   the window comes from the translation files (`crates/domain_i18n/i18n/`, one folder per

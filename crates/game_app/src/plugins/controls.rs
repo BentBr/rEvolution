@@ -15,7 +15,7 @@ use domain_i18n::Locale;
 use super::hit;
 use super::menu::{Clickable, Pending};
 use super::theme::{EVOLY, EVOLY_BRIGHT, HULL, INK, Icon, KeepFont, LIFT, MIST, SHELL};
-use super::widgets::{Kit, Tone, icon, icon_button, line, look, rounded, words};
+use super::widgets::{Kit, Shape, Tone, button, icon, icon_button, line, look, rounded, words};
 use crate::shell::{Dial, Shell, UiAction};
 
 /// The width of a settings line, of its label and of a slider's track.
@@ -131,15 +131,15 @@ fn language(
 pub(crate) fn languages(
     parent: &mut ChildSpawnerCommands,
     kit: &Kit,
-    (label, system): (&str, Option<&str>),
-    chosen: Locale,
-    open: bool,
+    label: &str,
+    (chosen, open): (Locale, bool),
+    (follow, system): &(String, Option<String>),
 ) {
+    let system = system.as_deref();
     let row = Node { width: Val::Px(ROW), min_height: Val::Px(48.0), ..line(12.0) };
     parent.spawn(row).with_children(|row| {
         labelled(row, kit, label);
-        // Behind the name of a language nobody chose: that it is the system's. The
-        // button is then as wide as both need.
+        // Behind the name of a language nobody chose: that it is the system's.
         let width = if system.is_some() { Val::Auto } else { Val::Px(LANGUAGE) };
         language(row, kit, (chosen, system), UiAction::Languages, (false, width));
     });
@@ -155,9 +155,11 @@ pub(crate) fn languages(
         ..default()
     };
     parent.spawn(list).with_children(|list| {
+        let tone = if system.is_some() { Tone::Active } else { Tone::Panel };
+        button(list, kit, follow, UiAction::LocaleOfSystem, Shape::new(40.0, 15.0, tone));
         for locale in Locale::ALL {
-            let pick = UiAction::Locale(locale);
-            language(list, kit, (locale, None), pick, (locale == chosen, Val::Px(LANGUAGE)));
+            let marked = (locale == chosen && system.is_none(), Val::Px(LANGUAGE));
+            language(list, kit, (locale, None), UiAction::Locale(locale), marked);
         }
     });
 }

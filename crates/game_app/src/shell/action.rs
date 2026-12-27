@@ -71,6 +71,8 @@ pub(crate) enum UiAction {
     /// Open or close the list of languages.
     Languages,
     Locale(Locale),
+    /// Speak the language of the operating system again.
+    LocaleOfSystem,
     /// The controls of the settings screen.
     Display(DisplayMode),
     /// One of the offered window sizes, by its place in the list.

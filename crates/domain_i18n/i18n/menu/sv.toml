@@ -37,6 +37,7 @@ credits_licence_text = "Business Source License 1.1: fritt för personligt, icke
 credits_file = "Alla omnämnanden med länk och licens finns i filen CREDITS.md."
 settings_language = "Språk"
 settings_language_system = "(system)"
+settings_language_follow = "System"
 credits_music = "Musik och ljud"
 settings_game = "Spel"
 open_everything = "Allt öppet från början"

@@ -37,6 +37,7 @@ credits_licence_text = "Business Source License 1.1: frei für die private, nich
 credits_file = "Alle Nennungen mit Link und Lizenz stehen in der Datei CREDITS.md."
 settings_language = "Sprache"
 settings_language_system = "(System)"
+settings_language_follow = "System"
 credits_music = "Musik und Klänge"
 settings_game = "Spiel"
 open_everything = "Alles von Anfang an offen"

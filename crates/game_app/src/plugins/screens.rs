@@ -71,7 +71,7 @@ pub(crate) fn plain(parent: &mut ChildSpawnerCommands, kit: &Kit, row: &Row, ton
             entry(parent, kit, (label, value), *edit, *typing);
         }
         Row::Languages { label, chosen, open, system } => {
-            languages(parent, kit, (label, system.as_deref()), *chosen, *open);
+            languages(parent, kit, label, (*chosen, *open), system);
         }
         Row::Card(shown) => card(parent, kit, shown, PAGE_WIDTH),
         Row::Choice { label, options, chosen } => choice(parent, kit, label, options, *chosen),

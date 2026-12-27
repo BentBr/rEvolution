@@ -79,7 +79,9 @@ pub(crate) const fn look(action: UiAction) -> (Option<Icon>, bool) {
             (Some(Icon::FoundersRandom), false)
         }
         UiAction::Describe => (Some(Icon::Description), false),
-        UiAction::Languages | UiAction::Locale(_) => (Some(Icon::Language), false),
+        UiAction::Languages | UiAction::Locale(_) | UiAction::LocaleOfSystem => {
+            (Some(Icon::Language), false)
+        }
         UiAction::Quit => (Some(Icon::Quit), false),
         UiAction::OpenLink(_) | UiAction::NextHabitat => (Some(Icon::Next), false),
         UiAction::Cancel => (Some(Icon::Back), false),

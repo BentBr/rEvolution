@@ -76,6 +76,7 @@ messages! {
         SoundSilent, Credits, CreditsMadeBy, CreditsBuiltWith, CreditsGraphics,
         CreditsFonts, CreditsMusic, CreditsLicence, CreditsLicenceText, CreditsFile, SettingsLanguage,
         SettingsLanguageSystem,
+        SettingsLanguageFollow,
     ];
     "setup" => [
         SetupTitle, StartExperiment, FieldHabitat, FieldSeed, FieldFounders, FieldCapacity,

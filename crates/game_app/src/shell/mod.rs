@@ -96,6 +96,8 @@ pub(crate) struct Shell {
     pub(crate) languages_open: bool,
     /// What the command line asked for.
     pub(crate) asked: Asked,
+    /// The language of the operating system, if the game has it.
+    pub(crate) system: Option<Locale>,
     /// The tour being told, if one is: the callouts that explain a step.
     /// The saved experiment whose Evolies found the next one; none means random ones.
     pub(crate) founders: Option<PathBuf>,
@@ -134,6 +136,7 @@ impl Shell {
             running: None,
             languages_open: false,
             asked: Asked::default(),
+            system: None,
             founders: None,
             offered: None,
             unasked: false,
@@ -206,6 +209,16 @@ impl Shell {
                     return Vec::new();
                 }
                 self.locale = locale;
+                vec![Effect::SaveSettings]
+            }
+            UiAction::LocaleOfSystem => {
+                self.languages_open = false;
+                if self.settings.language_from_system {
+                    return Vec::new();
+                }
+                // Back to what the operating system speaks: English where the game lacks it.
+                self.settings.language_from_system = true;
+                self.locale = self.system.unwrap_or_default();
                 vec![Effect::SaveSettings]
             }
             UiAction::Display(_)
