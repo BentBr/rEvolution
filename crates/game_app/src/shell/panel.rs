@@ -48,6 +48,8 @@ pub(crate) struct Card {
 pub(crate) enum Row {
     Title(String),
     Text(String),
+    /// A line that says something failed or was not taken.
+    Warning(String),
     /// A thin line between two things that do not belong together.
     Rule,
     /// The heading of the rows that follow.

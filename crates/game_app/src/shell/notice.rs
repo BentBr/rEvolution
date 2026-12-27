@@ -54,6 +54,28 @@ pub(crate) const fn flaw_text(flaw: HabitatFlaw) -> Msg {
 }
 
 impl Notice {
+    /// Whether it says that something did not work or was not taken: it carries a
+    /// warning sign.
+    pub(crate) const fn warns(&self) -> bool {
+        match self {
+            Self::SaveFailed(_)
+            | Self::LoadFailed(_)
+            | Self::NameRequired
+            | Self::NameReserved
+            | Self::Flaw(_)
+            | Self::OutOfRange(..)
+            | Self::SeedInvalid
+            | Self::CodeInvalid
+            | Self::CodeHabitat(_) => true,
+            Self::Saved(..)
+            | Self::HabitatSaved(_)
+            | Self::AllSurvived(_)
+            | Self::FastDone(_)
+            | Self::AchievementsReset
+            | Self::Copied => false,
+        }
+    }
+
     pub(crate) fn text(&self, locale: Locale) -> String {
         match self {
             Self::Saved(name, bytes) => Msg::Saved.with(locale, &[name, &size(*bytes, locale)]),

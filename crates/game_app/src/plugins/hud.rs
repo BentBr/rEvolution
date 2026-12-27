@@ -16,7 +16,7 @@ use super::stage::Insets;
 use super::theme::Icon;
 use crate::lab::{Lab, Playback, Speed};
 use crate::readout::{self, Summary, Tile};
-use crate::shell::{Screen, Shell};
+use crate::shell::{Notice, Screen, Shell};
 
 /// Height of the bar on top, width of the sidebar and height of the controls, at the
 /// designed window size.
@@ -71,12 +71,19 @@ pub(crate) const fn insets(screen: Screen) -> Insets {
     }
 }
 
+/// The warning sign before the caption of the chart: there while the caption says that
+/// something failed.
+#[derive(Component)]
+pub(crate) struct Warned;
+
 /// Every text of the bars at one moment.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(crate) struct Shown {
     tiles: Vec<Tile>,
     life: String,
     caption: String,
+    /// The caption is a notice that something failed.
+    warns: bool,
     last: String,
     buttons: [String; 4],
     fast: Option<Summary>,
@@ -95,6 +102,7 @@ impl Shown {
             return Self::default();
         }
         let locale = shell.locale;
+        let warns = shell.notice.as_ref().is_some_and(Notice::warns);
         let notice = shell.notice.as_ref().map(|notice| notice.text(locale));
         let buttons = [Msg::ControlUntil, Msg::ControlSkip, Msg::ControlStop, Msg::ControlSettings]
             .map(|caption| caption.text(locale).to_owned());
@@ -113,6 +121,7 @@ impl Shown {
             tiles: readout::tiles(lab, locale).into(),
             life: readout::life(lab, playback, locale),
             caption,
+            warns,
             last,
             buttons,
             fast: None,
@@ -160,6 +169,7 @@ pub(crate) fn refresh(
     forward: Option<Res<Forward>>,
     mut blocks: Query<(&Slot, &mut Text)>,
     mut panels: Panels,
+    mut signs: Query<&mut Node, With<Warned>>,
 ) {
     let summary = forward.as_deref().map(|forward| &forward.summary);
     let shown = Shown::of(&shell, lab.as_deref(), *playback, summary);
@@ -172,6 +182,12 @@ pub(crate) fn refresh(
         };
         if *visibility != wanted {
             *visibility = wanted;
+        }
+    }
+    let sign = if shown.warns { Display::Flex } else { Display::None };
+    for mut node in &mut signs {
+        if node.display != sign {
+            node.display = sign;
         }
     }
     for (slot, mut text) in &mut blocks {
@@ -213,7 +229,6 @@ mod tests {
     use domain_i18n::Locale;
 
     use super::*;
-    use crate::shell::Notice;
 
     fn shell(screen: Screen) -> Shell {
         let mut shell = Shell::unlocked(Locale::En, &ExperimentConfig::default());
@@ -278,6 +293,10 @@ mod tests {
         let said = noted.text(Slot::Caption);
         assert_eq!(said, "Jedes Evoly hat Generation 42 überlebt", "the notice, in German");
         assert!(noted.text(Slot::Last).is_empty(), "and nothing beside it");
+        assert!(!noted.warns, "good news carries no warning sign");
+        shell.notice = Some(Notice::SaveFailed("disk full".to_owned()));
+        assert!(Shown::of(&shell, Some(&lab), Playback::default(), None).warns, "a failure does");
+        shell.notice = Some(Notice::AllSurvived(42));
         let asking = Playback { entry: Some(25), ..Playback::default() };
         let asked = Shown::of(&shell, Some(&lab), asking, None);
         assert_eq!(asked, noted, "the question has a dialog of its own: the bars stay as they are");

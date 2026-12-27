@@ -200,6 +200,14 @@ pub(crate) enum Icon {
     Dice,
     Locked,
     Mastered,
+    FoundersRandom,
+    FoundersSaved,
+    Extinct,
+    ChangeHabitat,
+    Population,
+    Ancestry,
+    Warning,
+    Description,
 }
 
 impl Icon {
@@ -239,6 +247,14 @@ impl Icon {
             Self::Dice => "icons/dice.png",
             Self::Locked => "icons/habitat_locked.png",
             Self::Mastered => "icons/mastered.png",
+            Self::FoundersRandom => "icons/founders_random.png",
+            Self::FoundersSaved => "icons/founders_saved.png",
+            Self::Extinct => "icons/extinct.png",
+            Self::ChangeHabitat => "icons/change_habitat.png",
+            Self::Population => "icons/population.png",
+            Self::Ancestry => "icons/ancestry.png",
+            Self::Warning => "icons/warning.png",
+            Self::Description => "icons/description.png",
         }
     }
 }
@@ -333,6 +349,17 @@ mod tests {
             Icon::Nature,
             Icon::Sound,
             Icon::Muted,
+            Icon::Dice,
+            Icon::Locked,
+            Icon::Mastered,
+            Icon::FoundersRandom,
+            Icon::FoundersSaved,
+            Icon::Extinct,
+            Icon::ChangeHabitat,
+            Icon::Population,
+            Icon::Ancestry,
+            Icon::Warning,
+            Icon::Description,
         ];
         for icon in icons {
             assert!(assets.join(icon.path()).is_file(), "{icon:?} has no picture: {}", icon.path());

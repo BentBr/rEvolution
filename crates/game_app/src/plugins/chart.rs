@@ -5,10 +5,10 @@ use bevy::ecs::hierarchy::ChildSpawnerCommands;
 use bevy::prelude::*;
 
 use super::bars::text;
-use super::hud::Slot;
+use super::hud::{Slot, Warned};
 use super::playback::Forward;
-use super::theme::{EMBER, MIST, SHELL, WATER};
-use super::widgets::{Kit, rounded, survival_color};
+use super::theme::{EMBER, Icon, MIST, SHELL, WATER};
+use super::widgets::{Kit, icon, line, rounded, survival_color};
 use crate::lab::Lab;
 use crate::readout::{self, Bar, COLUMNS};
 
@@ -27,7 +27,16 @@ pub(crate) fn chart_block(parent: &mut ChildSpawnerCommands, kit: &Kit, height: 
     parent.spawn(block).with_children(|block| {
         let captions = Node { justify_content: JustifyContent::SpaceBetween, ..default() };
         block.spawn(captions).with_children(|captions| {
-            captions.spawn(text(Slot::Caption, kit.fonts.text(12.0), MIST));
+            captions.spawn(line(6.0)).with_children(|caption| {
+                let sign = icon(kit, Icon::Warning, 14.0, EMBER);
+                caption.spawn((Warned, sign)).insert(Node {
+                    width: Val::Px(14.0),
+                    height: Val::Px(14.0),
+                    display: Display::None,
+                    ..default()
+                });
+                caption.spawn(text(Slot::Caption, kit.fonts.text(12.0), MIST));
+            });
             captions.spawn(text(Slot::Last, kit.fonts.strong(12.0), SHELL));
         });
         let chart = Node {

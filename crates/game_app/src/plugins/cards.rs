@@ -9,7 +9,7 @@ use domain_habitat::{Habitat, HabitatId, Level};
 use super::menu::Clickable;
 use super::stage::miniature;
 use super::theme::{ABYSS, EVOLY, HULL, Icon, KELP, LIFT, MIST, RADIUS_CARD, SHELL};
-use super::widgets::{Kit, column, icon, line, rounded, words};
+use super::widgets::{Kit, column, icon, line, look, rounded, words};
 use crate::shell::{Access, Card, Picture};
 
 /// The habitat pictures have two pixels per habitat unit.
@@ -239,7 +239,9 @@ pub(crate) fn card(parent: &mut ChildSpawnerCommands, kit: &Kit, card: &Card, wi
                 ..line(14.0)
             };
             inside.spawn(row).with_children(|row| {
-                row.spawn(icon(kit, Icon::Open, 26.0, EVOLY));
+                // A card without a picture shows what a click on it does, or a folder.
+                let picture = card.action.and_then(|action| look(action).0).unwrap_or(Icon::Open);
+                row.spawn(icon(kit, picture, 26.0, EVOLY));
                 card_texts(row, kit, card, 19.0);
             });
         }

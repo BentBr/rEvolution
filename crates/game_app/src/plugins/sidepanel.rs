@@ -22,7 +22,7 @@ use super::theme::{
 };
 use super::tooltip::Hint;
 use super::view::OnScreen;
-use super::widgets::{Kit, icon, rounded, words};
+use super::widgets::{Kit, icon, line, rounded, words};
 use crate::shell::Target;
 use crate::sidebar::{GeneRow, Portrait, Sidebar, TraitRow, opened, sidebar};
 use crate::texts::number;
@@ -108,10 +108,12 @@ fn meter(
 }
 
 fn header(parent: &mut ChildSpawnerCommands, kit: &Kit, model: &Sidebar) {
-    let row = Node { align_items: AlignItems::Center, column_gap: Val::Px(6.0), ..default() };
-    parent.spawn(row).with_children(|row| {
-        let title = Node { flex_grow: 1.0, ..default() };
+    parent.spawn(line(6.0)).with_children(|row| {
+        let title = Node { flex_grow: 1.0, ..line(8.0) };
         row.spawn(title).with_children(|title| {
+            if !model.selected {
+                title.spawn(icon(kit, Icon::Population, 22.0, EVOLY));
+            }
             title.spawn(words(&model.title, kit.fonts.display(21.0), SHELL));
         });
         if model.steps {
@@ -255,7 +257,10 @@ fn fill(parent: &mut ChildSpawnerCommands, kit: &Kit, model: &Sidebar, scrolled:
         parent.spawn(words(legend, kit.fonts.text(10.0), MIST));
     }
     if !model.family_title.is_empty() {
-        parent.spawn(words(&model.family_title, kit.fonts.display(15.0), SHELL));
+        parent.spawn(line(6.0)).with_children(|heading| {
+            heading.spawn(icon(kit, Icon::Ancestry, 18.0, EVOLY));
+            heading.spawn(words(&model.family_title, kit.fonts.display(15.0), SHELL));
+        });
     }
     for line in &model.family {
         parent.spawn(words(line, kit.fonts.text(12.0), MIST));

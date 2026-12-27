@@ -252,7 +252,8 @@ impl Shell {
             Screen::ExperimentSettings => (Layout::Page, self.experiment_settings()),
         };
         if let Some(notice) = &self.notice {
-            rows.push(Row::Text(notice.text(self.locale)));
+            let said = notice.text(self.locale);
+            rows.push(if notice.warns() { Row::Warning(said) } else { Row::Text(said) });
         }
         Panel { layout, rows }
     }
@@ -500,6 +501,15 @@ mod tests {
             Some(&Row::Text("Saved as \"Wall run\" (2.5 MB)".to_owned())),
             "notice last"
         );
+        shell.notice = Some(Notice::SaveFailed("disk full".to_owned()));
+        assert!(
+            matches!(shell.panel().rows.last(), Some(Row::Warning(said)) if said.contains("disk full")),
+            "a failure is a warning"
+        );
+        let fine = [Notice::Copied, Notice::AchievementsReset, Notice::FastDone(3)];
+        assert!(fine.iter().all(|notice| !notice.warns()), "good news carries no warning sign");
+        let bad = [Notice::LoadFailed(String::new()), Notice::NameRequired, Notice::CodeInvalid];
+        assert!(bad.iter().all(Notice::warns), "what failed or was refused does");
     }
 
     #[test]

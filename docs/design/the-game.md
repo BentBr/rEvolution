@@ -204,13 +204,6 @@ unused picture makes the game file larger.
 
 | Picture | Where it belongs |
 |---|---|
-| `assets/icons/founders_random.png` | the card and the button "Random founders", in place of the open folder |
-| `assets/icons/founders_saved.png` | the button that takes founders from the last save, after an extinction |
-| `assets/icons/extinct.png` | the head of the question after an extinction |
-| `assets/icons/change_habitat.png` | "Change habitat" in the pause menu |
-| `assets/icons/population.png`, `assets/icons/ancestry.png` | the headings of the sidebar |
-| `assets/icons/warning.png` | a notice that something failed; colour `ember` |
-| `assets/icons/description.png` | the description of a habitat in the creator |
 | `assets/evoly/sibling_ring.png`, `assets/icons/siblings.png` | the living siblings of the selected Evoly (section 1) |
 | `assets/evoly/hover_ring.png` | the Evoly under the pointer, before a click |
 | `perish.png` of every form | the cull: who is not in the refuge dissolves |

@@ -9,9 +9,9 @@ use super::menu::MenuRoot;
 use super::opening::{main_menu, setup};
 use super::scroll::PageBody;
 use super::stepper::{check, stepper};
-use super::theme::{ABYSS, EVOLY, HULL, Icon, MIST, RADIUS_PANEL, SHELL, VEIL};
+use super::theme::{ABYSS, EMBER, EVOLY, HULL, Icon, MIST, RADIUS_PANEL, SHELL, VEIL};
 use super::widgets::{
-    Kit, Shape, Tone, button, column, icon_button, line, look, progress, rounded, words,
+    Kit, Shape, Tone, button, column, head, icon, icon_button, line, look, progress, rounded, words,
 };
 use crate::shell::{Card, Layout, Panel, Picture, Row, UiAction};
 
@@ -40,6 +40,12 @@ pub(crate) fn plain(parent: &mut ChildSpawnerCommands, kit: &Kit, row: &Row, ton
         }
         Row::Text(text) => {
             parent.spawn(words(text, kit.fonts.text(16.0), MIST));
+        }
+        Row::Warning(text) => {
+            parent.spawn(line(8.0)).with_children(|warning| {
+                warning.spawn(icon(kit, Icon::Warning, 20.0, EMBER));
+                warning.spawn(words(text, kit.fonts.text(16.0), SHELL));
+            });
         }
         Row::Rule => {
             let line = Node { width: Val::Percent(100.0), height: Val::Px(2.0), ..default() };
@@ -205,11 +211,20 @@ fn dialog(commands: &mut Commands, kit: &Kit, panel: &Panel) {
             border_radius: rounded(RADIUS_PANEL),
             ..column(10.0)
         };
+        let heads = panel.rows.iter().find_map(|row| match row {
+            Row::Button(_, action) => head(*action),
+            _ => None,
+        });
         screen.spawn((window, BackgroundColor(HULL))).with_children(|window| {
             for row in &panel.rows {
                 match row {
                     Row::Title(title) => {
-                        window.spawn(words(title, kit.fonts.display(26.0), SHELL));
+                        window.spawn(line(10.0)).with_children(|title_line| {
+                            if let Some(picture) = heads {
+                                title_line.spawn(icon(kit, picture, 30.0, EMBER));
+                            }
+                            title_line.spawn(words(title, kit.fonts.display(26.0), SHELL));
+                        });
                     }
                     Row::Text(text) => {
                         window.spawn(words(text, kit.fonts.text(16.0), SHELL));

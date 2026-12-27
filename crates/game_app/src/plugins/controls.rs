@@ -15,7 +15,7 @@ use domain_i18n::Locale;
 use super::hit;
 use super::menu::{Clickable, Pending};
 use super::theme::{EVOLY, EVOLY_BRIGHT, HULL, INK, Icon, KeepFont, LIFT, MIST, SHELL};
-use super::widgets::{Kit, Tone, icon_button, line, rounded, words};
+use super::widgets::{Kit, Tone, icon, icon_button, line, look, rounded, words};
 use crate::shell::{Dial, Shell, UiAction};
 
 /// The width of a settings line, of its label and of a slider's track.
@@ -48,7 +48,12 @@ pub(crate) fn entry(
     action: UiAction,
     typing: bool,
 ) {
-    parent.spawn(words(label, kit.fonts.strong(14.0), SHELL));
+    parent.spawn(line(6.0)).with_children(|name| {
+        if let Some(picture) = look(action).0 {
+            name.spawn(icon(kit, picture, 18.0, MIST));
+        }
+        name.spawn(words(label, kit.fonts.strong(14.0), SHELL));
+    });
     let rest = if typing { LIFT } else { HULL };
     let node = Node {
         width: Val::Percent(100.0),

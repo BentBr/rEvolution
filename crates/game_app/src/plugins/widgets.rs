@@ -68,6 +68,14 @@ pub(crate) const fn look(action: UiAction) -> (Option<Icon>, bool) {
         UiAction::Open(Screen::Credits) => (Some(Icon::Info), false),
         UiAction::Open(Screen::SaveDialog | Screen::HabitatNameDialog) => (Some(Icon::Save), false),
         UiAction::Open(Screen::MainMenu) => (Some(Icon::Menu), false),
+        UiAction::Open(Screen::HabitatChange) => (Some(Icon::ChangeHabitat), false),
+        UiAction::Open(Screen::Refound) | UiAction::Recolonise(true) => {
+            (Some(Icon::FoundersSaved), false)
+        }
+        UiAction::Founders(None) | UiAction::RefoundRandom | UiAction::Recolonise(false) => {
+            (Some(Icon::FoundersRandom), false)
+        }
+        UiAction::Describe => (Some(Icon::Description), false),
         UiAction::Languages | UiAction::Locale(_) => (Some(Icon::Language), false),
         UiAction::Quit => (Some(Icon::Quit), false),
         UiAction::OpenLink(_) => (Some(Icon::Next), false),
@@ -89,18 +97,15 @@ pub(crate) const fn look(action: UiAction) -> (Option<Icon>, bool) {
         | UiAction::Adjust(..)
         | UiAction::Edit(_)
         | UiAction::EditCode
-        | UiAction::Describe
         | UiAction::Reseed
         | UiAction::Toggle(_)
         | UiAction::OpenEverything
         | UiAction::CalloutNext
-        | UiAction::Founders(_)
+        | UiAction::Founders(Some(_))
         | UiAction::MoveTo(_)
-        | UiAction::Recolonise(_)
         | UiAction::Unasked
         | UiAction::Retune
         | UiAction::RefoundFrom(_)
-        | UiAction::RefoundRandom
         | UiAction::Copy(_)
         | UiAction::Load(_)
         | UiAction::LoadHabitat(_)
@@ -112,6 +117,14 @@ pub(crate) const fn look(action: UiAction) -> (Option<Icon>, bool) {
         | UiAction::Dial(..)
         | UiAction::Mute(_)
         | UiAction::Erase => (None, false),
+    }
+}
+
+/// The picture at the head of a dialog that holds a button for `action`.
+pub(crate) const fn head(action: UiAction) -> Option<Icon> {
+    match action {
+        UiAction::Recolonise(_) => Some(Icon::Extinct),
+        _ => None,
     }
 }
 
@@ -289,6 +302,21 @@ mod tests {
         );
         assert_eq!(look(UiAction::Confirm), (Some(Icon::Check), true), "saving under a name");
         assert_eq!(look(UiAction::Cancel), (Some(Icon::Back), false), "back is never the main one");
+        let pictured = [
+            (UiAction::Founders(None), Icon::FoundersRandom, "random founders in the setup"),
+            (UiAction::RefoundRandom, Icon::FoundersRandom, "and in a running experiment"),
+            (UiAction::Recolonise(false), Icon::FoundersRandom, "and after an extinction"),
+            (UiAction::Recolonise(true), Icon::FoundersSaved, "those of the last save"),
+            (UiAction::Open(Screen::Refound), Icon::FoundersSaved, "the way to choose them"),
+            (UiAction::Open(Screen::HabitatChange), Icon::ChangeHabitat, "another habitat"),
+            (UiAction::Describe, Icon::Description, "the description of a habitat"),
+        ];
+        for (action, picture, what) in pictured {
+            assert_eq!(look(action), (Some(picture), false), "{what}");
+        }
+        assert_eq!(look(UiAction::Founders(Some(0))).0, None, "a save has no picture of its own");
+        assert_eq!(head(UiAction::Recolonise(true)), Some(Icon::Extinct), "the question");
+        assert_eq!(head(UiAction::Confirm), None, "other dialogs have a plain head");
         assert_eq!(
             look(UiAction::ResetAchievements),
             (Some(Icon::Reset), false),
