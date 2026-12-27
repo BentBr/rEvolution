@@ -66,10 +66,29 @@ fn opening(options: &Options, library: &Library, system: Option<Locale>) -> (She
     let effects = match options.start {
         Screen::Lab => shell.apply(UiAction::Start),
         // A page over a running experiment: start one, then open the page from its pause.
-        page @ (Screen::ExperimentSettings | Screen::Retune | Screen::Refound) => {
+        page @ (Screen::Pause | Screen::ExperimentSettings | Screen::Refound) => {
             let mut effects = shell.apply(UiAction::Start);
             shell.screen = Screen::Pause;
-            effects.extend(shell.apply(UiAction::Open(page)));
+            if page != Screen::Pause {
+                effects.extend(shell.apply(UiAction::Open(page)));
+            }
+            effects
+        }
+        // The two questions of a paused experiment, as the game would ask them: after
+        // twelve generations nobody saved, and with one setting changed and not applied.
+        Screen::Lose(_) => {
+            let effects = shell.apply(UiAction::Start);
+            shell.screen = Screen::Pause;
+            shell.progress.see(12, 14);
+            shell.apply(UiAction::Open(Screen::MainMenu));
+            effects
+        }
+        Screen::Staged(_) => {
+            let effects = shell.apply(UiAction::Start);
+            shell.screen = Screen::Pause;
+            shell.apply(UiAction::Open(Screen::ExperimentSettings));
+            shell.apply(UiAction::Adjust(shell::Field::Lifespan, shell::Step::Up));
+            shell.apply(UiAction::Cancel);
             effects
         }
         // The question after an extinction, as the lab would ask it: only with a save.
@@ -174,6 +193,25 @@ mod tests {
         );
         let lines: Vec<&str> = source.lines().filter(|line| line.starts_with("#![")).collect();
         assert_eq!(lines, [wanted], "the one attribute of the program, for release only");
+    }
+
+    #[test]
+    fn the_questions_of_a_paused_experiment_open_from_the_command_line() {
+        let root = std::env::temp_dir().join(format!("revo-asked-{}", std::process::id()));
+        let library = Library::new(&root);
+        for (name, wanted) in [
+            ("lose", Screen::Lose(shell::Going::Menu)),
+            ("staged", Screen::Staged(shell::Onward::Back)),
+        ] {
+            let options = cli::parse(["--unlocked", "--start", name].map(String::from).into_iter())
+                .expect("flags");
+            let (asked, _) = opening(&options, &library, None);
+            assert_eq!(asked.screen, wanted, "--start {name} asks its question");
+        }
+        // A new player cannot save yet and is not asked: the menu is simply opened.
+        let early = cli::parse(["--start", "lose"].map(String::from).into_iter()).expect("flags");
+        let (unasked, _) = opening(&early, &library, None);
+        assert_eq!(unasked.screen, Screen::MainMenu, "nothing to save, nothing to ask");
     }
 
     #[test]

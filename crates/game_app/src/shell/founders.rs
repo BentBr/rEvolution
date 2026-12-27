@@ -34,6 +34,8 @@ impl Shell {
             hint: self.label(Msg::FoundersHint),
             edit: Some(open),
             typing: false,
+            refused: false,
+            was: None,
         }]
     }
 
@@ -50,6 +52,7 @@ impl Shell {
                 standing: None,
                 remove: None,
                 fresh: false,
+                dates: Vec::new(),
             })
         };
         let mut rows = vec![

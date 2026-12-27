@@ -92,3 +92,6 @@ habitat_not_saved_more = "Диск заповнено. Ваш малюнок д�
 habitat_parting = "Скасування підписки на «{0}»"
 habitat_parting_more = "Його буде видалено, щойно Steam відповість."
 drawing_kept = "«{0}» збережено."
+habitat_created = "Створено"
+habitat_added = "Додано"
+habitat_updated = "Змінено"

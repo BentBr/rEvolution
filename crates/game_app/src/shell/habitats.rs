@@ -76,6 +76,9 @@ impl Shell {
                     lines.insert(0, self.label(Msg::HabitatMastered));
                 }
                 let access = |done| if done { Access::Mastered } else { Access::Open };
+                let dates = own
+                    .and_then(|at| self.customs.get(at))
+                    .map_or_else(Vec::new, |saved| self.dates(saved));
                 Row::Card(Card {
                     picture: Picture::Habitat(Box::new(habitat)),
                     title: name,
@@ -85,6 +88,7 @@ impl Shell {
                     standing: mastered.map(|done| (None, access(done))),
                     remove: None,
                     fresh: false,
+                    dates,
                 })
             })
             .collect()
@@ -204,6 +208,7 @@ impl Shell {
         };
         self.screen = Screen::Lab;
         self.notice = None;
+        self.begin();
         let from = self.founders_save().map(|(path, _)| path.clone());
         vec![from.map_or_else(
             || Effect::Start(config.clone()),
@@ -298,11 +303,13 @@ mod tests {
     #[test]
     fn the_pause_menu_leads_to_every_habitat_and_marks_where_the_evolies_live() {
         let mut shell = paused(HabitatId::Chicane);
-        let offered = shell.panel().rows.contains(&Row::Button(
-            "Change habitat".to_owned(),
-            UiAction::Open(Screen::HabitatChange),
-        ));
-        assert!(offered, "the pause menu offers it");
+        let leads = UiAction::Open(Screen::HabitatChange);
+        let offered = shell.panel().rows.into_iter().find_map(|row| match row {
+            Row::Link { title, text, action, .. } if action == leads => Some((title, text)),
+            _ => None,
+        });
+        let line = ("Change habitat".to_owned(), "Now: Chicane".to_owned());
+        assert_eq!(offered, Some(line), "the pause menu offers it and says where they live");
         shell.apply(UiAction::Open(Screen::HabitatChange));
         assert_eq!(shell.screen, Screen::HabitatChange, "the list opens");
         let cards = cards(&shell);
@@ -389,12 +396,12 @@ mod tests {
         let mut shell = paused(HabitatId::TheMire);
         assert_eq!(next(&shell), None, "not before the habitat on screen is mastered");
         let offered = |shown: &Shell| {
-            shown
-                .panel()
-                .rows
-                .contains(&Row::Button("Next habitat".to_owned(), UiAction::NextHabitat))
+            shown.panel().rows.iter().any(|row| {
+                matches!(row, Row::Link { title, action: UiAction::NextHabitat, .. }
+                    if title == "Next habitat")
+            })
         };
-        assert!(!offered(&shell), "and the pause menu has no such button");
+        assert!(!offered(&shell), "and the pause menu has no such line");
         assert!(shell.apply(UiAction::NextHabitat).is_empty(), "nor does the action do anything");
         shell.career.mastered.insert(HabitatId::TheMire);
         let after = HabitatId::ALL

@@ -321,4 +321,42 @@ mod tests {
         assert_eq!(shell.creator.standing(), Standing::Saved, "written as it is");
         assert_eq!(shell.notice, Some(Notice::HabitatSaved("Bog".to_owned())), "and said");
     }
+
+    #[test]
+    fn a_save_under_another_name_that_fails_leaves_name_and_state_as_they_are() {
+        let mut shell = creator();
+        let habitat = shell.creator.draft.build().unwrap();
+        shell.creator.load(Some(("Bog".to_owned(), String::new())), &habitat);
+        let top = |of: &Shell| {
+            let rows = of.panel().rows;
+            let name = rows.iter().find_map(|row| match row {
+                Row::Named { name, .. } => Some(name.clone()),
+                _ => None,
+            });
+            let state = rows.iter().find_map(|row| match row {
+                Row::State { saved, text } => Some((*saved, text.clone())),
+                _ => None,
+            });
+            (name, state)
+        };
+        let saved = Some((true, "Saved".to_owned()));
+        assert_eq!(top(&shell), (Some("Bog".to_owned()), saved.clone()), "Bog, as it is on disk");
+
+        shell.apply(UiAction::Open(Screen::HabitatNameDialog));
+        shell.name = "Marsh".to_owned();
+        let effects = shell.apply(UiAction::Confirm);
+        assert!(
+            matches!(effects.as_slice(), [Effect::SaveHabitat { name, .. }] if name == "Marsh"),
+            "sent to be saved as Marsh: {effects:?}"
+        );
+        let mut failed = shell.clone();
+        failed.habitat_saved(Notice::HabitatNotSaved("Marsh".to_owned(), Fault::Full));
+        assert_eq!(
+            top(&failed),
+            (Some("Bog".to_owned()), saved.clone()),
+            "not saved: \"Saved\" still stands under Bog, the name that is on disk"
+        );
+        shell.habitat_saved(Notice::HabitatSaved("Marsh".to_owned()));
+        assert_eq!(top(&shell), (Some("Marsh".to_owned()), saved), "saved: now it is Marsh");
+    }
 }

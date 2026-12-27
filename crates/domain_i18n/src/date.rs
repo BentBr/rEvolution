@@ -115,6 +115,12 @@ impl DateTime {
     pub fn localized(self, locale: Locale) -> String {
         self.format(Msg::DateTime.text(locale))
     }
+
+    /// The day of this moment the way `locale` writes dates, without the time.
+    #[must_use]
+    pub fn day(self, locale: Locale) -> String {
+        self.format(Msg::Date.text(locale))
+    }
 }
 
 impl fmt::Display for DateTime {
@@ -143,6 +149,28 @@ mod tests {
 
     fn moment() -> DateTime {
         DateTime::new(2026, 12, 3, 8, 4, 9).unwrap()
+    }
+
+    #[test]
+    fn the_day_alone_is_written_in_the_order_of_each_language() {
+        let slashed = [Locale::En, Locale::Fr, Locale::Es, Locale::It, Locale::Pt];
+        let dotted = [Locale::De, Locale::Pl, Locale::Uk];
+        for locale in slashed {
+            assert_eq!(moment().day(locale), "03/12/2026", "{locale:?}: day, month, year");
+        }
+        for locale in dotted {
+            assert_eq!(moment().day(locale), "03.12.2026", "{locale:?}: with dots");
+        }
+        assert_eq!(moment().day(Locale::Nl), "03-12-2026", "Dutch: with dashes");
+        assert_eq!(moment().day(Locale::Sv), "2026-12-03", "Swedish: the year first");
+        for locale in Locale::ALL {
+            let day = moment().day(locale);
+            assert!(
+                moment().localized(locale).starts_with(&day),
+                "{locale:?}: the day of the moment"
+            );
+            assert!(!day.contains(':'), "{locale:?}: without the time");
+        }
     }
 
     #[test]

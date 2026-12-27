@@ -67,6 +67,9 @@ pub struct Settings {
     pub effects: Volume,
     /// The player does not want the game to open step by step: everything is there.
     pub everything_open: bool,
+    /// Before an experiment is restarted or left, the game asks whether generations
+    /// that were not saved should be saved first.
+    pub ask_unsaved: bool,
 }
 
 impl Default for Settings {
@@ -81,6 +84,7 @@ impl Default for Settings {
             music: Volume::of(60),
             effects: Volume::of(70),
             everything_open: false,
+            ask_unsaved: true,
         }
     }
 }
@@ -145,5 +149,20 @@ mod tests {
         assert_eq!(checked.overall, Volume { percent: 100, muted: true }, "never above 100");
         let huge = Settings { ui_scale: 255, ..Settings::default() }.checked();
         assert_eq!(huge.ui_scale, UI_SCALE_MAX, "never larger than the largest scale");
+    }
+
+    #[test]
+    fn a_file_from_before_the_question_about_unsaved_generations_counts_as_asking() {
+        assert!(Settings::default().ask_unsaved, "on at first");
+        let stored = serde_json::to_string(&Settings::default()).expect("json");
+        assert!(stored.contains("\"ask_unsaved\":true"), "written to the file: {stored}");
+        let older = stored.replace(",\"ask_unsaved\":true", "");
+        assert!(!older.contains("ask_unsaved"), "a file without it: {older}");
+        let read: Settings = serde_json::from_str(&older).expect("an older file still reads");
+        assert!(read.ask_unsaved, "and counts as on");
+        let off = Settings { ask_unsaved: false, ..Settings::default() };
+        let kept: Settings =
+            serde_json::from_str(&serde_json::to_string(&off).expect("json")).expect("reads");
+        assert!(!kept.ask_unsaved, "switched off stays switched off");
     }
 }

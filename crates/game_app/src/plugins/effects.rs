@@ -1,5 +1,7 @@
 //! Carries out what the shell asked for: start, load, save, settings, quit.
 
+use std::path::Path;
+
 use bevy::prelude::*;
 use infra_persistence::{Library, Settings};
 use infra_store::Storefront;
@@ -13,7 +15,7 @@ use crate::session::{
     delete_habitat, found_lab, load_lab, refound_lab, resettle_lab, save_habitat, save_lab,
     share_habitat, stirred,
 };
-use crate::shell::{Effect, Fault, Notice, Screen, Shell, Standing};
+use crate::shell::{Effect, Fault, Notice, Progress, Screen, Shell, Standing};
 use crate::trade::{Farewell, offer_habitat, part};
 
 /// The folder saves, habitats and settings live in.
@@ -103,6 +105,7 @@ pub(crate) fn perform(
                 match load_lab(&path, *labs_started) {
                     Ok(loaded) => {
                         shell.running = Some(loaded.experiment().config().clone());
+                        shell.progress = progress(&shell, &path, &loaded);
                         commands.insert_resource(loaded);
                         commands.insert_resource(Playback { paused: true, ..Playback::default() });
                         shell.screen = Screen::Lab;
@@ -112,7 +115,9 @@ pub(crate) fn perform(
             }
             Effect::Save(name) => {
                 if let Some(lab) = &lab {
-                    shell.notice = Some(save_lab(&store.0, &name, lab));
+                    let more = shell.saved(save_lab(&store.0, &name, lab));
+                    // What waited for the save goes on with the next look.
+                    pending.0.extend(more);
                 }
             }
             Effect::SaveHabitat { .. }
@@ -161,6 +166,14 @@ pub(crate) fn perform(
             }
         }
     }
+}
+
+/// How far the experiment just read from `path` is, and what it is called.
+fn progress(shell: &Shell, path: &Path, loaded: &Lab) -> Progress {
+    let name =
+        shell.saves.iter().find(|(known, _)| known == path).map(|(_, save)| save.name.clone());
+    let experiment = loaded.experiment();
+    Progress::loaded(name, experiment.chronicle().generations(), experiment.history().len())
 }
 
 /// What is done with a habitat of the player's own: saved, put out for others, removed.

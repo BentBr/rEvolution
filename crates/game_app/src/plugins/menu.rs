@@ -179,10 +179,18 @@ fn key_actions(key: &Key, typing: bool, asks: bool) -> Vec<UiAction> {
     }
 }
 
-/// Enter where a habitat is about to be removed keeps it: the careful answer is the
-/// one under the hand.
+/// Enter where something is about to be lost keeps it: the careful answer is the one
+/// under the hand.
 fn declines(key: &Key, screen: Screen) -> Option<UiAction> {
-    (*key == Key::Enter && screen == Screen::DeleteHabitat).then_some(UiAction::Cancel)
+    if *key != Key::Enter {
+        return None;
+    }
+    match screen {
+        Screen::DeleteHabitat => Some(UiAction::Cancel),
+        // Where generations are about to be lost, Enter saves them first.
+        Screen::Lose(_) => Some(UiAction::SaveAnd),
+        _ => None,
+    }
 }
 
 /// What a key pressed with Command or Control means in the creator: Z takes a step of
@@ -340,6 +348,14 @@ mod tests {
             "the careful answer"
         );
         assert_eq!(declines(&Key::Enter, Screen::HabitatNameDialog), None, "elsewhere it confirms");
+        for going in [crate::shell::Going::Restart, crate::shell::Going::Menu] {
+            assert_eq!(
+                declines(&Key::Enter, Screen::Lose(going)),
+                Some(UiAction::SaveAnd),
+                "where generations are about to be lost, Enter saves them first"
+            );
+            assert_eq!(declines(&Key::Space, Screen::Lose(going)), None, "only Enter");
+        }
         assert_eq!(declines(&Key::Space, Screen::DeleteHabitat), None, "and only Enter does it");
     }
 

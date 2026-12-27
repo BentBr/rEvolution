@@ -21,10 +21,14 @@ it. It contains **no rules of evolution**.
 | `crates/game_app/src/shell/action.rs` | `Screen`, `UiAction`, `Copied`, `Effect`. |
 | `crates/game_app/src/shell/moves.rs` | Moving between screens: `open`, `cancel`, `confirm`, and the keys that are text (`text_action`). |
 | `crates/game_app/src/shell/form.rs` | `SetupForm`: the new-experiment settings in whole steps (`adjust`; the seed is not stepped), `config()`, `Refused`. Percentages (`growth`, `rate`, `step`, `loss`, `speed`, `slow`) are kept in hundredths of a percent; `loss_on`/`slow_on` are the two switches - a value counts only while its switch is on. |
-| `crates/game_app/src/shell/entry.rs` | What the form takes when typed: limits (`range`), `enter` takes a value or refuses it, `reseed`. `is_share`, `written`, `hundredths`: percentages take a whole number or two decimals (point or comma). `is_on`, `toggle`, `settle`: the switches. |
-| `crates/game_app/src/shell/typing.rs` | Typing into the setup form: `Editing` (`field: None` is the settings code), `Shell::edit`, `edit_code`, `type_value`, `erase_value`, `commit` (refused: a `Notice`, and the value stays open); `setup_action` (adjust, edit, `Reseed`, `Copy`, start, pick habitat) and the code box `code_entry` (`Row::Entry`). |
+| `crates/game_app/src/shell/entry.rs` | What the form takes when typed: limits (`range`), `enter` takes a value or refuses it, `reseed`. `is_share`, `written`, `written_in` (with the decimal sign of the language: what the form shows), `hundredths`: percentages take a whole number or two decimals (point or comma). `is_on`, `toggle`, `settle`: the switches. |
+| `crates/game_app/src/shell/typing.rs` | Typing into the setup form: `Editing` (`field: None` is the settings code), `Shell::edit`, `edit_code`, `type_value`, `erase_value`, `commit` (refused: a `Notice`, the value stays open and `Editing::refused` marks it until it is typed on: `Row::Stepper::refused`, red through `stepper::marks`); `type_value` writes a percentage's sign as the language does and puts a nought before a sign typed first; `setup_action` (adjust, edit, `Reseed`, `Copy`, start, pick habitat) and the code box `code_entry` (`Row::Entry`). |
 | `crates/game_app/src/shell/code.rs` | The settings code: `code(config)` writes every setting as one base64 string (own base64), `form(code, customs)` reads it back through `SetupForm::enter` or says why not (`BadCode`). A custom habitat travels by name and must be saved locally. The code is `4.<checksum>.<game version>.<lines>` (`VERSION` = `4`) - the checksum (`infra_persistence::digest`, 16 hex digits) covers everything after it; a code that does not fit, or one with another prefix (the earlier kinds `1`, `2`, `3`), is `Unreadable`. 17 typed lines (`TYPED`), the four trait weights last, then burst, ancestry and habitat; decimals with a comma because the point parts the lines. |
-| `crates/game_app/src/shell/overview.rs` | `value`: one setting of a running experiment as text; `experiment_settings`: the read-only `Screen::ExperimentSettings` (`Row::Facts`) with the buttons that copy the seed and the settings code (`UiAction::Copy` -> `Effect::Copy`, `Notice::Copied`). |
+| `crates/game_app/src/shell/overview.rs` | `value`: one setting of a running experiment as text. |
+| `crates/game_app/src/shell/paused.rs` | The pause menu: the game's buttons and a `Row::Link` per thing of the experiment that can change. |
+| `crates/game_app/src/shell/tuning.rs` | `Screen::ExperimentSettings`: what is fixed, every value with what it was, the history, the bar at the foot; `unapplied`. |
+| `crates/game_app/src/shell/staged.rs` | Leaving that page: `retune` applies, `unstage` discards, `held_back` and `Screen::Staged` ask in between; `Tuning`. |
+| `crates/game_app/src/shell/losing.rs` | `Progress` and the question before unsaved generations are lost (`Screen::Lose`), "Never ask again". |
 | `crates/game_app/src/shell/field.rs` | `Field` (one line of the form), its label and tooltip text, `Step`, names of the built-in habitats. `Switch` (`Deletion`, `RefugeSlow`) and `Field::switch`: a line that is shown only while its switch is on (`Row::Check`, `UiAction::Toggle`). The group "Traits" has four lines (`ImpactVitality`, `ImpactErraticism`, `ImpactCommunity`, `ImpactAggression`): 0-100 % with two decimals, in steps of 5. |
 | `crates/game_app/src/shell/panel.rs` | What a screen is made of: `Panel`, `Layout`, `Row`, `Card`, `Picture`. |
 | `crates/game_app/src/shell/credits.rs` | The credits screen; its tests keep it and `CREDITS.md` complete (`credits` skill). Four lines are buttons that open an address (`Link` in `shell/action.rs`: repository, `LICENSE`, `CREDITS.md`, the maker's website): `UiAction::OpenLink(link)` -> `Effect::OpenLink`, opened with the system's browser command in `plugins/effects.rs`. Claude is listed under "Built with". |
@@ -54,6 +58,9 @@ it. It contains **no rules of evolution**.
 | `crates/game_app/src/plugins/widgets.rs` | Buttons, progress bars; `look`: icon and main action of a `UiAction`. |
 | `crates/game_app/src/plugins/stepper.rs` | The stepper widget of the setup form; the seed's has one button, the die (`UiAction::Reseed`). `check`: the checkbox of a `Row::Check`. |
 | `crates/game_app/src/plugins/cards.rs` | Habitat, badge and list cards. |
+| `crates/game_app/src/plugins/paused.rs` | `Layout::Pause`: the two-sided pause menu, `link` (also on the settings page), `sign_icon`. |
+| `crates/game_app/src/plugins/tuning.rs` | `Layout::Tuning`: top bar with the two tabs, west side, the panels in `columns`, bottom bar; `forget` takes "Copied" away. |
+| `crates/game_app/src/plugins/tuned.rs` | The parts of that page: the fixed box, a value with its ring and what it was, the history. |
 | `crates/game_app/src/plugins/screens.rs` | One layout per `Layout`: page, top bar; the dialog is in `plugins/dialog.rs`, the creator in `plugins/workbench.rs`. |
 | `crates/game_app/src/plugins/opening.rs` | Main menu and setup screen. |
 | `crates/game_app/src/plugins/backdrop.rs` | The Evolies drifting behind the main menu. |
@@ -113,7 +120,7 @@ cargo run -p game_app -- --start lab --screenshot /tmp/shot.png   # capture afte
 ```
 
 The window never exits by itself. To check rendering non-interactively use `--screenshot` and
-read the PNG; `--start menu|setup|picker|load|lab|creator|habitats|achievements|settings|credits` (and `overview|retune|founders`, a page over a running experiment; `extinct`, the question after an extinction, needs a save; `unsaved`, the creator's question before unsaved changes are left), `--locale <code>` (ten languages) and `--data-dir DIR`
+read the PNG; `--start menu|setup|picker|load|lab|creator|habitats|achievements|settings|credits` (and `pause|overview|founders`, over a running experiment; `lose|staged`, the two questions of a paused experiment; `extinct`, the question after an extinction, needs a save; `unsaved`, the creator's question before unsaved changes are left), `--locale <code>` (ten languages) and `--data-dir DIR`
 select what is captured. OS-level screen capture is usually blocked for agents. Clicks and
 drags cannot be scripted yet: the systems feeding them are checked by hand.
 
@@ -241,13 +248,37 @@ Everything else is measured - which is another reason logic belongs there.
   `SaveGame::random_for_good`, carried through `session::save_lab` and `load_lab`;
   `Lab::unfound` takes it back) - never store it in the settings: it once
   turned the next experiment into one founded from a save. `Effect::Refound` -> `session::refound_lab` -> `Lab::refound`.
-- Changing a running experiment (`crates/game_app/src/shell/retune.rs`): `Screen::Retune`
-  is the setup form filled from the running settings, without the lines that cannot change
-  (`changeable`), `Effect::Retune` -> `Lab::retune`; `Screen::Refound` lists "Random" (`Effect::Unfound` -> `Lab::unfound`) and the saves
-  (`Effect::Resettle` -> `session::resettle_lab`), the one in use marked (`Shell::founded`, kept
-  in step by `extinct::history`). Both are in the pause menu and, with
-  "Change habitat", on the page "All settings", which also lists `Shell::history`
-  (`history_rows`; copied from the experiment by `extinct::history`).
+- The pause menu (`crates/game_app/src/shell/paused.rs`, drawn by
+  `crates/game_app/src/plugins/paused.rs`, `Layout::Pause`): buttons for the game, then
+  `Row::Group` and a `Row::Link` per thing of the experiment that can change, each with how
+  it is now. Without a link the dialog is narrow. The same links stand on the settings page.
+- The settings of a running experiment (`crates/game_app/src/shell/tuning.rs`, drawn by
+  `crates/game_app/src/plugins/tuning.rs`, `Layout::Tuning`): `Screen::ExperimentSettings`
+  is one page for reading and changing. The setup form is filled from the running settings
+  when it opens; `Shell::unapplied` counts what differs (compared as written, through
+  `overview::value`), a changed `Row::Stepper` carries `was`, `UiAction::Retune` applies
+  (`Effect::Retune` -> `Lab::retune`) and goes back to where the page was opened from,
+  `UiAction::Unstage` discards. Leaving with changes asks on `Screen::Staged(Onward)`.
+  `UiAction::History(bool)` shows `Shell::changes` (`Row::Change`, from `Shell::history`,
+  copied from the experiment by `extinct::history`). `Shell::tunes` says whether the player
+  may change anything: otherwise the page shows `Row::Facts` and no foot. A notice on this
+  page is the `Row::Status` of its foot; `tuning::forget` takes "Copied" away after 3 s.
+  In this layout a `Row::Stepper` right after a `Row::Check` is that box's value.
+- Before generations are lost (`crates/game_app/src/shell/losing.rs`): `Shell::progress`
+  knows how far the experiment is (`extinct::history` tells it, only while a menu is open)
+  and how far it was when last saved, loaded or started. `UiAction::Restart` and leaving
+  for the main menu go to `Screen::Lose(Going)` when `Shell::loses` says so.
+  `UiAction::SaveAnd` there emits `Effect::Save` under the experiment's name (or opens the
+  save dialog) and remembers where to go; `effects::perform` hands the outcome to
+  `Shell::saved`, which goes on only after a save that worked. `Settings::ask_unsaved`
+  switches the question off ("Never ask again") and on again (settings screen).
+- Other founders (`crates/game_app/src/shell/retune.rs`): `Screen::Refound` lists "Random"
+  (`Effect::Unfound` -> `Lab::unfound`) and the saves (`Effect::Resettle` ->
+  `session::resettle_lab`), the one in use marked (`Shell::founded`, kept in step by
+  `extinct::history`).
+- Dates on habitat cards: `Card::dates` (`Shell::dates` in
+  `crates/game_app/src/shell/shelf.rs`), the day only through `DateTime::day` and the
+  pattern `date` of each language.
 
 ## Callouts
 

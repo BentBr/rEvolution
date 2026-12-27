@@ -43,6 +43,9 @@ pub(crate) struct Card {
     pub(crate) standing: Option<(Option<Level>, Access)>,
     /// Whether what it shows has just come in: it is marked for a moment.
     pub(crate) fresh: bool,
+    /// When a habitat of the player's own came to be and was last changed: a word and
+    /// a day each, at the foot of the card. None for a built-in one or a file without.
+    pub(crate) dates: Vec<(String, String)>,
     /// A button on the card that takes what it shows away: what it does and what it
     /// is called.
     pub(crate) remove: Option<(UiAction, String)>,
@@ -55,6 +58,21 @@ pub(crate) struct Aside {
     pub(crate) store: bool,
     pub(crate) text: String,
 }
+
+/// What a line about the running experiment is about: it gives the line its picture.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Sign {
+    Habitat,
+    Settings,
+    FoundersRandom,
+    FoundersSaved,
+    Preserved,
+    Nature,
+}
+
+/// Something that is so and cannot change: its name, what it stands at, and - where
+/// there is one - a button of its own with what that is called.
+pub(crate) type Fact = (String, String, Option<(String, UiAction)>);
 
 /// One line of a menu.
 #[derive(Debug, Clone, PartialEq)]
@@ -86,6 +104,10 @@ pub(crate) enum Row {
         edit: Option<UiAction>,
         /// Whether the value is being typed right now.
         typing: bool,
+        /// Whether what was typed was not taken: it is shown as wrong.
+        refused: bool,
+        /// What it was before it was changed here, in words: "was 10".
+        was: Option<String>,
     },
     /// Something that is on or off; a click switches it over.
     Check {
@@ -93,6 +115,8 @@ pub(crate) enum Row {
         on: bool,
         action: UiAction,
         hint: String,
+        /// What its value was before it was switched off here, in words.
+        was: Option<String>,
     },
     /// A box to type or paste a text into. `value` is what was typed so far, or what
     /// the box is for while it is empty.
@@ -169,6 +193,30 @@ pub(crate) enum Row {
         usable: bool,
         text: String,
     },
+    /// Something of the running experiment that can change, and how it is now: a
+    /// click leads to where it is changed. With a habitat, its picture stands for it.
+    Link {
+        picture: Option<Box<Habitat>>,
+        sign: Sign,
+        title: String,
+        text: String,
+        action: UiAction,
+    },
+    /// What of an experiment cannot change, to read: a heading, then names and values;
+    /// a value may have a button of its own, with what that is called.
+    Fixed(String, Vec<Fact>),
+    /// The picture of a habitat, large.
+    View(Box<Habitat>),
+    /// What follows stands in the next column.
+    Turn,
+    /// One thing that was done to the experiment, and in which generation.
+    Change {
+        generation: String,
+        sign: Sign,
+        text: String,
+    },
+    /// What a page says about itself at its foot: what will happen, or what just did.
+    Status(String),
 }
 
 /// How the rows of a screen are arranged.
@@ -186,6 +234,13 @@ pub(crate) enum Layout {
     /// The creator: files along the top, tools on the west side, the hint and the
     /// verdict along the bottom; the habitat has the rest.
     Workbench,
+    /// The pause menu: the game on the west side, what can change of the experiment
+    /// on the east side.
+    Pause,
+    /// The settings of the running experiment: a bar on top, the habitat and what is
+    /// fixed on the west side, every value on the east side, a bar at the foot. A
+    /// stepper right after a check box is that box's value and stands in its line.
+    Tuning,
 }
 
 #[derive(Debug, Clone, PartialEq, Default)]

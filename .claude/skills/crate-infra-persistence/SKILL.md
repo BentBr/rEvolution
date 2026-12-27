@@ -190,3 +190,5 @@ by a drop guard. Keep that pattern: tests run in parallel.
   `Library::latest_game()` is the save written last, by the time of its file, unopened.
 - `Settings::everything_open` (JSON, default `false`): the switch that shows the whole game
   at once. Older settings files get the default; the settings format did not change.
+- `Settings::ask_unsaved` (JSON, default `true` through `Settings::default()`): whether the
+  game asks before unsaved generations are lost. An older file without it counts as on.

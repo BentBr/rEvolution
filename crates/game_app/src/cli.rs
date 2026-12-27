@@ -43,8 +43,10 @@ New experiment form there, and define the experiment for --headless.
   --data-dir <DIR>   (window) folder for saves, habitats and settings
   --start <SCREEN>   (window) open on menu | setup | picker | load | lab | creator |
                      habitats | achievements | settings | credits (default menu);
-                     overview | retune | founders: a page over a running experiment;
+                     pause | overview | founders: over a running experiment;
                      extinct: the question after an extinction (needs a save);
+                     lose | staged: the questions before unsaved generations
+                     are lost and before changed settings are left;
                      unsaved: the creator's question before unsaved changes are left
   --screenshot <FILE> (window) save a PNG of the window after a few seconds, then exit
   --achievement-table  print every achievement as a store lists it (JSON): its fixed
@@ -105,9 +107,11 @@ fn screen(name: &str) -> Option<Screen> {
         "settings" => Some(Screen::Settings),
         "credits" => Some(Screen::Credits),
         "overview" => Some(Screen::ExperimentSettings),
-        "retune" => Some(Screen::Retune),
+        "pause" => Some(Screen::Pause),
         "founders" => Some(Screen::Refound),
         "extinct" => Some(Screen::Extinct),
+        "lose" => Some(Screen::Lose(crate::shell::Going::Menu)),
+        "staged" => Some(Screen::Staged(crate::shell::Onward::Back)),
         "unsaved" => Some(Screen::Unsaved(crate::shell::Leaving::Back)),
         _ => None,
     }
@@ -347,9 +351,11 @@ mod tests {
             ("settings", Screen::Settings),
             ("credits", Screen::Credits),
             ("overview", Screen::ExperimentSettings),
-            ("retune", Screen::Retune),
+            ("pause", Screen::Pause),
             ("founders", Screen::Refound),
             ("extinct", Screen::Extinct),
+            ("lose", Screen::Lose(crate::shell::Going::Menu)),
+            ("staged", Screen::Staged(crate::shell::Onward::Back)),
             ("unsaved", Screen::Unsaved(crate::shell::Leaving::Back)),
         ] {
             assert_eq!(parse_str(&["--start", name]).unwrap().start, expected, "--start {name}");

@@ -279,3 +279,26 @@ Where the game differs from the sections above:
 Not tried by hand: a real drag from the file manager on macOS and Windows (the timeline was driven
 by a test hook), undo and redo with the keyboard, anything against Steam, and the screens in the
 eight languages other than English and German.
+
+## 11. Dates on the cards
+
+Added on 27 December 2026, built the same day. The file of a habitat has `created` and `updated` already, and the
+list is sorted by them; now they are shown.
+
+- **Where:** at the foot of every card of the player's own, on the load screen and wherever a habitat is
+  chosen for an experiment. Built-in habitats have none.
+- **Look:** a 2 px `line`, below it two columns of equal width: the word in `mist`, 15/18 px, and under it
+  the date in `shell`, 15/18 px, semibold. The card grows by 50 px.
+- **Left:** "Created"; for a habitat from somebody else "Added", because the game knows only when it came.
+- **Right:** "Updated", only when it was saved again, or renewed by its maker, after that.
+- **Only the day**, in the order of the language: `date_time` without its time. That needs a pattern of its
+  own, `date`: `d/m/Y` in en, fr, es, it and pt, `d.m.Y` in de, pl and uk, `d-m-Y` in nl, `Y-m-d` in sv.
+- **No date** (a file from before there were dates): line and columns are left out. The cards of
+  one row stay equally high.
+- **The question before deleting** shows both in one line under the name, `mist`, 16/21 px.
+
+| Key | English | German |
+|---|---|---|
+| `habitat_created` | Created | Erstellt |
+| `habitat_added` | Added | Hinzugefügt |
+| `habitat_updated` | Updated | Geändert |

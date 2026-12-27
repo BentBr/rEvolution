@@ -59,7 +59,15 @@ pub(crate) enum Slot {
 
 /// Whether an experiment is on screen, alone or behind a dialog.
 pub(crate) const fn on_run(screen: Screen) -> bool {
-    matches!(screen, Screen::Lab | Screen::Pause | Screen::SaveDialog | Screen::Extinct)
+    matches!(
+        screen,
+        Screen::Lab
+            | Screen::Pause
+            | Screen::SaveDialog
+            | Screen::Extinct
+            | Screen::Lose(_)
+            | Screen::Staged(_)
+    )
 }
 
 /// What the panels cover of a window drawn at the designed size.
@@ -341,7 +349,12 @@ mod tests {
 
     #[test]
     fn the_panels_surround_the_habitat_only_while_an_experiment_is_on_screen() {
-        for screen in [Screen::Lab, Screen::Pause, Screen::SaveDialog] {
+        // Also behind the two questions of a paused experiment: nothing jumps when one is asked.
+        let asked = [
+            Screen::Lose(crate::shell::Going::Restart),
+            Screen::Staged(crate::shell::Onward::Back),
+        ];
+        for screen in [Screen::Lab, Screen::Pause, Screen::SaveDialog].into_iter().chain(asked) {
             let around = insets(screen);
             assert!(around.top > 0.0 && around.right > 0.0 && around.bottom > 0.0, "{screen:?}");
             assert!(around.left.abs() < f32::EPSILON, "nothing on the west side: {screen:?}");

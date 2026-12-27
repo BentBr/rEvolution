@@ -1,18 +1,17 @@
-//! The settings of a running experiment, to read: every line of the setup form with
-//! the value the experiment was started with.
+//! The settings of an experiment as they are written: every line of the setup form
+//! with the value a configuration holds for it.
 
 use domain_experiment::{ExperimentConfig, HabitatChoice, seed_text};
-use domain_i18n::{Locale, Msg};
+use domain_i18n::Locale;
 
-use super::entry::{hundredths, written};
+use super::entry::{hundredths, written_in};
 use super::field::{Field, preset_name};
 use super::form::{ancestry_text, burst_text};
-use super::rows::GROUPS;
-use super::{Copied, Row, Screen, Shell, UiAction};
 
-/// A share (`1.0` is 100 %) in percent, with the decimals it has - two at most.
-fn percent(share: f32) -> String {
-    written(hundredths(share))
+/// A share (`1.0` is 100 %) in percent, with the decimals it has - two at most - and
+/// the decimal sign of the language.
+fn percent(share: f32, locale: Locale) -> String {
+    written_in(hundredths(share), locale)
 }
 
 /// What `config` holds for `field`, written as the setup form writes it.
@@ -31,57 +30,19 @@ pub(crate) fn value(config: &ExperimentConfig, field: Field, locale: Locale) -> 
         Field::Loci => config.loci.get().to_string(),
         // Without growth a genome stays as long as it starts.
         Field::LociLimit => growth.limit.get().max(config.loci.get()).to_string(),
-        Field::GrowthChance => percent(growth.chance),
+        Field::GrowthChance => percent(growth.chance, locale),
         Field::GrowthBurst => burst_text(growth.burst, locale),
         Field::Lifespan => config.lifespan_seconds.to_string(),
-        Field::MutationRate => percent(reproduction.mutation.rate),
-        Field::MutationStep => percent(reproduction.mutation.step),
+        Field::MutationRate => percent(reproduction.mutation.rate, locale),
+        Field::MutationStep => percent(reproduction.mutation.step, locale),
         Field::Ancestry => ancestry_text(config.ancestry, locale),
-        Field::DeletionChance => percent(reproduction.deletion),
-        Field::TopSpeed => percent(config.motion.speed),
-        Field::RefugeSlow => percent(1.0 - config.motion.refuge_pace),
-        Field::ImpactVitality => percent(config.traits.vitality),
-        Field::ImpactErraticism => percent(config.traits.erraticism),
-        Field::ImpactCommunity => percent(config.traits.community),
-        Field::ImpactAggression => percent(config.traits.aggression),
-    }
-}
-
-impl Shell {
-    /// What the running experiment was started with, line by line as the setup form
-    /// has it - to read, not to change.
-    pub(super) fn experiment_settings(&self) -> Vec<Row> {
-        let mut rows = vec![
-            Row::Title(self.label(Msg::ExperimentSettings)),
-            Row::Text(self.label(Msg::ExperimentSettingsNote)),
-        ];
-        if let Some(config) = &self.running {
-            let fact =
-                |field: &Field| (self.label(field.label()), value(config, *field, self.locale));
-            rows.push(Row::Facts(vec![fact(&Field::Habitat)]));
-            for (heading, fields) in GROUPS {
-                rows.push(Row::Group(self.label(heading)));
-                rows.push(Row::Facts(fields.iter().map(fact).collect()));
-            }
-        }
-        rows.extend(self.history_rows());
-        if self.running.is_some() {
-            let changes = [
-                (Msg::ChangeHabitat, Screen::HabitatChange),
-                (Msg::ChangeSettings, Screen::Retune),
-                (Msg::FoundersPickTitle, Screen::Refound),
-            ];
-            rows.extend(
-                changes
-                    .into_iter()
-                    .filter(|(_, screen)| self.reaches(*screen))
-                    .map(|(label, screen)| self.button(label, UiAction::Open(screen))),
-            );
-            rows.push(self.button(Msg::CopySeed, UiAction::Copy(Copied::Seed)));
-            rows.push(self.button(Msg::CopySettings, UiAction::Copy(Copied::Settings)));
-        }
-        rows.push(self.back());
-        rows
+        Field::DeletionChance => percent(reproduction.deletion, locale),
+        Field::TopSpeed => percent(config.motion.speed, locale),
+        Field::RefugeSlow => percent(1.0 - config.motion.refuge_pace, locale),
+        Field::ImpactVitality => percent(config.traits.vitality, locale),
+        Field::ImpactErraticism => percent(config.traits.erraticism, locale),
+        Field::ImpactCommunity => percent(config.traits.community, locale),
+        Field::ImpactAggression => percent(config.traits.aggression, locale),
     }
 }
 

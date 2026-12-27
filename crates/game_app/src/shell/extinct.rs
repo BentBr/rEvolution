@@ -47,6 +47,7 @@ impl Shell {
                 on: self.unasked,
                 action: UiAction::Unasked,
                 hint: self.label(Msg::ExtinctAlwaysHint),
+                was: None,
             },
         ]
     }
@@ -122,6 +123,7 @@ mod tests {
                 action: UiAction::Unasked,
                 hint: "For this experiment. Its founders can be changed in the pause menu."
                     .to_owned(),
+                was: None,
             },
         ];
         assert_eq!(rows, expected, "what it says and offers");

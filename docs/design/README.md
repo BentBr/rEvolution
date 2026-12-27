@@ -9,6 +9,7 @@
 - The app icon and Steam pictures: `docs/design/app-icon.md`
 - The opening, seven levels, ten forms of the Evoly: `docs/design/the-game.md`
 - The habitat creator, dropping and deleting habitats, the overlay: `docs/design/habitat-creator.md`
+- The pause menu and the settings of a running experiment: `docs/design/pause-and-settings.md`
 - Vector sources of every picture in `assets/`: `docs/design/svg`
 
 rEvolution looks like a tide pool at night, seen from above. The habitat is dark water; Evolies are small amber larvae swimming home. Everything around the pool is quiet, so the crowd stays the brightest thing on the screen.

@@ -51,8 +51,12 @@ sentences, at most 120 characters, typed in the dialog that asks for its name: a
 the box starts it, Enter or Esc ends it) - or "Your own habitat" when there is none [built].
 A **number can be typed** [built]: a click on the value starts it, Enter takes it over, Esc
 drops it; whatever is done next takes it over first. A number outside its range is refused
-with a message that names the range - it is not silently corrected. Every **percentage**
+with a message that names the range - it is not silently corrected; the value is shown in
+the warning colour, ring and digits, until it is typed on, and on the settings page of a
+running experiment the bar at the foot says the message in that colour. Every **percentage**
 takes a whole number or up to two decimals, with a point or a comma (`5`, `0.25`, `0,25`);
+it is written with the decimal sign of the language - a typed point becomes a comma in
+German -, and a sign typed first gets a nought before it (`.5` becomes `0.5`);
 its buttons step it by one percent (the top speed by ten, a trait weight by five). A setting with a **checkbox**
 shows its value only while the box is ticked, and only then does the value count; unticking
 keeps it for later. The **seed** is written
@@ -123,14 +127,39 @@ mutation have no flags.
   the window comes from the translation files (`crates/domain_i18n/i18n/`, one folder per
   area, one TOML file per language); the
   command-line output is English only.
-- **Esc** in a running experiment opens the pause menu: resume, save, restart (the experiment anew with the settings
-  it has now and the same seed; what was not saved is gone), the settings of this
-  experiment, change habitat, change settings, founders from a saved experiment (each once
-  it is open, [15](15-the-game.md)), main menu.
-- **Settings of this experiment** [built]: every line of the setup form with the value the
-  running experiment was started with, to read only. Opened from the pause menu or with
-  "All settings" below the habitat; leaving the experiment's screen counts as a pause.
-  Two buttons copy to the clipboard: the seed, and all settings as a settings code.
+- **Esc** in a running experiment opens the pause menu [built]. It has two sides. The game:
+  resume, save, restart (the experiment anew with the settings it has now and the same
+  seed), main menu. The experiment, "From the next generation on": change habitat, next
+  habitat (once this one is mastered), settings, change founders - each a line that says
+  how it is now ("Now: The Wall", "Changes so far: 3", "Now: random"), each once it is open
+  ([15](15-the-game.md)). Before anything of the experiment is open, only the game's side
+  is there.
+- **Before generations are lost** [built]: restart and main menu ask "Save this experiment
+  first?" when the experiment has moved on since it was last saved, loaded or started - a
+  generation has ended, or something was done to it - and saving is open to the player.
+  The question says how many generations would be lost (since the last save, or all of
+  them) and has three answers: cancel (also Escape), go on without saving, save and go on
+  (also Enter). Saving goes under the name the experiment was saved or loaded under;
+  without one the save dialog asks for it first. Only a save that worked goes on: one that
+  failed leaves the pause menu open and says why. "Never ask again", ticked, counts with
+  an answer that goes on and switches the question off for every experiment; the switch
+  "Ask before unsaved generations are lost" in the settings of the game (on at first,
+  stored in the settings file) brings it back.
+- **Settings of this experiment** [built]: one page for reading and changing, opened by
+  "Settings" in the pause menu or "All settings" below the habitat; leaving the
+  experiment's screen counts as a pause. On the west side the habitat, the ways to another
+  habitat and to other founders, and a box "Fixed for this experiment": seed (with a button
+  that copies it), founders, motor genes at the start, ancestry. On the east side every
+  setting that can change, under its heading, with its buttons; the two switches stand in
+  place of the name. A changed value is ringed and says what it was; nothing counts until
+  "Apply changes", which goes back to where the page was opened from. The bar at the foot
+  says from which generation a change counts and how many values are changed, and has
+  "Discard". Leaving with changes that are not applied - back, Escape, change habitat,
+  change founders - asks "Apply your changes first?": keep editing, leave without
+  applying, apply and leave. The other side of the page, "History", lists what was done to
+  the experiment in the order it happened. "Copy all settings as a code" is in the top
+  bar; "Copied" is said in the bar at the foot for three seconds. A player for whom
+  changing is not open yet (step 7) reads the values, without buttons and without the bar.
 
 ## The life of an experiment [built]
 
@@ -295,6 +324,10 @@ seeds can always run side by side — see [measurement](07-measurement.md).
 - **When a habitat was made** [built]: its file says when it was first saved and when it
   was last changed. The lists of habitats show the player's own first, newest first, then
   the built-in ones - in the creator's list and in the picker of a new experiment alike.
+  The card of a habitat of the player's own shows both at its foot, the day only, as the
+  language writes it: "Created" - "Added" for one somebody else made - and "Updated" when
+  it was saved again or renewed after that. A file without dates shows none. The question
+  before a habitat is removed shows them under its name.
 - **What happened to a habitat** [built]: saving, sharing, taking in, deleting and their
   failures are said in an overlay below the top bar, with a short film and a rim in the
   colour of the outcome (survival, birth, a note, loss) - never by the colour alone. Good

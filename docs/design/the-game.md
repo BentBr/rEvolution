@@ -155,10 +155,8 @@ One callout explains one step. It never appears twice for the same step.
 - **Habitat picker:** a card per habitat and a panel for the chosen one; the player's own habitats come first, newest first, then the twelve built-in ones, as on the creator's load screen. *Mastered*: medal and word
   in `kelp`. *Open*: picture and word. *Locked*: padlock instead of the map, level and name
   stay visible, and the panel says what opens it.
-- **Paused:** the menu on the left; on the right "From the next generation on" with "Change
-  habitat" and "Change settings".
-- **Change settings:** the setup page with what may still change. A changed value has an
-  `evoly` outline and "was 4". The button is "Apply changes".
+- **Paused** and **the settings of a running experiment:** as built, see
+  `docs/design/pause-and-settings.md`.
 - **Founders:** random or from a save. A save shows its habitat, the form its Evolies have
   reached, generations, survivors and motor genes.
 - **Preserve:** a card at the foot of the sidebar, so that the words fit in every language. Preserved: `evoly`

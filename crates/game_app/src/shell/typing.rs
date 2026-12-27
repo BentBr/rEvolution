@@ -1,7 +1,7 @@
 //! Typing a value into the setup form instead of stepping to it.
 
 use domain_habitat::HabitatId;
-use domain_i18n::Msg;
+use domain_i18n::{Locale, Msg};
 
 use super::code::BadCode;
 use super::entry::is_share;
@@ -23,6 +23,8 @@ pub(crate) struct Editing {
     pub(crate) text: String,
     /// Still the value the field had: the first character typed replaces it.
     fresh: bool,
+    /// It was not taken as it stands: marked until it is typed on.
+    pub(crate) refused: bool,
 }
 
 impl Editing {
@@ -36,9 +38,9 @@ impl Editing {
     }
 
     /// The character as this field takes it, if it takes it at all: digits for a
-    /// number - with a point or a comma for a percentage -, letters and digits for a
-    /// seed.
-    fn accepted(&self, character: char) -> Option<char> {
+    /// number - with a point or a comma for a percentage, written as the decimal sign
+    /// of the language -, letters and digits for a seed.
+    fn accepted(&self, character: char, locale: Locale) -> Option<char> {
         match self.field {
             // Base64 tells capitals from small letters.
             None => (character.is_ascii_alphanumeric() || "+/=".contains(character))
@@ -47,7 +49,11 @@ impl Editing {
                 character.is_ascii_alphanumeric().then(|| character.to_ascii_uppercase())
             }
             Some(field) if is_share(field) => {
-                (character.is_ascii_digit() || ".,".contains(character)).then_some(character)
+                if ".,".contains(character) {
+                    Msg::DecimalPoint.text(locale).chars().next()
+                } else {
+                    character.is_ascii_digit().then_some(character)
+                }
             }
             Some(_) => character.is_ascii_digit().then_some(character),
         }
@@ -69,14 +75,15 @@ impl Shell {
     pub(super) fn edit(&mut self, field: Field) {
         if self.forms() && self.form.is_typed(field) {
             let text = self.form.value(field, self.locale, &self.customs);
-            self.editing = Some(Editing { field: Some(field), text, fresh: true });
+            self.editing = Some(Editing { field: Some(field), text, fresh: true, refused: false });
         }
     }
 
     /// Starts typing - or rather pasting - a settings code.
     pub(super) fn edit_code(&mut self) {
         if self.screen == Screen::Setup {
-            self.editing = Some(Editing { field: None, text: String::new(), fresh: false });
+            let text = String::new();
+            self.editing = Some(Editing { field: None, text, fresh: false, refused: false });
         }
     }
 
@@ -95,6 +102,8 @@ impl Shell {
     /// What is done on the setup form and with the settings of an experiment.
     pub(super) fn setup_action(&mut self, action: UiAction) -> Vec<Effect> {
         match action {
+            // Only where the form is on screen: a page that is read changes nothing.
+            UiAction::Adjust(..) if !self.forms() => Vec::new(),
             UiAction::Adjust(field, step) => {
                 // The habitats that are still locked are passed over.
                 let choices = HabitatId::ALL.len().saturating_add(self.customs.len());
@@ -138,6 +147,7 @@ impl Shell {
             }),
             UiAction::Start => {
                 self.screen = Screen::Lab;
+                self.begin();
                 let config = self.staged(self.form.config(&self.customs));
                 self.running = Some(config.clone());
                 let from = self.founders_save().map(|(path, _)| path.clone());
@@ -158,13 +168,24 @@ impl Shell {
     }
 
     /// Adds a typed (or pasted) character to the value being typed. What the field
-    /// does not take is left out.
+    /// does not take is left out. A percentage has one decimal sign, and a nought
+    /// before it when nothing else is: ".5" becomes "0.5".
     pub(super) fn type_value(&mut self, character: char) {
+        let locale = self.locale;
         let Some(editing) = &mut self.editing else { return };
-        let Some(character) = editing.accepted(character) else { return };
+        let Some(character) = editing.accepted(character, locale) else { return };
         if editing.fresh {
             editing.text.clear();
             editing.fresh = false;
+        }
+        editing.refused = false;
+        if editing.field.is_some_and(is_share) && !character.is_ascii_digit() {
+            if editing.text.contains(character) {
+                return;
+            }
+            if editing.text.is_empty() {
+                editing.text.push('0');
+            }
         }
         if editing.text.chars().count() < editing.room() {
             editing.text.push(character);
@@ -174,6 +195,7 @@ impl Shell {
     pub(super) fn erase_value(&mut self) {
         if let Some(editing) = &mut self.editing {
             editing.fresh = false;
+            editing.refused = false;
             editing.text.pop();
         }
     }
@@ -193,7 +215,7 @@ impl Shell {
             Ok(()) => true,
             Err(notice) => {
                 self.notice = Some(notice);
-                self.editing = Some(Editing { fresh: false, ..editing });
+                self.editing = Some(Editing { fresh: false, refused: true, ..editing });
                 false
             }
         }
@@ -308,6 +330,70 @@ mod tests {
         assert!(!shell.is_typing(), "Enter ends it");
         assert_eq!(shell.form.config(&[]).founders, 135, "and the number is taken over");
         assert_eq!(shell.notice, None, "nothing to complain about");
+    }
+
+    /// Whether the line of `field` is shown as wrong.
+    fn wrong(shell: &Shell, field: Field) -> bool {
+        let label = field.label().text(shell.locale);
+        shell.panel().rows.iter().any(
+            |row| matches!(row, Row::Stepper { label: name, refused: true, .. } if name == label),
+        )
+    }
+
+    #[test]
+    fn a_percentage_gets_its_nought_and_the_decimal_sign_of_the_language() {
+        let step = Field::MutationStep;
+        let mut shell = setup();
+        shell.apply(UiAction::Edit(step));
+        typed(&mut shell, ".5");
+        assert_eq!(shown(&shell, step), ("0.5".to_owned(), true), "a nought before the point");
+        typed(&mut shell, ".,7");
+        assert_eq!(shown(&shell, step), ("0.57".to_owned(), true), "and one sign only");
+        shell.apply(UiAction::Confirm);
+        assert_eq!(shown(&shell, step), ("0.57".to_owned(), false), "taken");
+
+        shell.locale = Locale::De;
+        assert_eq!(shown(&shell, step).0, "0,57", "German writes a comma");
+        shell.apply(UiAction::Edit(step));
+        assert_eq!(shown(&shell, step), ("0,57".to_owned(), true), "also while it is typed");
+        typed(&mut shell, ".25");
+        assert_eq!(shown(&shell, step).0, "0,25", "a typed point is a comma there");
+        shell.apply(UiAction::Confirm);
+        assert_eq!(shown(&shell, step), ("0,25".to_owned(), false), "and is taken like one");
+        let taken = shell.form.config(&[]).reproduction.mutation.step;
+        assert!((taken - 0.0025).abs() < 1e-6, "0,25 % is 0.0025, got {taken}");
+        let told = Notice::OutOfRange(Field::MutationRate, 50, 10_000).text(Locale::De);
+        assert!(told.contains("0,5"), "the range is written the same way: {told}");
+        shell.locale = Locale::En;
+        shell.apply(UiAction::Edit(Field::Founders));
+        typed(&mut shell, ".5");
+        assert_eq!(shown(&shell, Field::Founders).0, "5", "a whole number has no sign");
+    }
+
+    #[test]
+    fn a_value_that_is_refused_is_marked_until_it_is_typed_on() {
+        let step = Field::MutationStep;
+        let mut shell = setup();
+        assert!(!wrong(&shell, step), "nothing is wrong at first");
+        shell.apply(UiAction::Edit(step));
+        typed(&mut shell, "75");
+        assert!(!wrong(&shell, step), "nor while it is typed");
+        shell.apply(UiAction::Confirm);
+        assert_eq!(shell.notice, Some(Notice::OutOfRange(step, 0, 5_000)), "75 % is too much");
+        assert_eq!(shown(&shell, step), ("75".to_owned(), true), "it stays to be corrected");
+        assert!(wrong(&shell, step), "and is shown as wrong");
+        assert!(!wrong(&shell, Field::MutationRate), "it alone");
+        shell.apply(UiAction::Erase);
+        assert!(!wrong(&shell, step), "typing on takes the mark away");
+        shell.apply(UiAction::Confirm);
+        assert_eq!(shown(&shell, step), ("7".to_owned(), false), "what is right is taken");
+        assert!(!wrong(&shell, step), "and nothing is marked any more");
+        shell.apply(UiAction::Edit(step));
+        typed(&mut shell, "99");
+        shell.apply(UiAction::Confirm);
+        shell.apply(UiAction::Cancel);
+        assert_eq!(shown(&shell, step), ("7".to_owned(), false), "given up: the old value");
+        assert!(!wrong(&shell, step), "and no mark");
     }
 
     #[test]
@@ -427,24 +513,39 @@ mod tests {
         typed(&mut shell, "HELLO");
         shell.apply(UiAction::Start);
         shell.apply(UiAction::Open(Screen::ExperimentSettings));
-        let facts: Vec<(String, String)> = shell
-            .panel()
-            .rows
-            .into_iter()
+        let rows = shell.panel().rows;
+        let fixed: Vec<(String, String)> = rows
+            .iter()
             .flat_map(|row| match row {
-                Row::Facts(facts) => facts,
+                Row::Fixed(_, facts) => facts.clone(),
                 _ => Vec::new(),
             })
+            .map(|(name, value, _)| (name, value))
             .collect();
-        assert_eq!(facts.len(), Field::ALL.len(), "every line of the form: {facts:?}");
         assert!(
-            facts.contains(&("Seed".to_owned(), "00000HELLO".to_owned())),
-            "with what was chosen: {facts:?}"
+            fixed.contains(&("Seed".to_owned(), "00000HELLO".to_owned())),
+            "with what was chosen: {fixed:?}"
         );
-        assert!(
-            !shell.panel().rows.iter().any(|row| matches!(row, Row::Stepper { .. })),
-            "nothing there can be changed"
-        );
+        // Every line of the form is on the page once: fixed, or with its buttons - a
+        // switch in place of the name. The habitat is its picture.
+        let named: Vec<String> = rows
+            .iter()
+            .filter_map(|row| match row {
+                Row::Stepper { label, .. } | Row::Check { label, .. } => Some(label.clone()),
+                _ => None,
+            })
+            .chain(fixed.into_iter().map(|(name, _)| name))
+            .collect();
+        for field in Field::ALL.into_iter().filter(|field| *field != Field::Habitat) {
+            let name = shell.label(field.label());
+            let switch = field.switch().map(|switch| shell.label(switch.label()));
+            let times = named
+                .iter()
+                .filter(|shown| **shown == name || Some(*shown) == switch.as_ref())
+                .count();
+            assert!((1..=2).contains(&times), "{field:?} is on the page: {named:?}");
+        }
+        assert!(rows.iter().any(|row| matches!(row, Row::View(_))), "and the habitat is shown");
         shell.apply(UiAction::Cancel);
         assert_eq!(shell.screen, Screen::Lab, "back to the experiment");
     }
@@ -539,17 +640,18 @@ mod tests {
         typed(&mut shell, "K3X9Q2M7AB");
         shell.apply(UiAction::Start);
         shell.apply(UiAction::Open(Screen::ExperimentSettings));
-        let buttons: Vec<UiAction> = shell
-            .panel()
-            .rows
-            .into_iter()
-            .filter_map(|row| match row {
-                Row::Button(_, action) => Some(action),
-                _ => None,
-            })
-            .collect();
-        assert!(buttons.contains(&UiAction::Copy(Copied::Seed)), "a button for the seed");
-        assert!(buttons.contains(&UiAction::Copy(Copied::Settings)), "and one for all of it");
+        let rows = shell.panel().rows;
+        let beside_the_seed = rows.iter().any(|row| match row {
+            Row::Fixed(_, facts) => facts
+                .iter()
+                .any(|(.., copy)| matches!(copy, Some((_, UiAction::Copy(Copied::Seed))))),
+            _ => false,
+        });
+        assert!(beside_the_seed, "a button beside the seed");
+        assert!(
+            rows.iter().any(|row| matches!(row, Row::Button(_, UiAction::Copy(Copied::Settings)))),
+            "and one for all of it"
+        );
         assert_eq!(
             shell.apply(UiAction::Copy(Copied::Seed)),
             vec![Effect::Copy("K3X9Q2M7AB".to_owned())],

@@ -2,6 +2,7 @@
 
 use domain_experiment::{SEED_SPAN, limits, seed_from_text};
 use domain_genetics::LocusCount;
+use domain_i18n::{Locale, Msg};
 
 use super::field::{Field, Switch};
 use super::form::{Refused, SetupForm};
@@ -34,6 +35,11 @@ pub(crate) fn written(hundredths: u32) -> String {
     } else {
         format!("{whole}.{part:02}")
     }
+}
+
+/// The same with the decimal sign of `locale`: "5,25" where a comma is written.
+pub(crate) fn written_in(hundredths: u32, locale: Locale) -> String {
+    written(hundredths).replace('.', Msg::DecimalPoint.text(locale))
 }
 
 /// A share (`1.0` is 100 %) in hundredths of a percent, rounded.
@@ -216,7 +222,6 @@ impl SetupForm {
 #[cfg(test)]
 mod tests {
     use domain_experiment::ExperimentConfig;
-    use domain_i18n::Locale;
 
     use super::super::{Notice, Row, Screen, Shell, UiAction};
     use super::*;

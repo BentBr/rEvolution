@@ -106,6 +106,7 @@ pub(crate) fn changed(settings: Settings, action: UiAction) -> Option<Settings> 
             UiAction::OpenEverything => {
                 Settings { everything_open: !settings.everything_open, ..settings }
             }
+            UiAction::AskUnsaved => Settings { ask_unsaved: !settings.ask_unsaved, ..settings },
             _ => return None,
         }
         .checked(),
@@ -113,6 +114,36 @@ pub(crate) fn changed(settings: Settings, action: UiAction) -> Option<Settings> 
 }
 
 impl Shell {
+    /// The list of languages opened or closed, or a language chosen from it.
+    pub(super) fn speak(&mut self, action: UiAction) -> Vec<Effect> {
+        match action {
+            UiAction::Locale(locale) => {
+                self.languages_open = false;
+                // A language picked is a language chosen, also the one the system set.
+                let chosen = std::mem::take(&mut self.settings.language_from_system);
+                if self.locale == locale && !chosen {
+                    return Vec::new();
+                }
+                self.locale = locale;
+                vec![Effect::SaveSettings]
+            }
+            UiAction::LocaleOfSystem => {
+                self.languages_open = false;
+                if self.settings.language_from_system {
+                    return Vec::new();
+                }
+                // Back to what the operating system speaks: English where the game lacks it.
+                self.settings.language_from_system = true;
+                self.locale = self.system.unwrap_or_default();
+                vec![Effect::SaveSettings]
+            }
+            _ => {
+                self.languages_open = !self.languages_open;
+                Vec::new()
+            }
+        }
+    }
+
     /// Uses a control of the settings screen; what changed is stored right away.
     pub(super) fn adjust_settings(&mut self, action: UiAction) -> Vec<Effect> {
         match changed(self.settings, action) {
@@ -200,8 +231,19 @@ impl Shell {
                 on: settings.everything_open,
                 action: UiAction::OpenEverything,
                 hint: self.label(Msg::OpenEverythingHint),
+                was: None,
             },
         ];
+        // Only where there is something to save: the question is about saving.
+        if self.reaches(Screen::SaveDialog) {
+            rows.push(Row::Check {
+                label: self.label(Msg::SettingsAskUnsaved),
+                on: settings.ask_unsaved,
+                action: UiAction::AskUnsaved,
+                hint: self.label(Msg::SettingsAskUnsavedHint),
+                was: None,
+            });
+        }
         rows.push(self.button(Msg::Credits, UiAction::Open(Screen::Credits)));
         rows.push(self.back());
         rows

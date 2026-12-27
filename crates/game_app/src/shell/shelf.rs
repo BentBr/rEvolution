@@ -75,6 +75,17 @@ impl Shell {
         rows
     }
 
+    /// When a habitat of the player's own came to be among the habitats - created, or
+    /// added when somebody else made it - and when it was changed after that. Only the
+    /// day, as the language writes it; a file from before there were dates has none.
+    pub(super) fn dates(&self, saved: &SavedHabitat) -> Vec<(String, String)> {
+        let came = if saved.imported { Msg::HabitatAdded } else { Msg::HabitatCreated };
+        let created = saved.created.map(|at| (self.label(came), at.day(self.locale)));
+        let changed = saved.updated.filter(|at| saved.created.is_none_or(|first| *at > first));
+        let updated = changed.map(|at| (self.label(Msg::HabitatUpdated), at.day(self.locale)));
+        created.into_iter().chain(updated).collect()
+    }
+
     /// Whether the store brings this habitat to the player: removing it then means
     /// ending that first, or it comes back. Without the store nobody knows - a
     /// habitat that came from there is taken to be subscribed to.
@@ -126,6 +137,7 @@ impl Shell {
                 standing: None,
                 remove: None,
                 fresh: false,
+                dates: self.dates(saved),
             }),
             Row::Text(self.label(text)),
         ];
@@ -220,6 +232,64 @@ mod tests {
                 _ => None,
             })
             .collect()
+    }
+
+    fn dates_of(shell: &Shell, name: &str) -> Vec<(String, String)> {
+        let rows = shell.panel().rows.into_iter();
+        let card = rows.filter_map(|row| if let Row::Card(card) = row { Some(card) } else { None });
+        card.filter(|card| card.title == name).map(|card| card.dates).next().unwrap_or_default()
+    }
+
+    #[test]
+    fn a_habitat_of_ones_own_shows_when_it_came_and_when_it_changed() {
+        let pair = |word: &str, day: &str| (word.to_owned(), day.to_owned());
+        let mut changed = saved("Bog", 3);
+        changed.updated = DateTime::new(2026, 12, 24, 9, 30, 0);
+        let mut theirs = saved("Cove", 5);
+        theirs.imported = true;
+        let mut undated = saved("Attic", 1);
+        (undated.created, undated.updated) = (None, None);
+        let mut same_day = saved("Dune", 7);
+        same_day.updated = DateTime::new(2026, 12, 7, 18, 0, 0);
+        let mut shell = shell(vec![changed, theirs, undated, same_day, saved("Eddy", 9)]);
+        assert_eq!(
+            dates_of(&shell, "Bog"),
+            [pair("Created", "03/12/2026"), pair("Updated", "24/12/2026")],
+            "created, and saved again later"
+        );
+        assert_eq!(dates_of(&shell, "Cove"), [pair("Added", "05/12/2026")], "somebody else's came");
+        assert_eq!(dates_of(&shell, "Attic"), [], "a file from before there were dates has none");
+        assert_eq!(
+            dates_of(&shell, "Dune"),
+            [pair("Created", "07/12/2026"), pair("Updated", "07/12/2026")],
+            "saved again on the same day is saved again"
+        );
+        assert_eq!(dates_of(&shell, "Eddy"), [pair("Created", "09/12/2026")], "never changed: one");
+        assert_eq!(dates_of(&shell, "The Wall"), [], "a built-in habitat has none");
+        // Only the day, in the order of the language.
+        for (locale, day) in [
+            (Locale::De, "03.12.2026"),
+            (Locale::Nl, "03-12-2026"),
+            (Locale::Sv, "2026-12-03"),
+            (Locale::Fr, "03/12/2026"),
+        ] {
+            shell.locale = locale;
+            let shown = dates_of(&shell, "Bog");
+            assert_eq!(shown.first().map(|(_, date)| date.as_str()), Some(day), "{locale:?}");
+        }
+        shell.locale = Locale::De;
+        let words: Vec<String> =
+            dates_of(&shell, "Bog").into_iter().map(|(word, _)| word).collect();
+        assert_eq!(words, ["Erstellt", "Geändert"], "and the words in the language");
+        // Wherever a habitat is chosen for an experiment, and in the question about it.
+        shell.locale = Locale::En;
+        shell.screen = Screen::HabitatPicker;
+        assert_eq!(dates_of(&shell, "Bog").len(), 2, "in the picker of the setup");
+        shell.screen = Screen::HabitatList;
+        let place = shell.customs.iter().position(|saved| saved.name == "Bog").unwrap();
+        shell.apply(UiAction::AskDelete(place));
+        assert_eq!(shell.screen, Screen::DeleteHabitat, "the question about removing it");
+        assert_eq!(dates_of(&shell, "Bog").len(), 2, "shows both as well");
     }
 
     #[test]

@@ -5,13 +5,14 @@
 use bevy::ecs::hierarchy::ChildSpawnerCommands;
 use bevy::prelude::*;
 use bevy::sprite::{BorderRect, SliceScaleMode, TextureSlicer};
+use bevy::text::LineHeight;
 use bevy::ui::widget::NodeImageMode;
 
 use super::cards::habitat_picture;
 use super::menu::Clickable;
 use super::theme::{EDGE, EMBER, Icon, LIFT, MIST, SHELL};
 use super::tooltip::Hint;
-use super::widgets::{Kit, icon, line, rounded, words};
+use super::widgets::{Kit, column, icon, line, rounded, words};
 use crate::shell::{Aside, Card, Picture, UiAction};
 
 /// The widest the words in the box beside a title get.
@@ -107,6 +108,21 @@ pub(crate) fn portrait(parent: &mut ChildSpawnerCommands, kit: &Kit, card: &Card
     let Picture::Habitat(habitat) = &card.picture else { return };
     parent.spawn(line(16.0)).with_children(|row| {
         habitat_picture(row, kit, habitat, 168.0);
-        row.spawn(words(&card.title, kit.fonts.display(19.0), SHELL));
+        row.spawn(column(4.0)).with_children(|said| {
+            said.spawn(words(&card.title, kit.fonts.display(19.0), SHELL));
+            // When it came to be and was changed, in one line under its name.
+            if !card.dates.is_empty() {
+                said.spawn(line(14.0)).with_children(|dates| {
+                    for (word, day) in &card.dates {
+                        dates.spawn(line(5.0)).with_children(|date| {
+                            for part in [word, day] {
+                                let spaced = LineHeight::Px(21.0);
+                                date.spawn((words(part, kit.fonts.text(16.0), MIST), spaced));
+                            }
+                        });
+                    }
+                });
+            }
+        });
     });
 }

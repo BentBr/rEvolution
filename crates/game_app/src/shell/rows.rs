@@ -84,6 +84,8 @@ impl Shell {
             hint: self.label(field.hint()),
             edit: self.form.is_typed(field).then_some(UiAction::Edit(field)),
             typing: typed.is_some(),
+            refused: typed.is_some_and(|editing| editing.refused),
+            was: None,
         }
     }
 
@@ -105,6 +107,7 @@ impl Shell {
                 standing: self.stands_with(self.form.habitat_index()),
                 remove: None,
                 fresh: false,
+                dates: Vec::new(),
             }));
             // The habitat, its name, what it asks for - and only then how to set things.
             if choice {
@@ -137,6 +140,7 @@ impl Shell {
                         on,
                         action: UiAction::Toggle(switch),
                         hint: self.label(field.hint()),
+                        was: None,
                     });
                     on
                 });
@@ -173,33 +177,12 @@ impl Shell {
                 standing: None,
                 remove: None,
                 fresh: false,
+                dates: Vec::new(),
             })
         }));
         rows.push(Row::Text(Msg::DataFolder.with(self.locale, &[&self.folder])));
         rows.push(self.back());
         rows
-    }
-
-    fn pause(&self) -> Vec<Row> {
-        [
-            Row::Title(self.label(Msg::PausedTitle)),
-            self.button(Msg::Resume, UiAction::Open(Screen::Lab)),
-            self.button(Msg::SaveExperiment, UiAction::Open(Screen::SaveDialog)),
-            self.button(Msg::Restart, UiAction::Restart),
-            self.button(Msg::ExperimentSettings, UiAction::Open(Screen::ExperimentSettings)),
-            self.button(Msg::NextHabitat, UiAction::NextHabitat),
-            self.button(Msg::ChangeHabitat, UiAction::Open(Screen::HabitatChange)),
-            self.button(Msg::ChangeSettings, UiAction::Open(Screen::Retune)),
-            self.button(Msg::FoundersPickTitle, UiAction::Open(Screen::Refound)),
-            self.button(Msg::MainMenu, UiAction::Open(Screen::MainMenu)),
-        ]
-        .into_iter()
-        .filter(|row| match row {
-            Row::Button(_, UiAction::Open(screen)) => self.reaches(*screen),
-            Row::Button(_, UiAction::NextHabitat) => self.next_habitat().is_some(),
-            _ => true,
-        })
-        .collect()
     }
 
     /// What the current screen shows. The lab shows no menu: its HUD is drawn separately.
@@ -209,7 +192,7 @@ impl Shell {
             Screen::Setup => (Layout::Setup, self.setup()),
             Screen::Load => (Layout::Page, self.load()),
             Screen::Lab => return Panel::default(),
-            Screen::Pause => (Layout::Dialog, self.pause()),
+            Screen::Pause => (Layout::Pause, self.pause()),
             Screen::SaveDialog => (Layout::Dialog, self.name_dialog(Msg::SaveExperiment)),
             Screen::Creator => (Layout::Workbench, self.creator_rows()),
             Screen::HabitatNameDialog => (Layout::Dialog, self.name_dialog(Msg::CreatorSave)),
@@ -220,16 +203,19 @@ impl Shell {
             Screen::FoundersPicker => (Layout::Page, self.founders_picker()),
             Screen::HabitatChange => (Layout::Page, self.habitat_change()),
             Screen::Extinct => (Layout::Dialog, self.extinct_rows()),
-            Screen::Retune => (Layout::Page, self.retune_rows()),
             Screen::Refound => (Layout::Page, self.refound_rows()),
             Screen::Achievements => (Layout::Page, self.achievement_rows()),
             Screen::AchievementsReset => (Layout::Dialog, self.achievement_reset_rows()),
             Screen::Settings => (Layout::Page, self.settings()),
             Screen::Credits => (Layout::Page, self.credit_rows()),
-            Screen::ExperimentSettings => (Layout::Page, self.experiment_settings()),
+            Screen::ExperimentSettings => (Layout::Tuning, self.tuning_rows()),
+            Screen::Staged(_) => (Layout::Dialog, self.staged_rows()),
+            Screen::Lose(going) => (Layout::Dialog, self.lose_rows(going)),
         };
         // What happens to a habitat is said by the overlay, not by a line of the panel.
-        if let Some(notice) = self.notice.as_ref().filter(|_| self.overlay().is_none()) {
+        // The page of an experiment's settings says it in the bar at its foot.
+        let shown = self.notice.as_ref().filter(|_| layout != Layout::Tuning);
+        if let Some(notice) = shown.filter(|_| self.overlay().is_none()) {
             let said = notice.text(self.locale);
             rows.push(if notice.warns() { Row::Warning(said) } else { Row::Text(said) });
         }
@@ -437,6 +423,7 @@ mod tests {
                 standing: None,
                 remove: None,
                 fresh: false,
+                dates: Vec::new(),
             })),
             "name, progress, version, size on disk; a click loads entry 0: {:?}",
             panel.rows

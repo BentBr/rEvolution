@@ -3,7 +3,7 @@
 
 use super::notice::is_reserved;
 use super::{
-    Effect, Leaving, MAX_DESCRIPTION_LENGTH, MAX_NAME_LENGTH, Notice, Screen, SetupForm, Shell,
+    Effect, Going, Leaving, MAX_DESCRIPTION_LENGTH, MAX_NAME_LENGTH, Notice, Onward, Screen, Shell,
     UiAction,
 };
 
@@ -12,7 +12,17 @@ impl Shell {
         if !self.reaches(screen) {
             return Vec::new();
         }
-        let leaving_lab = matches!(self.screen, Screen::Pause) && screen == Screen::MainMenu;
+        let previous = self.screen;
+        let leaving_lab = matches!(previous, Screen::Pause) && screen == Screen::MainMenu;
+        // Generations that are not saved are asked about before they are left behind.
+        if leaving_lab && self.asks_before(Going::Menu) {
+            return Vec::new();
+        }
+        // So are changed settings that are not applied.
+        if let Some(onward) = self.held_back(screen) {
+            self.screen = Screen::Staged(onward);
+            return Vec::new();
+        }
         self.languages_open = false;
         if screen == Screen::HabitatList && self.unsaved() {
             self.screen = Screen::Unsaved(Leaving::Load);
@@ -21,6 +31,7 @@ impl Shell {
         let effects = match screen {
             Screen::MainMenu if leaving_lab => {
                 self.running = None;
+                self.begin();
                 vec![Effect::LeaveLab]
             }
             // A new experiment starts from a seed of its own.
@@ -46,6 +57,10 @@ impl Shell {
                 self.describing = false;
                 Vec::new()
             }
+            Screen::SaveDialog => {
+                self.name_the_save();
+                Vec::new()
+            }
             _ => Vec::new(),
         };
         self.screen = screen;
@@ -53,8 +68,8 @@ impl Shell {
             self.settle_habitat();
         }
         // What is changed starts from what is.
-        if let (Screen::Retune, Some(running)) = (screen, &self.running) {
-            self.form = SetupForm::from_config(running);
+        if screen == Screen::ExperimentSettings {
+            self.open_tuning(previous);
         }
         effects
     }
@@ -78,12 +93,16 @@ impl Shell {
             | Screen::Achievements
             | Screen::Settings => Screen::MainMenu,
             Screen::Credits => Screen::Settings,
-            Screen::Lab
-            | Screen::SaveDialog
-            | Screen::HabitatChange
-            | Screen::Retune
-            | Screen::Refound => Screen::Pause,
-            Screen::Pause | Screen::ExperimentSettings | Screen::Extinct => Screen::Lab,
+            Screen::SaveDialog | Screen::Lose(_) => {
+                self.stay();
+                Screen::Pause
+            }
+            Screen::Lab | Screen::HabitatChange | Screen::Refound => Screen::Pause,
+            Screen::Pause | Screen::Extinct => Screen::Lab,
+            // Changes that are not applied are asked about first.
+            Screen::ExperimentSettings if self.unapplied() > 0 => Screen::Staged(Onward::Back),
+            Screen::ExperimentSettings => self.tuning.from,
+            Screen::Staged(_) => Screen::ExperimentSettings,
             Screen::HabitatNameDialog => {
                 self.creator.then = None;
                 self.waiting = None;

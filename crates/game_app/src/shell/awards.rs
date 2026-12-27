@@ -119,6 +119,7 @@ impl Shell {
                 standing: None,
                 remove: None,
                 fresh: false,
+                dates: Vec::new(),
             })
         }
     }

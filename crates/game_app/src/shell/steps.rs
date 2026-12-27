@@ -39,11 +39,11 @@ pub(crate) const fn feature_of(field: Field) -> Feature {
 /// The part of the game a screen belongs to, if it is not there from the start.
 const fn feature_behind(screen: Screen) -> Option<Feature> {
     match screen {
-        Screen::Load | Screen::SaveDialog => Some(Feature::SaveLoad),
+        Screen::Load | Screen::SaveDialog | Screen::Lose(_) => Some(Feature::SaveLoad),
         Screen::Achievements | Screen::AchievementsReset => Some(Feature::Achievements),
         Screen::HabitatPicker => Some(Feature::HabitatChoice),
         Screen::FoundersPicker | Screen::Refound => Some(Feature::FoundersFromSave),
-        Screen::HabitatChange | Screen::Retune => Some(Feature::ChangeHabitat),
+        Screen::HabitatChange | Screen::Staged(_) => Some(Feature::ChangeHabitat),
         Screen::Creator
         | Screen::HabitatList
         | Screen::HabitatNameDialog

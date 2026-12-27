@@ -31,6 +31,7 @@ pub(crate) mod menu;
 pub(crate) mod music;
 pub(crate) mod opening;
 pub(crate) mod overlay;
+pub(crate) mod paused;
 pub(crate) mod playback;
 pub(crate) mod pointer;
 pub(crate) mod press;
@@ -46,6 +47,8 @@ pub(crate) mod stepper;
 pub(crate) mod theme;
 pub(crate) mod toast;
 pub(crate) mod tooltip;
+pub(crate) mod tuned;
+pub(crate) mod tuning;
 pub(crate) mod view;
 pub(crate) mod widgets;
 pub(crate) mod workbench;
@@ -108,7 +111,7 @@ pub(crate) fn plugin(app: &mut App) {
                     .chain(),
                 (dropping::watch, effects::perform, market::trade, dropping::stage).chain(),
                 (awards::clock, awards::record).chain(),
-                (toast::show, toast::badge, field::blink),
+                (toast::show, toast::badge, field::blink, tuning::forget),
                 (overlay::show, overlay::play).chain(),
                 menu::render,
                 tooltip::follow,

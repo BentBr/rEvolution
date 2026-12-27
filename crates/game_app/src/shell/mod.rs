@@ -21,23 +21,27 @@ mod founders;
 mod habitats;
 mod history;
 mod leaving;
+mod losing;
 mod moves;
 mod notice;
 mod overlay;
 mod overview;
 mod panel;
+mod paused;
 mod prefs;
 mod retune;
 mod rows;
 mod shelf;
+mod staged;
 mod steps;
 mod tour;
+mod tuning;
 mod typing;
 mod workbench;
 
 use std::path::PathBuf;
 
-pub(crate) use action::{Copied, Effect, Leaving, Link, Screen, UiAction};
+pub(crate) use action::{Copied, Effect, Going, Leaving, Link, Onward, Screen, UiAction};
 pub(crate) use arrival::Arrived;
 pub(crate) use awards::texts as achievement_texts;
 use bevy::prelude::Resource;
@@ -50,11 +54,13 @@ pub(crate) use field::{Field, Step, Switch, preset_name};
 pub(crate) use form::SetupForm;
 pub(crate) use habitats::Carrier;
 use infra_persistence::{Career, SaveSummary, SavedHabitat, Settings, Unlocked};
+pub(crate) use losing::Progress;
 pub(crate) use notice::{Notice, flaw_text};
 pub(crate) use overlay::{Film, Outcome, Overlay, PICTURES};
-pub(crate) use panel::{Access, Aside, Card, Layout, Panel, Picture, Row};
+pub(crate) use panel::{Access, Aside, Card, Fact, Layout, Panel, Picture, Row, Sign};
 pub(crate) use prefs::Dial;
 pub(crate) use shelf::Doomed;
+use staged::Tuning;
 pub(crate) use tour::{Callout, Target, Tour};
 pub(crate) use typing::Editing;
 
@@ -135,6 +141,10 @@ pub(crate) struct Shell {
     /// has chosen founders: the name of the saved experiment (empty where it has none).
     pub(crate) founded: Option<String>,
     pub(crate) tour: Option<Tour>,
+    /// How far the experiment on screen is, and how far it was when it was last safe.
+    pub(crate) progress: Progress,
+    /// The page of an experiment's settings: what it shows and where it goes back to.
+    tuning: Tuning,
     /// The generation at which the last tour began: the next one waits for another.
     told_at: Option<u32>,
 }
@@ -173,6 +183,8 @@ impl Shell {
             history: Vec::new(),
             founded: None,
             tour: None,
+            progress: Progress::default(),
+            tuning: Tuning::default(),
             told_at: None,
         }
     }
@@ -219,46 +231,31 @@ impl Shell {
                 self.load_habitat(index);
                 Vec::new()
             }
-            UiAction::Languages => {
-                self.languages_open = !self.languages_open;
-                Vec::new()
-            }
-            UiAction::Locale(locale) => {
-                self.languages_open = false;
-                // A language picked is a language chosen, also the one the system set.
-                let chosen = std::mem::take(&mut self.settings.language_from_system);
-                if self.locale == locale && !chosen {
-                    return Vec::new();
-                }
-                self.locale = locale;
-                vec![Effect::SaveSettings]
-            }
-            UiAction::LocaleOfSystem => {
-                self.languages_open = false;
-                if self.settings.language_from_system {
-                    return Vec::new();
-                }
-                // Back to what the operating system speaks: English where the game lacks it.
-                self.settings.language_from_system = true;
-                self.locale = self.system.unwrap_or_default();
-                vec![Effect::SaveSettings]
+            UiAction::Languages | UiAction::Locale(_) | UiAction::LocaleOfSystem => {
+                self.speak(action)
             }
             UiAction::Display(_)
             | UiAction::Resolution(_)
             | UiAction::Sized(..)
             | UiAction::Dial(..)
             | UiAction::Mute(_)
-            | UiAction::OpenEverything => self.adjust_settings(action),
+            | UiAction::OpenEverything
+            | UiAction::AskUnsaved => self.adjust_settings(action),
             UiAction::CalloutNext => self.next_stop(),
             UiAction::Founders(index) => self.choose_founders(index),
             UiAction::MoveTo(index) => self.move_to(index),
             UiAction::Recolonise(saved) => self.recolonise(saved),
             UiAction::Unasked => self.toggle_unasked(),
-            UiAction::Retune => self.retune(),
+            UiAction::Retune
+            | UiAction::Unstage
+            | UiAction::History(_)
+            | UiAction::Abandon
+            | UiAction::Never
+            | UiAction::Restart => self.with_the_experiment(action),
+            UiAction::SaveAnd if matches!(self.screen, Screen::Lose(_)) => self.save_and_go(),
             UiAction::RefoundFrom(index) => self.refound_from(index),
             UiAction::RefoundRandom => self.refound_random(),
             UiAction::NextHabitat => self.move_on(),
-            UiAction::Restart => self.restart(),
             UiAction::Quit => vec![Effect::Quit],
             UiAction::OpenLink(link) => vec![Effect::OpenLink(link.address())],
             UiAction::Cancel => self.cancel(),
@@ -647,13 +644,14 @@ mod tests {
         let mut failed = shell.clone();
         failed.habitat_saved(Notice::HabitatNotSaved("Plain two".to_owned(), Fault::Full));
         assert_eq!(failed.creator.name, None, "a name that could not be saved is not its name");
+        failed.screen = Screen::Creator;
         assert!(
-            !failed
+            failed
                 .panel()
                 .rows
                 .iter()
-                .any(|row| matches!(row, Row::Text(text) if text == "Saved")),
-            "and nothing calls it saved: {:?}",
+                .any(|row| matches!(row, Row::Named { name, .. } if name == "New habitat")),
+            "and the top bar does not call it that: {:?}",
             failed.panel().rows
         );
         shell.habitat_saved(Notice::HabitatSaved("Plain two".to_owned()));

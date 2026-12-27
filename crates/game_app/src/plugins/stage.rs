@@ -160,7 +160,12 @@ pub(crate) fn stage(shell: &Shell, lab: Option<&Lab>) -> Vec<(Layer, Area)> {
             stage.extend(creator.preview().map(|(_, area)| (Layer::Preview, area)));
             stage
         }
-        Screen::Lab | Screen::Pause | Screen::SaveDialog | Screen::Extinct => {
+        Screen::Lab
+        | Screen::Pause
+        | Screen::SaveDialog
+        | Screen::Lose(_)
+        | Screen::Staged(_)
+        | Screen::Extinct => {
             lab.map_or_else(Vec::new, |lab| habitat_stage(lab.experiment().habitat()))
         }
         // The pool behind the main menu: the plainest habitat there is.
@@ -170,7 +175,6 @@ pub(crate) fn stage(shell: &Shell, lab: Option<&Lab>) -> Vec<(Layer, Area)> {
         | Screen::HabitatPicker
         | Screen::FoundersPicker
         | Screen::HabitatChange
-        | Screen::Retune
         | Screen::Refound
         | Screen::Achievements
         | Screen::AchievementsReset

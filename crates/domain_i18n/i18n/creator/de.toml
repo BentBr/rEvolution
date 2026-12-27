@@ -92,3 +92,6 @@ habitat_not_saved_more = "Der Datenträger ist voll. Deine Zeichnung ist noch da
 habitat_parting = "Das Abo von „{0}“ wird beendet"
 habitat_parting_more = "Es wird gelöscht, sobald Steam geantwortet hat."
 drawing_kept = "„{0}“ ist gespeichert."
+habitat_created = "Erstellt"
+habitat_added = "Hinzugefügt"
+habitat_updated = "Geändert"

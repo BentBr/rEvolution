@@ -8,7 +8,7 @@ use domain_math::ratio;
 use domain_selection::Reproduction;
 use infra_persistence::SavedHabitat;
 
-use super::entry::{hundredths, is_share, written};
+use super::entry::{hundredths, is_share, written_in};
 use super::field::{Field, Step, preset_name};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -263,7 +263,7 @@ impl SetupForm {
             Field::Lifespan => self.lifespan.to_string(),
             Field::Ancestry => ancestry_text(self.ancestry, locale),
             // Every percentage, with its decimals.
-            _ => self.number(field).map_or_else(String::new, written),
+            _ => self.number(field).map_or_else(String::new, |value| written_in(value, locale)),
         }
     }
 

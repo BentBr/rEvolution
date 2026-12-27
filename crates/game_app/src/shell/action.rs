@@ -35,8 +35,6 @@ pub(crate) enum Screen {
     HabitatChange,
     /// The question after an extinction: who founds the habitat anew.
     Extinct,
-    /// The settings of the running experiment, to change.
-    Retune,
     /// Every saved experiment, to let its Evolies take over the running one.
     Refound,
     Achievements,
@@ -45,8 +43,31 @@ pub(crate) enum Screen {
     Settings,
     /// Who and what the game is made of, and its licence.
     Credits,
-    /// The settings the running experiment was started with, to read.
+    /// The settings of the running experiment: to read, and to change what can change.
     ExperimentSettings,
+    /// Asks whether changed settings are applied before their page is left.
+    Staged(Onward),
+    /// Asks whether the experiment is saved before generations are lost.
+    Lose(Going),
+}
+
+/// Where the player was going when the settings page had changes that were not applied.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Onward {
+    /// Back to where the page was opened from.
+    Back,
+    /// To the habitats, to move the experiment.
+    Habitat,
+    /// To the founders.
+    Founders,
+}
+
+/// What the player was about to do with an experiment that has generations not saved.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Going {
+    Restart,
+    /// Out of it, to the main menu.
+    Menu,
 }
 
 /// Where the player was going when the creator's drawing had unsaved changes.
@@ -112,6 +133,16 @@ pub(crate) enum UiAction {
     Unasked,
     /// Apply the changed settings to the running experiment.
     Retune,
+    /// Give up the changes to the settings that are not applied yet.
+    Unstage,
+    /// Show what was done to the experiment (`true`) or its settings.
+    History(bool),
+    /// Go on without saving the experiment: its unsaved generations are lost.
+    Abandon,
+    /// Tick or clear "Never ask again".
+    Never,
+    /// Switch the question before unsaved generations are lost on or off.
+    AskUnsaved,
     /// Let the Evolies of the saved experiment at this place of the list take over.
     RefoundFrom(usize),
     /// Random founders after an extinction of the running experiment again.

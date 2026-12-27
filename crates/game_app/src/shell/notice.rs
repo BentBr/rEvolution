@@ -3,7 +3,7 @@
 use domain_habitat::{HabitatFlaw, HabitatId};
 use domain_i18n::{Locale, Msg, size};
 
-use super::entry::{is_share, written};
+use super::entry::{is_share, written_in};
 use super::fault::Fault;
 use super::field::{Field, preset_name};
 
@@ -170,7 +170,7 @@ impl Notice {
             Self::AchievementsReset => Msg::AchievementsResetDone.text(locale).to_owned(),
             Self::OutOfRange(field, min, max) => {
                 let shown = |value: u32| {
-                    if is_share(*field) { written(value) } else { value.to_string() }
+                    if is_share(*field) { written_in(value, locale) } else { value.to_string() }
                 };
                 let parts = [field.label().text(locale), &shown(*min), &shown(*max)];
                 Msg::FieldOutOfRange.with(locale, &parts)

@@ -118,7 +118,7 @@ fn settings_default_until_saved() {
             r#""resolution":[1920,1080],"#,
             r#""ui_scale":115,"overall":{"percent":80,"muted":false},"#,
             r#""music":{"percent":35,"muted":true},"effects":{"percent":70,"muted":false},"#,
-            r#""everything_open":true}"#
+            r#""everything_open":true,"ask_unsaved":true}"#
         ),
         "plain JSON, readable and editable"
     );

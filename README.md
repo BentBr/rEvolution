@@ -41,7 +41,7 @@ In a running experiment:
 | click an Evoly | its state, current action, whole genome and family line; the cross closes it |
 | buttons below the habitat | the same as Space and 1-7 |
 | setup screen | rest the pointer on a line for an explanation; click the habitat name for pictures of all habitats |
-| Esc | pause menu: resume, save under a name, restart with the same settings, the settings of the experiment, next habitat (once this one is mastered), change habitat, change settings, founders from a saved experiment, main menu |
+| Esc | pause menu: resume, save under a name, restart with the same settings, main menu; and for the experiment, from the next generation on: change habitat, next habitat (once this one is mastered), settings, change founders. Restart and main menu ask first when generations would be lost |
 
 In the habitat creator: pick a tool (nursery, refuge, barrier, impediment, tar pit, move, erase) and
 drag on the canvas. A valid habitat can be saved and then appears in the experiment setup.
@@ -68,7 +68,7 @@ define headless runs:
 | `--unlocked` | in the window: everything is open for this start (the game otherwise opens step by step) | off |
 | `--locale <code>` | `en`, `de`, `fr`, `es`, `it`, `pt`, `nl`, `sv`, `pl` or `uk` | as chosen in the menu |
 | `--data-dir <dir>` | folder for saves, habitats, settings and achievements | see below |
-| `--start <screen>` | open on `menu`, `setup`, `picker`, `load`, `lab`, `creator`, `habitats`, `achievements`, `settings` or `credits`; `overview`, `retune`, `founders`: a page over a running experiment; `extinct`: the question after an extinction (needs a save); `unsaved`: the creator's question before unsaved changes are left | `menu` |
+| `--start <screen>` | open on `menu`, `setup`, `picker`, `load`, `lab`, `creator`, `habitats`, `achievements`, `settings` or `credits`; `pause`, `overview`, `founders`: over a running experiment; `lose`, `staged`: the questions before unsaved generations are lost and before changed settings are left; `extinct`: the question after an extinction (needs a save); `unsaved`: the creator's question before unsaved changes are left | `menu` |
 | `--screenshot <file>` | render a few seconds, save a PNG of the window, exit | — |
 
 ```bash

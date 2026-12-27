@@ -8,10 +8,12 @@ use super::controls::{choice, entry, facts, languages, slider};
 use super::dialog::dialog;
 use super::menu::MenuRoot;
 use super::opening::{main_menu, setup};
+use super::paused::pause;
 use super::scroll::PageBody;
 use super::shelf::section;
 use super::stepper::{check, stepper};
 use super::theme::{ABYSS, EMBER, EVOLY, Icon, MIST, SHELL};
+use super::tuning::tuning;
 use super::widgets::{
     Kit, Shape, Tone, button, column, icon, icon_button, idle, line, progress, words,
 };
@@ -64,10 +66,10 @@ pub(crate) fn plain(parent: &mut ChildSpawnerCommands, kit: &Kit, row: &Row, ton
         Row::Button(caption, action) => {
             button(parent, kit, caption, *action, Shape::new(46.0, 18.0, tone));
         }
-        Row::Stepper { label, value, down, up, hint, edit, typing } => {
-            stepper(parent, kit, (label, value, hint), (*down, *up), (*edit, *typing));
+        Row::Stepper { label, value, down, up, hint, edit, typing, refused, .. } => {
+            stepper(parent, kit, (label, value, hint), (*down, *up), (*edit, *typing), *refused);
         }
-        Row::Check { label, on, action, hint } => {
+        Row::Check { label, on, action, hint, .. } => {
             check(parent, kit, (label, hint), *on, *action);
         }
         Row::Facts(pairs) => facts(parent, kit, pairs),
@@ -86,14 +88,21 @@ pub(crate) fn plain(parent: &mut ChildSpawnerCommands, kit: &Kit, row: &Row, ton
         Row::Idle(caption, action) => {
             idle(parent, kit, caption, *action, Shape::new(46.0, 18.0, tone));
         }
-        // These have their places in the creator and nowhere else.
+        // These have their places in the creator and nowhere else - and, from `Link`
+        // on, on the pages of a running experiment.
         Row::Icons(_)
         | Row::Pictured(..)
         | Row::Named { .. }
         | Row::State { .. }
         | Row::Tool { .. }
         | Row::Hint { .. }
-        | Row::Verdict { .. } => {}
+        | Row::Verdict { .. }
+        | Row::Link { .. }
+        | Row::Fixed(..)
+        | Row::View(_)
+        | Row::Turn
+        | Row::Change { .. }
+        | Row::Status(_) => {}
     }
 }
 
@@ -221,6 +230,8 @@ pub(crate) fn spawn(commands: &mut Commands, kit: &Kit, panel: &Panel) {
         Layout::Page => page(commands, kit, panel),
         Layout::Setup => setup(commands, kit, panel),
         Layout::Workbench => workbench(commands, kit, panel),
+        Layout::Pause => pause(commands, kit, panel),
+        Layout::Tuning => tuning(commands, kit, panel),
     }
 }
 
@@ -233,6 +244,7 @@ mod tests {
             standing: None,
             remove: None,
             fresh: false,
+            dates: Vec::new(),
             picture,
             title: String::new(),
             lines: Vec::new(),

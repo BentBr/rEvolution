@@ -11,7 +11,7 @@ use infra_persistence::Library;
 
 use super::effects::Store;
 use crate::lab::{Lab, Playback};
-use crate::shell::{ASK_FROM, Shell};
+use crate::shell::{ASK_FROM, Screen, Shell};
 use crate::worker::Takeover;
 
 /// Tells the shell what the player did to the experiment on screen: its history.
@@ -24,6 +24,17 @@ pub(crate) fn history(mut shell: ResMut<Shell>, lab: Option<Res<Lab>>) {
     let founded = founders.map(|chosen| chosen.from.as_str());
     if shell.founded.as_deref() != founded {
         shell.founded = founded.map(str::to_owned);
+    }
+    // How far it is counts in the menus only: the shell is not told every generation
+    // while the experiment runs.
+    if let Some(lab) = lab.as_ref().filter(|_| shell.screen != Screen::Lab) {
+        let experiment = lab.experiment();
+        // A generation is under way: what is changed now counts from the one after it.
+        let next = experiment.upcoming_generation().saturating_add(1);
+        let seen = (experiment.chronicle().generations(), next);
+        if shell.progress.seen() != seen {
+            shell.progress.see(seen.0, seen.1);
+        }
     }
 }
 

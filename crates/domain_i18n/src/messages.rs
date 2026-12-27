@@ -77,6 +77,7 @@ messages! {
         CreditsFonts, CreditsMusic, CreditsLicence, CreditsLicenceText, CreditsFile, SettingsLanguage,
         SettingsLanguageSystem,
         SettingsLanguageFollow,
+        SettingsAskUnsaved, SettingsAskUnsavedHint,
     ];
     "setup" => [
         SetupTitle, StartExperiment, FieldHabitat, FieldSeed, FieldFounders, FieldCapacity,
@@ -106,7 +107,7 @@ messages! {
         NoSaves, SaveGenerations, SaveFile, PausedTitle, Resume, Restart, SaveExperiment, MainMenu, NameLabel, NameHint, DescriptionLabel, DescriptionHint,
         Save, Saved, SaveFailed, LoadFailed,
         FaultMissing, FaultDenied, FaultFull, FaultOutdated, FaultDamaged, FaultOther, NameRequired, DataFolder,
-        ExperimentSettings, ExperimentSettingsNote, CopySeed, CopySettings, Copied,
+        ExperimentSettings, CopySeed, CopySettings, Copied,
     ];
     "achievements" => [
         AchievementsCount, AchievementLocked, AchievementUnlocked,
@@ -168,8 +169,7 @@ messages! {
         NextGenerationHeading,
         ChangeHabitat,
         NextHabitat,
-        ChangeSettings,
-        ApplyChanges,
+                ApplyChanges,
         WasValue,
         FixedSettings,
         Preserve,
@@ -181,11 +181,11 @@ messages! {
         ExtinctSaved,
         ExtinctAlways,
         ExtinctAlwaysHint,
-        HistoryTitle,
-        HistoryMoved,
+                HistoryMoved,
         HistoryFounders,
         HistoryPreserved,
         HistoryChanged,
+        PauseNow, PauseFoundersRandom, PauseNotChanged, PauseChanges, SettingsShort, FoundersChange, SettingsFrom, SettingsStaged, SettingsDiscard, HistoryShort, HistoryNone, StagedTitle, StagedText, StagedApply, StagedLeave, LoseTitle, LoseSince, LoseAll, LoseNever, LoseStay, LoseRestart, LoseSaveRestart, LoseLeave, LoseSaveLeave,
     ];
     "hud" => [
         Paused, HudLast, HudLastNone, HudBest, HudBestNone,
@@ -221,8 +221,10 @@ messages! {
         CreatorUndo, CreatorRedo, UnsavedTitle, UnsavedText, UnsavedSaveOpen, UnsavedOpen, UnsavedSaveLeave, UnsavedLeave, UnsavedStay,
         CreatorDelete, UnsavedDropText, HabitatDeleteTitle, HabitatDeleteText, HabitatDeleteShared, HabitatUnsubscribeTitle, HabitatUnsubscribeText, HabitatUnsubscribeYes, HabitatUnsubscribedMore, HabitatStillHere, HabitatStillHereMore, HabitatNotDeletedMore, HabitatDeleteYes, HabitatDeleteNo, HabitatDeleted, HabitatDeletedMore, HabitatPublishedMore, HabitatTermsMore, DropOpenTitle, DropAddTitle, DropText, HabitatsOwn, HabitatsBuiltIn, HabitatFindMore, HabitatOpenMore, HabitatRenamedMore, HabitatKnownMore, HabitatSharedTitle, HabitatSharedMore, HabitatSharedAsSaved, HabitatNotOne, HabitatNotOneMore, HabitatUnusable, HabitatUnusableMore, HabitatNotSaved, HabitatNotSavedMore,
         HabitatParting, HabitatPartingMore, DrawingKept,
+        HabitatCreated, HabitatAdded, HabitatUpdated,
     ];
     "formats" => [
         DateTime, DecimalPoint, SizeBytes, SizeKilobytes, SizeMegabytes,
+        Date,
     ];
 }

@@ -10,11 +10,15 @@ use bevy::text::LineHeight;
 use super::menu::MenuRoot;
 use super::screens::{full_screen, plain};
 use super::shelf::portrait;
-use super::theme::{EMBER, HULL, SHELL, VEIL};
+use super::theme::{EMBER, EVOLY, HULL, INK, Icon, SHELL, VEIL};
 use super::widgets::{
     Kit, Shape, Tone, button, column, head, icon, idle, line, look, rounded, words,
 };
 use crate::shell::{Panel, Row, UiAction};
+
+/// A dialog lies over whatever is behind it - the panels of a running experiment
+/// too - and under what speaks over everything: the tour, a toast, the tooltip.
+pub(crate) const OVER_THE_LAB: GlobalZIndex = GlobalZIndex(70);
 
 /// The most answers that fit in one line.
 const ANSWERS: usize = 3;
@@ -27,7 +31,8 @@ const TEXT: (f32, f32) = (18.0, 26.0);
 /// What a button of a dialog looks like.
 pub(crate) const fn tone(action: UiAction) -> Tone {
     match action {
-        UiAction::ResetAchievements | UiAction::DeleteHabitat => Tone::Danger,
+        // What cannot be taken back: removing something, losing generations.
+        UiAction::ResetAchievements | UiAction::DeleteHabitat | UiAction::Abandon => Tone::Danger,
         // A step back is a frame, not a surface.
         UiAction::Cancel => Tone::Outline,
         _ if look(action).1 => Tone::Primary,
@@ -52,7 +57,11 @@ pub(crate) fn asks(rows: &[Row]) -> bool {
 pub(crate) fn width(rows: &[Row]) -> f32 {
     let answers = rows.iter().filter_map(answer).count();
     let typed = rows.iter().any(|row| matches!(row, Row::Entry { .. }));
+    let offers = |wanted: UiAction| rows.iter().any(|row| answer(row) == Some(wanted));
     match answers {
+        // Long answers side by side: what is lost, what is not applied.
+        _ if offers(UiAction::Abandon) => 740.0,
+        _ if offers(UiAction::Unstage) => 700.0,
         _ if answers > ANSWERS => 440.0,
         _ if typed => 520.0,
         ANSWERS => 660.0,
@@ -91,6 +100,46 @@ fn press(parent: &mut ChildSpawnerCommands, kit: &Kit, row: &Row, centred: bool)
     }
 }
 
+/// Whether the question is about saving first: then a picture of that stands beside
+/// its words.
+pub(crate) fn saves_first(rows: &[Row]) -> bool {
+    rows.iter().any(|row| answer(row) == Some(UiAction::Abandon))
+}
+
+/// The title and the words of a question, beside the picture of what it is about.
+fn pictured(parent: &mut ChildSpawnerCommands, kit: &Kit, rows: &[Row]) {
+    let block = Node { align_items: AlignItems::FlexStart, column_gap: Val::Px(18.0), ..default() };
+    parent.spawn(block).with_children(|block| {
+        let square = Node {
+            width: Val::Px(60.0),
+            height: Val::Px(60.0),
+            flex_shrink: 0.0,
+            justify_content: JustifyContent::Center,
+            border_radius: rounded(16.0),
+            ..line(0.0)
+        };
+        block.spawn((square, BackgroundColor(EVOLY))).with_children(|tile| {
+            tile.spawn(icon(kit, Icon::Save, 34.0, INK));
+        });
+        let said = Node { flex_grow: 1.0, flex_basis: Val::Px(0.0), ..column(8.0) };
+        block.spawn(said).with_children(|said| {
+            for row in rows {
+                match row {
+                    Row::Title(asked) => {
+                        said.spawn(words(asked, kit.fonts.display(26.0), SHELL));
+                    }
+                    Row::Text(text) => {
+                        let (size, room) = TEXT;
+                        let spaced = LineHeight::Px(room);
+                        said.spawn((words(text, kit.fonts.text(size), SHELL), spaced));
+                    }
+                    _ => {}
+                }
+            }
+        });
+    });
+}
+
 pub(crate) fn dialog(commands: &mut Commands, kit: &Kit, panel: &Panel) {
     let screen = Node {
         justify_content: JustifyContent::Center,
@@ -98,56 +147,63 @@ pub(crate) fn dialog(commands: &mut Commands, kit: &Kit, panel: &Panel) {
         ..full_screen()
     };
     let question = asks(&panel.rows);
-    commands.spawn((MenuRoot, screen, BackgroundColor(VEIL))).with_children(|screen| {
-        let window = Node {
-            width: Val::Px(width(&panel.rows)),
-            padding: UiRect::all(Val::Px(28.0)),
-            border_radius: rounded(RADIUS),
-            ..column(if question { 14.0 } else { 10.0 })
-        };
-        let heads = panel.rows.iter().find_map(|row| match row {
-            Row::Button(_, action) => head(*action),
-            _ => None,
-        });
-        screen.spawn((window, BackgroundColor(HULL))).with_children(|window| {
-            for row in &panel.rows {
-                match row {
-                    Row::Title(title) => {
-                        window.spawn(line(10.0)).with_children(|title_line| {
-                            if let Some(picture) = heads {
-                                title_line.spawn(icon(kit, picture, 30.0, EMBER));
-                            }
-                            title_line.spawn(words(title, kit.fonts.display(26.0), SHELL));
-                        });
-                    }
-                    Row::Text(text) => {
-                        let (size, room) = TEXT;
-                        let spaced = LineHeight::Px(room);
-                        window.spawn((words(text, kit.fonts.text(size), SHELL), spaced));
-                    }
-                    Row::Button(..) | Row::Idle(..) if question => {}
-                    Row::Button(..) | Row::Idle(..) => press(window, kit, row, true),
-                    Row::Card(shown) => portrait(window, kit, shown),
-                    _ => plain(window, kit, row, Tone::Raised),
+    commands.spawn((MenuRoot, screen, BackgroundColor(VEIL), OVER_THE_LAB)).with_children(
+        |screen| {
+            let window = Node {
+                width: Val::Px(width(&panel.rows)),
+                padding: UiRect::all(Val::Px(28.0)),
+                border_radius: rounded(RADIUS),
+                ..column(if question { 14.0 } else { 10.0 })
+            };
+            let heads = panel.rows.iter().find_map(|row| match row {
+                Row::Button(_, action) => head(*action),
+                _ => None,
+            });
+            let tiled = saves_first(&panel.rows);
+            screen.spawn((window, BackgroundColor(HULL))).with_children(|window| {
+                if tiled {
+                    pictured(window, kit, &panel.rows);
                 }
-            }
-            if question {
-                let foot = Node {
-                    width: Val::Percent(100.0),
-                    margin: UiRect::top(Val::Px(10.0)),
-                    justify_content: JustifyContent::FlexEnd,
-                    flex_wrap: FlexWrap::Wrap,
-                    row_gap: Val::Px(10.0),
-                    ..line(12.0)
-                };
-                window.spawn(foot).with_children(|foot| {
-                    for row in answers(&panel.rows) {
-                        press(foot, kit, row, false);
+                for row in &panel.rows {
+                    match row {
+                        Row::Title(_) | Row::Text(_) if tiled => {}
+                        Row::Title(title) => {
+                            window.spawn(line(10.0)).with_children(|title_line| {
+                                if let Some(picture) = heads {
+                                    title_line.spawn(icon(kit, picture, 30.0, EMBER));
+                                }
+                                title_line.spawn(words(title, kit.fonts.display(26.0), SHELL));
+                            });
+                        }
+                        Row::Text(text) => {
+                            let (size, room) = TEXT;
+                            let spaced = LineHeight::Px(room);
+                            window.spawn((words(text, kit.fonts.text(size), SHELL), spaced));
+                        }
+                        Row::Button(..) | Row::Idle(..) if question => {}
+                        Row::Button(..) | Row::Idle(..) => press(window, kit, row, true),
+                        Row::Card(shown) => portrait(window, kit, shown),
+                        _ => plain(window, kit, row, Tone::Raised),
                     }
-                });
-            }
-        });
-    });
+                }
+                if question {
+                    let foot = Node {
+                        width: Val::Percent(100.0),
+                        margin: UiRect::top(Val::Px(10.0)),
+                        justify_content: JustifyContent::FlexEnd,
+                        flex_wrap: FlexWrap::Wrap,
+                        row_gap: Val::Px(10.0),
+                        ..line(12.0)
+                    };
+                    window.spawn(foot).with_children(|foot| {
+                        for row in answers(&panel.rows) {
+                            press(foot, kit, row, false);
+                        }
+                    });
+                }
+            });
+        },
+    );
 }
 
 #[cfg(test)]
@@ -220,5 +276,35 @@ mod tests {
         assert_eq!(tone(UiAction::Discard), Tone::Raised, "everything else");
         assert!(BUTTON.0 >= 44.0, "and every one is high enough to hit");
         assert!(TEXT.0 >= 18.0 && TEXT.1 >= 26.0, "the words are 18 px in lines of 26");
+    }
+
+    #[test]
+    fn a_question_about_what_is_lost_or_not_applied_has_room_for_its_long_answers() {
+        let lose = [
+            button("Cancel", UiAction::Cancel),
+            button("Restart without saving", UiAction::Abandon),
+            button("Save and restart", UiAction::SaveAnd),
+        ];
+        assert!((width(&lose) - 740.0).abs() < 0.1, "before generations are lost");
+        assert!(saves_first(&lose), "with the picture of saving beside its words");
+        let order: Vec<Option<UiAction>> = answers(&lose).into_iter().map(answer).collect();
+        assert_eq!(
+            order,
+            [Some(UiAction::Cancel), Some(UiAction::Abandon), Some(UiAction::SaveAnd)],
+            "back, what loses them, what saves them"
+        );
+        assert_eq!(tone(UiAction::Abandon), Tone::Danger, "losing generations is a loss");
+        assert_eq!(tone(UiAction::SaveAnd), Tone::Primary, "saving is what the question is for");
+        let staged = [
+            button("Keep editing", UiAction::Cancel),
+            button("Leave without applying", UiAction::Unstage),
+            button("Apply and leave", UiAction::Retune),
+        ];
+        assert!((width(&staged) - 700.0).abs() < 0.1, "before changes are left behind");
+        assert!(!saves_first(&staged), "which is not about saving");
+        assert_eq!(tone(UiAction::Unstage), Tone::Raised, "leaving them is the other way");
+        assert_eq!(tone(UiAction::Retune), Tone::Primary, "applying is what it is for");
+        let last = answers(&staged).last().copied().and_then(answer);
+        assert_eq!(last, Some(UiAction::Retune), "and stands last");
     }
 }

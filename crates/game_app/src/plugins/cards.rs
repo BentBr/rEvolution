@@ -9,7 +9,7 @@ use domain_habitat::{Habitat, HabitatId, Level};
 
 use super::menu::Clickable;
 use super::stage::miniature;
-use super::theme::{ABYSS, EVOLY, HULL, Icon, KELP, LIFT, MIST, RADIUS_CARD, SHELL};
+use super::theme::{ABYSS, EVOLY, HULL, Icon, KELP, LIFT, LINE, MIST, RADIUS_CARD, SHELL};
 use super::widgets::{Kit, column, icon, line, look, rounded, words};
 use crate::shell::{Access, Card, Picture};
 
@@ -163,6 +163,34 @@ fn card_texts(parent: &mut ChildSpawnerCommands, kit: &Kit, card: &Card, title: 
     });
 }
 
+/// When a habitat came to be and was last changed, at the foot of its card: a thin
+/// line, then a word and a day in each half. Without a date there is neither.
+fn dates(parent: &mut ChildSpawnerCommands, kit: &Kit, dates: &[(String, String)]) {
+    if dates.is_empty() {
+        return;
+    }
+    // Pushed to the foot: the cards of a line are equally high.
+    parent.spawn(Node { flex_grow: 1.0, ..default() });
+    let rule = Node {
+        height: Val::Px(2.0),
+        margin: UiRect::horizontal(Val::Px(12.0)),
+        flex_shrink: 0.0,
+        ..default()
+    };
+    parent.spawn((rule, BackgroundColor(LINE)));
+    let foot = Node { padding: UiRect::axes(Val::Px(12.0), Val::Px(6.0)), ..default() };
+    parent.spawn(foot).with_children(|foot| {
+        for (word, day) in dates {
+            let half = Node { width: Val::Percent(50.0), ..column(0.0) };
+            foot.spawn(half).with_children(|half| {
+                let spaced = LineHeight::Px(18.0);
+                half.spawn((words(word, kit.fonts.text(15.0), MIST), spaced));
+                half.spawn((words(day, kit.fonts.strong(15.0), SHELL), spaced));
+            });
+        }
+    });
+}
+
 /// A card `width` pixels wide. A habitat has its picture on top, a badge sits above its
 /// texts, and a card without a picture is one line of a list.
 pub(crate) fn card(parent: &mut ChildSpawnerCommands, kit: &Kit, card: &Card, width: f32) {
@@ -218,6 +246,7 @@ pub(crate) fn card(parent: &mut ChildSpawnerCommands, kit: &Kit, card: &Card, wi
                         super::shelf::remove(below, kit, *action, name);
                     }
                 });
+                dates(stack, kit, &card.dates);
             });
         }
         Picture::Badge(id) => {

@@ -94,7 +94,7 @@ cargo build --release -p game_app
 ```
 
 `--start menu|setup|picker|load|lab|creator|habitats|achievements|settings|credits`
-(`overview|retune|founders` for a page over a running experiment, `extinct` for the
+(`pause|overview|founders` over a running experiment, `lose|staged` for its two questions, `extinct` for the
 question after an extinction - it needs a save), `--locale de` for the longer German texts, `--lifespan 1` on `lab` to see the pop-up.
 
 ## Reading sizes
