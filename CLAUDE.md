@@ -147,6 +147,8 @@ do not pick silently. Build order: `docs/concept/11-roadmap.md`.
 - rustfmt reflows long lines: after `cargo fmt`, re-read a file before a text-exact edit.
 - Check a screen only with `--data-dir` on a scratch folder, never on the player's own
   files. Only the bundle (`rdt app`) has the icon; the bare binary opens a terminal on macOS.
+- A release build on Windows has no console (`windows_subsystem` in `main.rs`): it prints
+  `--headless` and `--help` only into a file or a pipe. A debug build keeps the console.
 - `Settings` is `#[serde(default)]` as a whole (a missing field takes
   `Settings::default()`); `#[serde(default)]` on one field takes the type's default instead
   - how `language_from_system` is true on a first start and false in an older file.

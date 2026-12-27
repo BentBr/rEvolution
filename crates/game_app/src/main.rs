@@ -5,6 +5,12 @@
 //! fast-forwards generations on the command line. All rules of evolution live
 //! in the `domain_*` crates.
 
+// A release build on Windows is a program with a window and no console: started by a
+// double click or from Steam, no terminal opens beside the game. A debug build keeps
+// the console, for what the engine logs. What a release build prints (`--headless`,
+// `--help`) is then only seen where its output is sent on, to a file or another program.
+#![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
+
 mod cli;
 mod headless;
 mod keep;
@@ -157,6 +163,18 @@ fn told(outcome: &io::Result<()>, complaints: &mut impl Write) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_release_build_on_windows_opens_no_terminal_and_a_debug_build_keeps_it() {
+        // Bug: the released game opened a terminal window beside its own on Windows.
+        let source = include_str!("main.rs");
+        let wanted = concat!(
+            "#![cfg_attr(all(windows, not(debug_assertions)), ",
+            "windows_subsystem = \"windows\")]"
+        );
+        let lines: Vec<&str> = source.lines().filter(|line| line.starts_with("#![")).collect();
+        assert_eq!(lines, [wanted], "the one attribute of the program, for release only");
+    }
 
     #[test]
     fn the_question_after_an_extinction_opens_from_the_command_line_only_with_a_save() {
