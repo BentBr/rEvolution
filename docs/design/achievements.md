@@ -49,6 +49,7 @@ Predation, damage in impediments, Steam.
 | `RedInToothAndClaw` | **Red in Tooth and Claw**: More Evolies are eaten than perish at the cull | **Fressen und gefressen werden**: Es werden mehr Evolies gefressen als bei der Auslese sterben | `eaten` is higher than `perished` in one generation | predation (M3) | `red_in_tooth_and_claw.png` |
 | `TarPit` | **Tar Pit**: Impediments kill more Evolies than anything else | **Teergrube**: Bremszonen töten mehr Evolies als alles andere | impediments cause more deaths than any other cause in one generation, at least 20 | damage over time in impediments, and deaths by cause | `tar_pit.png` |
 | `Panspermia` | **Panspermia**: Share a habitat in the Steam Workshop | **Panspermie**: Ein Habitat im Steam Workshop teilen | the first habitat of the player is published in the Workshop | the Steam integration | `panspermia.png` |
+| `InvasiveSpecies` | **Invasive Species**: Master a habitat somebody else built | **Invasive Art**: Ein Habitat meistern, das jemand anderes gebaut hat | a habitat that came from the Workshop is mastered | the Steam integration | `invasive_species.png` |
 
 ## Notes
 

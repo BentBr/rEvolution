@@ -9,6 +9,10 @@ description = "rEvolution Bevy application: window, menus, playback, HUD, habita
 [lints]
 workspace = true
 
+[features]
+# The build for Steam: `cargo build --release -p game_app --features steam`.
+steam = ["infra_store/steam"]
+
 [dependencies]
 bevy.workspace = true
 bevy_embedded_assets.workspace = true

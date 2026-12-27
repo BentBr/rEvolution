@@ -125,6 +125,7 @@ messages! {
         AchievementsHabitats, AchievementsMilestones, MasteredText,
         CosmopolitanTitle, CosmopolitanText, OntogenyTitle, OntogenyText,
         ExtremophileTitle, ExtremophileText,
+        PanspermiaTitle, PanspermiaText, InvasiveSpeciesTitle, InvasiveSpeciesText,
     ];
     "opening" => [
         CalloutNext,
@@ -213,7 +214,8 @@ messages! {
         CreatorClear, CreatorLoad, CreatorEditing, BuiltIn, NameReserved, CreatorSave,
         CreatorHint, CreatorValid, FlawOutside, FlawTooSmall, FlawOverlap, FlawWalledIn,
         FlawThin, HabitatSaved,
-        CreatorShare, HabitatShared, HabitatImported, HabitatKnown, HabitatDropHint, HabitatForeign,
+        CreatorShare, HabitatShared, HabitatImported, HabitatKnown, HabitatDropHint, HabitatForeign, CreatorPublish, HabitatPublishing, HabitatPublished, HabitatTermsOpen,
+        HabitatRefused, HabitatWorkshopHint,
     ];
     "formats" => [
         DateTime, DecimalPoint, SizeBytes, SizeKilobytes, SizeMegabytes,

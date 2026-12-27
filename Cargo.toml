@@ -52,6 +52,7 @@ infra_store = { path = "crates/infra_store" }
 bevy_embedded_assets = "0.17"
 # The language of the operating system, for the first start.
 sys-locale = "0.3"
+steamworks = "0.13.1"
 bevy = { version = "0.20", default-features = false, features = [
     "bevy_asset",
     "bevy_audio",

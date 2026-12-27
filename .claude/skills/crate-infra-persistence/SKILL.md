@@ -112,6 +112,12 @@ dash - so a typed name can never leave the folder. Same stem = same file = repla
   resized by hand -, `UI_SCALE_MIN`..`UI_SCALE_MAX`, 0..100).
 
 ## Habitats to and from others
+- `crates/infra_persistence/src/market.rs`, for a store: `Library::stage_habitat` lays a
+  saved habitat out alone in `market/<stem>/` with its picture beside the folder (`Staged`),
+  `note_shared(name, item)` keeps the store's number for it in the habitat file
+  (`SavedHabitat.item`, not under the seal, kept when the habitat is changed), and
+  `import_delivery(folder)` takes the first habitat file of a folder in through
+  `import_habitat`.
 
 - `crates/infra_persistence/src/exchange.rs`: `Library::share_habitat(name, &Palette)` writes
   the saved habitat - as nobody has mastered it - and its picture into `shared/` (`SHARED`)

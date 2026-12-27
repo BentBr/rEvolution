@@ -62,7 +62,7 @@ Bevy facts are in the `crate-game-app` skill.
   after a rebuild. A path that does not exist shows nothing and prints no error: the tests
   in `theme.rs` and `cards.rs` check that every icon, font and badge file exists.
 - Every sprite faces east; habitat surfaces tile at two pixels per habitat unit (`Layer::tile`).
-- **The achievements page scrolls**: 38 cards in two groups (the built-in habitats, the
+- **The achievements page scrolls**: 38 cards (40 at a store) in two groups (the built-in habitats, the
   milestones), six badges abreast. Check a longer text or a larger badge with every
   achievement unlocked and German two-line texts.
 - **A tar pit** has its own tile and frame (`assets/habitat/tar_pit_tile.png`), drawn just

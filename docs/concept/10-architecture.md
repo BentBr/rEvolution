@@ -9,7 +9,7 @@ evolution know nothing about the engine, and the repository enforces that with t
 game_app            Bevy: window, menus, HUD, creator, headless CLI   (engine allowed)
    │
 infra_persistence   save / load                                       (I/O, no engine)
-infra_store         the store the game is sold in: today none         (I/O, no engine)
+infra_store         the store: none, or Steam behind a feature        (I/O, no engine)
    │
 domain_experiment   consecutive generations of one population         ┐
 domain_simulation   one generation, tick by tick                      │

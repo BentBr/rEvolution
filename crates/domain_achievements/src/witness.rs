@@ -13,7 +13,7 @@ use domain_habitat::HabitatId;
 use crate::{
     AchievementId, EXPLOSION_EXPERIMENTS, GREAT_DYING_DEATHS, HECATOMB_DEATHS, LONG_TERM_SECONDS,
     LONGEST_GENOME, MEGADEATH_DEATHS, Mastered, Player, RADIATION_EXPERIMENTS, STASIS_GENERATIONS,
-    earned, earned_by_player,
+    Trade, earned, earned_by_player,
 };
 
 /// The shortest way to an achievement.
@@ -86,6 +86,14 @@ pub(crate) fn witness(id: AchievementId) -> Witness {
             Witness::Player(Player { mastered: Mastered::of(HabitatId::ALL), ..Player::default() })
         }
         AchievementId::Ontogeny => Witness::Player(Player { opened: true, ..Player::default() }),
+        AchievementId::Panspermia => {
+            let trade = Trade { shared: true, foreign_mastered: false };
+            Witness::Player(Player { store: Some(trade), ..Player::default() })
+        }
+        AchievementId::InvasiveSpecies => {
+            let trade = Trade { shared: false, foreign_mastered: true };
+            Witness::Player(Player { store: Some(trade), ..Player::default() })
+        }
         AchievementId::Extremophile => Witness::Player(Player {
             mastered: Mastered::of([HabitatId::TheCatacombs]),
             ..Player::default()
@@ -135,7 +143,8 @@ fn holds(id: AchievementId) -> (bool, bool) {
             (run(times), run(times.saturating_sub(1)))
         }
         Witness::Player(player) => {
-            // One habitat fewer, one experiment fewer, one second less, the opening not done.
+            // One habitat fewer, one experiment fewer, one second less, the opening not
+            // done, nothing shared and nothing foreign mastered.
             let less = Player {
                 habitats: player.habitats.saturating_sub(1),
                 adapted: player.adapted.saturating_sub(1),
@@ -144,6 +153,7 @@ fn holds(id: AchievementId) -> (bool, bool) {
                     HabitatId::ALL.into_iter().filter(|known| player.mastered.has(*known)).skip(1),
                 ),
                 opened: false,
+                store: player.store.map(|_| Trade::default()),
             };
             (
                 earned_by_player(&player, &nothing).contains(&id),

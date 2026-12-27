@@ -32,6 +32,10 @@ pub(crate) struct HabitatFile {
     /// Made by somebody else and taken in from a file.
     #[serde(default)]
     imported: bool,
+    /// What the store calls it, once the player has shared it there. Not under the
+    /// seal: it says nothing about the habitat.
+    #[serde(default)]
+    item: Option<u64>,
 }
 
 /// The longest name and description a habitat carries, in characters, and the most
@@ -56,9 +60,16 @@ impl HabitatFile {
             habitat: habitat.clone(),
             mastered,
             imported,
+            item: None,
         };
         file.seal = Some(file.checksum());
         file
+    }
+
+    /// The same file, known to the store as `item`.
+    pub(crate) const fn at_the_store(mut self, item: Option<u64>) -> Self {
+        self.item = item;
+        self
     }
 
     /// The checksum over everything but itself, in the stored order.
@@ -111,6 +122,7 @@ impl HabitatFile {
             habitat: self.habitat,
             mastered: self.mastered,
             imported: self.imported,
+            item: self.item,
         })
     }
 }
@@ -131,9 +143,13 @@ impl Library {
         // Saved again as it was, a mastered habitat stays mastered; a changed one is
         // another habitat and has to be mastered again.
         // The same holds for where it came from: changed, it is the player's own.
-        let was = Self::stored(&path).filter(|was| was.habitat == *habitat);
+        let before = Self::stored(&path);
+        // At the store it stays the same item, changed or not: sharing it again renews it.
+        let item = before.as_ref().and_then(|was| was.item);
+        let was = before.filter(|was| was.habitat == *habitat);
         let kept = was.map_or((false, false), |was| (was.mastered, was.imported));
-        write_json(&path, &HabitatFile::sealed(name, description, habitat, kept))?;
+        let file = HabitatFile::sealed(name, description, habitat, kept).at_the_store(item);
+        write_json(&path, &file)?;
         Ok(path)
     }
 
@@ -155,7 +171,8 @@ impl Library {
             return Ok(false);
         }
         let noted = (true, saved.imported);
-        write_json(&path, &HabitatFile::sealed(&saved.name, &saved.description, habitat, noted))?;
+        let file = HabitatFile::sealed(&saved.name, &saved.description, habitat, noted);
+        write_json(&path, &file.at_the_store(saved.item))?;
         Ok(true)
     }
 

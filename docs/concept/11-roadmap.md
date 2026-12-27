@@ -152,14 +152,17 @@ The plan is [15 — From simulator to game](15-the-game.md); its build order in 
   sounds for the cull and for total adaptation are optional and late.
 - **Habitats to and from others** [built] — a saved habitat goes out as a file with its
   picture, a file from somebody else comes in by dropping it on the window; see
-  [experiment and playback](06-experiment-and-playback.md). The Workshop will move these
-  very files.
-- **Steam** [planned] — a release on Steam as an optional layer: Steam achievements and the
-  Workshop for sharing custom habitats and saved experiments (*Panspermia* waits for it).
-  Prepared [built]: the game tells its store every unlocked achievement by a fixed name
-  (`infra_store`; today there is no store and nothing happens), and `--achievement-table`
-  prints the achievements as a store lists them, in every language. A version without a
-  store simply has no store-only achievements.
+  [experiment and playback](06-experiment-and-playback.md). At a store the Workshop moves
+  these very files.
+- **Steam** [built behind the feature `steam`, not yet run against Steam] — a release on
+  Steam as an optional layer. The game tells its store every unlocked achievement by a
+  fixed name (`infra_store`), shares habitats through the Workshop and takes in the
+  subscribed ones by itself; `--achievement-table` prints the achievements as a store
+  lists them, in every language. A version without a store has no store-only
+  achievements (*Panspermia*, *Invasive Species*) and moves habitats as files.
+  Open: the app id and the first run against Steam, the Workshop's settings at Steam,
+  packaging (Steam's library goes beside the executable), saved experiments in the
+  Workshop. All of it, with the steps at Steam: [16 — Steam](16-steam.md).
   The game stays complete without it and never needs a connection.
 
 ## Order rationale

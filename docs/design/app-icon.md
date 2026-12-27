@@ -12,7 +12,7 @@ detail from 96 px, a calmer one from 32 to 64 px, and one with only body, eyes a
 | `packaging/steam/shortcut-icon-512.png` | Steam: Shortcut Icon |
 | `packaging/steam/app-icon-184.jpg` | Steam: App Icon |
 | `packaging/steam/mac-icon.icns` | Steam: Mac Icon |
-| `packaging/steam/achievements` | Steam: all 25 badges at 256 px, coloured and grey, named for the bulk upload |
+| `packaging/steam/achievements` | Steam: 25 badges at 256 px (those of the habitats and four more are still missing, see `docs/concept/16-steam.md`), coloured and grey, named for the bulk upload |
 
 ## Wiring it up
 

@@ -173,7 +173,10 @@ fn route(id: AchievementId) -> Route {
         | AchievementId::TreeOfLife
         // Every habitat has its own route; the opening is proven in `domain_opening`.
         | AchievementId::Cosmopolitan
-        | AchievementId::Ontogeny => Route::Player,
+        | AchievementId::Ontogeny
+        // What needs a store is done with it: `trade.rs` proves the way there.
+        | AchievementId::Panspermia
+        | AchievementId::InvasiveSpecies => Route::Player,
         // Mastering the Catacombs is what earns Extremophile.
         AchievementId::Extremophile
         | AchievementId::Mastered(

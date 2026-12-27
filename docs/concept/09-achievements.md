@@ -53,7 +53,9 @@ compile into the tests without them:
   with its badge. The unlocked ones show name, reason and the date and time they were
   unlocked, the others a padlock and their name only: what it takes to earn them stays
   hidden. A bar shows how many are unlocked; the entry in the main menu shows the same
-  count ("3/38").
+  count ("3/38"). Two more exist only where the game was started from a store that
+  carries habitats (Steam): there the count is of 40, elsewhere they are neither shown
+  nor counted, and the *Tree of Life* does not ask for them.
 - The date is written the way the language does it: `23.12.2026 18:04` in German,
   `23/12/2026 18:04` in English (UK). The pattern is itself a text of the translation files
   (`date_time` in `crates/domain_i18n/i18n/formats/en.toml`): `Y` year, `m` month, `d` day,
@@ -139,7 +141,8 @@ fast-forward is announced when it ends.
 
 | Achievement | Earned when | Needs |
 |---|---|---|
-| **Panspermia** | The player has shared a habitat in the Steam Workshop. | the Steam integration: an optional online extra, see the [vision](01-vision.md) |
+| **Panspermia** [built, only at a store] | The player has shared a habitat in the Steam Workshop: one of their own habitats carries a Workshop item. | the Steam integration: an optional online extra, see the [vision](01-vision.md) |
+| **Invasive Species** [built, only at a store] | The player has mastered a habitat somebody else built. | the same |
 
 ### Predation and cooperation
 

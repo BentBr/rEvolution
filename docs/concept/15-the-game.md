@@ -236,7 +236,7 @@ enum **without a catch-all arm**, which does not compile when an achievement is 
   generations and a million deaths included; the two ten times larger read those records
   ten times.
 
-**[built]** New achievements, each with its witness and its route (38 in all):
+**[built]** New achievements, each with its witness and its route (38 in all; two more exist only at a store):
 
 - one per built-in habitat: mastering it;
 - *Cosmopolitan*: every built-in habitat mastered (already listed in

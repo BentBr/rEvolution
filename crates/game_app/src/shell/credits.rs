@@ -38,7 +38,7 @@ pub(crate) const CREDITS: [(Msg, &[&str]); 5] = [
             "Rust (MIT or Apache-2.0)",
             "Bevy (MIT or Apache-2.0)",
             "rayon, serde, serde_json, postcard, flate2, chrono, dirs, thiserror, toml, arboard, \
-             bevy_embedded_assets, sys-locale (MIT or Apache-2.0)",
+             bevy_embedded_assets, sys-locale, steamworks (MIT or Apache-2.0)",
             "winit (Apache-2.0), winresource, cargo_metadata (MIT)",
         ],
     ),

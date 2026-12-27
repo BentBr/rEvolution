@@ -1,6 +1,5 @@
 //! What each screen shows: a list of rows the UI draws without knowing what they mean.
 
-use domain_achievements::AchievementId;
 use domain_i18n::{Msg, size};
 use domain_opening::Feature;
 use infra_persistence::GAME_VERSION;
@@ -43,12 +42,8 @@ impl Shell {
 
     fn main_menu(&self) -> Vec<Row> {
         // How many achievements are unlocked, of how many there are.
-        let achievements = format!(
-            "{}  {}/{}",
-            self.label(Msg::Achievements),
-            self.achievements.len(),
-            AchievementId::ALL.len()
-        );
+        let (part, whole) = self.achieved();
+        let achievements = format!("{}  {part}/{whole}", self.label(Msg::Achievements));
         // An entry is there once the player has got as far as what it leads to.
         let entries = [
             (Screen::Setup, self.label(Msg::NewExperiment)),
@@ -221,7 +216,8 @@ impl Shell {
         rows.push(self.button(Msg::CreatorSave, UiAction::Open(Screen::HabitatNameDialog)));
         // Only a saved habitat can go out to others.
         if self.creator.name.is_some() {
-            rows.push(self.button(Msg::CreatorShare, UiAction::ShareHabitat));
+            let share = if self.at_a_store() { Msg::CreatorPublish } else { Msg::CreatorShare };
+            rows.push(self.button(share, UiAction::ShareHabitat));
         }
         rows.push(self.back());
         let verdict = self.creator.draft.build().map_or_else(flaw_text, |_| Msg::CreatorValid);
@@ -270,6 +266,7 @@ impl Shell {
 mod tests {
     use std::path::PathBuf;
 
+    use domain_achievements::AchievementId;
     use domain_experiment::ExperimentConfig;
     use domain_habitat::HabitatId;
     use domain_i18n::Locale;
@@ -373,10 +370,16 @@ mod tests {
         for id in AchievementId::ALL.into_iter().take(2) {
             shell.achievements.insert(id, None);
         }
-        let whole = AchievementId::ALL.len();
         assert!(
-            buttons(&shell.panel()).contains(&format!("Achievements  2/{whole}").as_str()),
-            "unlocked of all: {:?}",
+            buttons(&shell.panel()).contains(&"Achievements  2/38"),
+            "unlocked of all there are without a store: {:?}",
+            buttons(&shell.panel())
+        );
+        shell.carrier = crate::shell::Carrier::Store;
+        assert_eq!(AchievementId::ALL.len(), 40, "two more exist at a store");
+        assert!(
+            buttons(&shell.panel()).contains(&"Achievements  2/40"),
+            "unlocked of all there are at a store: {:?}",
             buttons(&shell.panel())
         );
     }
@@ -529,6 +532,7 @@ mod tests {
             habitat: HabitatId::TheMire.build(),
             mastered: false,
             imported: false,
+            item: None,
         }];
         let panel = shell.panel();
         let cards: Vec<&Card> = panel
@@ -683,6 +687,7 @@ mod tests {
             habitat: HabitatId::TheMire.build(),
             mastered: false,
             imported: false,
+            item: None,
         }];
         shell.form.pick_habitat(12, 1);
         let pictures: Vec<Card> = shell
@@ -761,6 +766,7 @@ mod tests {
             habitat: HabitatId::TheMire.build(),
             mastered: false,
             imported: false,
+            item: None,
         };
         let mut shell = shell(Screen::HabitatPicker);
         shell.customs = vec![saved("Bog", "Wade or walk around."), saved("Fen", "")];

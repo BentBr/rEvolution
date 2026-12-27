@@ -41,6 +41,7 @@ pub(crate) use extinct::ASK_FROM;
 pub(crate) use fault::Fault;
 pub(crate) use field::{Field, Step, Switch, preset_name};
 pub(crate) use form::SetupForm;
+pub(crate) use habitats::Carrier;
 use infra_persistence::{Career, SaveSummary, SavedHabitat, Settings, Unlocked};
 pub(crate) use notice::{Notice, flaw_text};
 pub(crate) use panel::{Access, Card, Layout, Panel, Picture, Row};
@@ -74,6 +75,8 @@ pub(crate) struct Shell {
     pub(crate) form: SetupForm,
     /// Saved custom habitats, as last read from disk.
     pub(crate) customs: Vec<SavedHabitat>,
+    /// How habitats get to others and come from them.
+    pub(crate) carrier: Carrier,
     /// Saved experiments, as last read from disk.
     pub(crate) saves: Vec<(PathBuf, SaveSummary)>,
     /// The name being typed in a name dialog.
@@ -124,6 +127,7 @@ impl Shell {
             screen_size: None,
             form: SetupForm::from_config(config),
             customs: Vec::new(),
+            carrier: Carrier::Files,
             saves: Vec::new(),
             name: String::new(),
             notice: None,
@@ -495,6 +499,10 @@ mod tests {
             Notice::HabitatShared("e".to_owned()),
             Notice::HabitatImported("f".to_owned()),
             Notice::HabitatKnown("g".to_owned()),
+            Notice::HabitatPublishing("h".to_owned()),
+            Notice::HabitatPublished("i".to_owned()),
+            Notice::HabitatTermsOpen("j".to_owned()),
+            Notice::HabitatRefused("k".to_owned()),
             Notice::Flaw(HabitatFlaw::ZonesOverlap),
             Notice::AllSurvived(12),
             Notice::NameReserved,
@@ -520,6 +528,7 @@ mod tests {
             habitat: id.build(),
             mastered: false,
             imported: false,
+            item: None,
         }
     }
 

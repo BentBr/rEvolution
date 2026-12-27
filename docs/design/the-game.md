@@ -105,7 +105,7 @@ the skull. Text: "Master a Deadly habitat", "Ein tödliches Habitat meistern". T
 other languages: de Extremophiler, fr Extrêmophile, es Extremófilo, it Estremofilo,
 pt Extremófilo, nl Extremofiel, sv Extremofil, pl Ekstremofil, uk Екстремофіл (drafts).
 
-With these there are 38 achievements. The page scrolls and has two groups, "Habitats" and
+With these there are 38 achievements (and two more only at a store, see the concept). The page scrolls and has two groups, "Habitats" and
 "Milestones", six cards abreast.
 
 ## 5. Icons

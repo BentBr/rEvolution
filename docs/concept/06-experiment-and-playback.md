@@ -296,6 +296,16 @@ seeds can always run side by side — see [measurement](07-measurement.md).
   habitat on its canvas - as it was saved, not as it is being changed - into `shared/` in
   the data folder, with a picture of it (PNG, 640 x 360), and shows that folder. The file
   says of nobody that they mastered it.
+- **Habitats at a store** [built, in the build for Steam; not yet run against Steam]: when
+  the game was started from Steam, habitats travel through the Workshop and not as files.
+  The creator's button reads "Share in the Workshop": the saved habitat is laid out alone
+  in a folder under `market/` with its picture beside it, and Steam fetches both. Shared
+  again, the same Workshop item is renewed - the habitat's file keeps the item's number.
+  A habitat the player subscribes to in the Workshop appears among their habitats by
+  itself, at the start and while the game runs; it comes in exactly as a dropped file
+  does, with every check. Dropped files are not looked at then. The player's own shared
+  habitat does not come back as somebody else's. Started without Steam, the same build
+  behaves like the one without a store.
 - **A habitat from somebody else** [built]: its file is dropped on the window, in the
   creator or its list of habitats. It comes in not mastered, under a name no habitat of
   the player has ("Bog 2"), marked as from somebody else - which it stays until the player
@@ -307,7 +317,7 @@ seeds can always run side by side — see [measurement](07-measurement.md).
   and the player is told. A habitat file made by hand can still be put into `habitats/`.
 - Files live in `~/.rEvolution` on macOS, in `C:\Users\<name>\Saved Games\rEvolution` on
   Windows and in `~/.local/share/rEvolution` on Linux - or in the folder given with
-  `--data-dir`. Inside: `saves/`, `habitats/`, `shared/`, `settings.json`, `achievements.revo`,
+  `--data-dir`. Inside: `saves/`, `habitats/`, `shared/`, `market/` (only at a store), `settings.json`, `achievements.revo`,
   `career.revo`. The load
   screen names the folder.
 - `--headless N --save file.revo` writes the same kind of file; it can be loaded in the game.

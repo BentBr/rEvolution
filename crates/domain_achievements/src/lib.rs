@@ -160,7 +160,9 @@ impl Progress {
             | AchievementId::Mastered(_)
             | AchievementId::Cosmopolitan
             | AchievementId::Ontogeny
-            | AchievementId::Extremophile => false,
+            | AchievementId::Extremophile
+            | AchievementId::Panspermia
+            | AchievementId::InvasiveSpecies => false,
         }
     }
 
@@ -239,6 +241,18 @@ pub struct Player {
     pub adapted: usize,
     /// How long the simulation has been running without a pause, in seconds.
     pub unpaused_seconds: u32,
+    /// What the player has done with the habitats of a store that carries them from
+    /// player to player. `None` when the game runs without such a store.
+    pub store: Option<Trade>,
+}
+
+/// What a player has done with habitats that travel through a store.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Trade {
+    /// A habitat of the player is with the players of the store.
+    pub shared: bool,
+    /// A habitat somebody else built is mastered.
+    pub foreign_mastered: bool,
 }
 
 /// Every achievement of the player's own that `player` has earned. `unlocked` is what
@@ -256,6 +270,8 @@ pub fn earned_by_player(
         (AchievementId::Cosmopolitan, player.mastered.is_complete()),
         (AchievementId::Ontogeny, player.opened),
         (AchievementId::Extremophile, player.mastered.has_any_of(Level::Deadly)),
+        (AchievementId::Panspermia, player.store.is_some_and(|trade| trade.shared)),
+        (AchievementId::InvasiveSpecies, player.store.is_some_and(|trade| trade.foreign_mastered)),
     ]
     .into_iter()
     .chain(
@@ -268,6 +284,8 @@ pub fn earned_by_player(
     let complete = AchievementId::ALL
         .into_iter()
         .filter(|id| *id != AchievementId::TreeOfLife)
+        // Without a store its achievements do not exist: nobody is asked for them.
+        .filter(|id| player.store.is_some() || !id.needs_store())
         .all(|id| unlocked.contains(&id) || earned.contains(&id));
     if complete {
         earned.insert(AchievementId::TreeOfLife);
@@ -519,6 +537,36 @@ mod tests {
         assert!(!has(almost, AchievementId::LongTermExperiment), "a second short of an hour");
         let patient = Player { unpaused_seconds: LONG_TERM_SECONDS, ..nobody };
         assert!(has(patient, AchievementId::LongTermExperiment), "one hour");
+    }
+
+    #[test]
+    fn what_needs_a_store_exists_only_with_one() {
+        let none = BTreeSet::new();
+        let trade = Trade::default();
+        let of = |done| Player { store: Some(done), ..Player::default() };
+        assert!(earned_by_player(&Player::default(), &none).is_empty(), "no store: neither exists");
+        let sharer = of(Trade { shared: true, ..trade });
+        assert_eq!(
+            earned_by_player(&sharer, &none),
+            BTreeSet::from([AchievementId::Panspermia]),
+            "a habitat with the players of the store"
+        );
+        let guest = of(Trade { foreign_mastered: true, ..trade });
+        assert_eq!(
+            earned_by_player(&guest, &none),
+            BTreeSet::from([AchievementId::InvasiveSpecies]),
+            "a habitat of somebody else, mastered"
+        );
+        // The tree asks for them where they exist, and nowhere else.
+        let rest: BTreeSet<AchievementId> = AchievementId::ALL
+            .into_iter()
+            .filter(|id| !id.needs_store() && *id != AchievementId::TreeOfLife)
+            .collect();
+        let tree = AchievementId::TreeOfLife;
+        assert!(earned_by_player(&Player::default(), &rest).contains(&tree), "without a store");
+        assert!(!earned_by_player(&of(trade), &rest).contains(&tree), "two are missing there");
+        let both = of(Trade { shared: true, foreign_mastered: true });
+        assert!(earned_by_player(&both, &rest).contains(&tree), "all");
     }
 
     #[test]

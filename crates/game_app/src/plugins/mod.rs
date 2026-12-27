@@ -21,6 +21,7 @@ pub(crate) mod hud;
 pub(crate) mod icon;
 pub(crate) mod icons;
 pub(crate) mod keep;
+mod market;
 pub(crate) mod menu;
 pub(crate) mod music;
 pub(crate) mod opening;
@@ -94,7 +95,7 @@ pub(crate) fn plugin(app: &mut App) {
                     playback::fast_forward,
                 )
                     .chain(),
-                (effects::dropped, effects::perform).chain(),
+                (effects::dropped, effects::perform, market::trade).chain(),
                 (awards::clock, awards::record).chain(),
                 toast::show,
                 toast::badge,

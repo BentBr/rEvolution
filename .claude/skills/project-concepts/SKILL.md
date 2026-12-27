@@ -63,7 +63,7 @@ Full glossary with reasons: `docs/concept/02-glossary.md`.
 | `domain_i18n` | every text, in ten languages | `crate-domain-i18n` |
 | `domain_experiment` | settings, the generation loop | `crate-domain-experiment` |
 | `infra_persistence` | versioned saves, habitats, settings | `crate-infra-persistence` |
-| `infra_store` | the store the game is sold in (today: none) | `crate-infra-store` |
+| `infra_store` | the store the game is sold in: none, or Steam (feature `steam`) | `crate-infra-store` |
 | `game_app` | Bevy window, menus, HUD, creator, CLI, headless | `crate-game-app` |
 | `arch_tests` | repository rules as tests | `crate-arch-tests` |
 
@@ -75,7 +75,7 @@ A genuinely new function of the game gets a **new crate** (plus its rule in
 Built: genome, mutation, twelve built-in habitats in seven levels, impediments, tar pits, a
 habitat creator, menus in ten languages, setup screen, named versioned saves,
 fast-forward on a worker thread (key 6 to the next total adaptation, key 7 a number of
-generations), Evoly inspector, census, the survival chart, settings, 38 achievements shown in
+generations), Evoly inspector, census, the survival chart, settings, 38 achievements (40 at a store) shown in
 the window (some belong to the player, not to one experiment), the app icon.
 Foundation (roadmap M0): movement, cull, fair-share reproduction
 with heirs, recolonisation, chronicle, window with speeds 1x-100x, headless

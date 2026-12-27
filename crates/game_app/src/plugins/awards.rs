@@ -8,7 +8,7 @@
 
 use bevy::prelude::*;
 use chrono::{Datelike, Local as Clock, Timelike};
-use domain_achievements::{LONG_TERM_SECONDS, Player};
+use domain_achievements::{LONG_TERM_SECONDS, Player, Trade};
 use domain_i18n::DateTime;
 use infra_store::Storefront;
 
@@ -16,8 +16,9 @@ use super::effects::Store;
 use super::playback::Forward;
 use super::toast::Toasts;
 use crate::lab::{Lab, Playback};
-use crate::session::{Watch, earned_now, note_own, note_progress, told, unlock};
+use crate::session::{Watch, earned_now, note_own, note_progress, unlock};
 use crate::shell::{Screen, Shell};
+use crate::trade::told;
 
 /// The local date and time right now, for the record of when something was unlocked.
 /// `None` only for a clock outside the years 0 to 65535.
@@ -84,7 +85,7 @@ pub(crate) fn clock(
 }
 
 /// What decides whether there is anything new to check.
-type Checked = (Option<(u32, u32)>, usize, bool);
+type Checked = (Option<(u32, u32)>, (usize, Option<Trade>), bool);
 
 /// The store the game was started from, if any: it is told what the player achieves.
 #[derive(Debug, Resource)]
@@ -109,7 +110,7 @@ pub(crate) fn record(
 ) {
     let generation = lab.as_deref().map(|lab| (lab.id(), lab.experiment().upcoming_generation()));
     let hour = unpaused.seconds() >= LONG_TERM_SECONDS;
-    let key = (generation, shell.customs.len(), hour);
+    let key = (generation, (shell.customs.len(), shell.trade()), hour);
     if *checked == Some(key) {
         return;
     }
@@ -132,6 +133,7 @@ pub(crate) fn record(
         unpaused_seconds: unpaused.seconds(),
         mastered,
         opened,
+        store: shell.trade(),
     };
     let mut known = shell.achievements.clone();
     let earned = earned_now(progress.as_ref(), &player, &known);

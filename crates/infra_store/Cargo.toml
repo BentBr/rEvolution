@@ -9,4 +9,10 @@ description = "rEvolution and the store it is sold in: what the game tells a sto
 [lints]
 workspace = true
 
+[features]
+# The game as Steam sells it: achievements and the Workshop. Without it the crate has
+# no dependency at all and the store is always "none".
+steam = ["dep:steamworks"]
+
 [dependencies]
+steamworks = { workspace = true, optional = true }

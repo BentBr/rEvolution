@@ -56,6 +56,9 @@ pub struct SavedHabitat {
     /// Made by somebody else and taken in from a file ([`Library::import_habitat`]).
     #[serde(default)]
     pub imported: bool,
+    /// What the store calls it, once the player has shared it there.
+    #[serde(default)]
+    pub item: Option<u64>,
 }
 
 /// A file name for `name`: lower-case letters and digits, everything else a dash.

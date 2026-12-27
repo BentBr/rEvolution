@@ -61,11 +61,15 @@ pub enum AchievementId {
     Ontogeny,
     /// A habitat of the hardest level, Deadly, is mastered.
     Extremophile,
+    /// The player has shared a habitat with the players of the store. Only with a store.
+    Panspermia,
+    /// A habitat somebody else built is mastered. Only with a store.
+    InvasiveSpecies,
 }
 
 impl AchievementId {
     /// Every achievement, in the order the game shows them.
-    pub const ALL: [Self; 38] = [
+    pub const ALL: [Self; 40] = [
         Self::Abiogenesis,
         Self::FirstRefuge,
         Self::MassExtinction,
@@ -103,6 +107,8 @@ impl AchievementId {
         Self::Extremophile,
         Self::Cosmopolitan,
         Self::Ontogeny,
+        Self::Panspermia,
+        Self::InvasiveSpecies,
         Self::TreeOfLife,
     ];
 
@@ -150,6 +156,8 @@ impl AchievementId {
             Self::Extremophile => "EXTREMOPHILE",
             Self::Cosmopolitan => "COSMOPOLITAN",
             Self::Ontogeny => "ONTOGENY",
+            Self::Panspermia => "PANSPERMIA",
+            Self::InvasiveSpecies => "INVASIVE_SPECIES",
             Self::TreeOfLife => "TREE_OF_LIFE",
         }
     }
@@ -184,6 +192,8 @@ impl AchievementId {
             Self::Cosmopolitan => "Cosmopolitan",
             Self::Ontogeny => "Ontogeny",
             Self::Extremophile => "Extremophile",
+            Self::Panspermia => "Panspermia",
+            Self::InvasiveSpecies => "Invasive Species",
         }
     }
 
@@ -202,7 +212,17 @@ impl AchievementId {
                 | Self::Cosmopolitan
                 | Self::Ontogeny
                 | Self::Extremophile
+                | Self::Panspermia
+                | Self::InvasiveSpecies
         )
+    }
+
+    /// Whether this one exists only where the game runs in a store that carries
+    /// habitats from player to player. Without one it is not shown, not counted and
+    /// not asked for.
+    #[must_use]
+    pub const fn needs_store(self) -> bool {
+        matches!(self, Self::Panspermia | Self::InvasiveSpecies)
     }
 }
 
@@ -254,6 +274,8 @@ mod tests {
             "EXTREMOPHILE",
             "COSMOPOLITAN",
             "ONTOGENY",
+            "PANSPERMIA",
+            "INVASIVE_SPECIES",
             "TREE_OF_LIFE",
         ];
         let names: Vec<&str> =

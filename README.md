@@ -136,7 +136,7 @@ crates/
   domain_ancestry  domain_opening
   domain_i18n                                                    texts, ten languages   
   infra_persistence                                              saves, habitats, settings
-  infra_store                                                    the store (Steam), today none
+  infra_store                                                    the store: none, or Steam (feature steam)
   game_app                                                       Bevy window, menus, HUD, CLI
   arch_tests                                                     repository rules as tests
 docs/concept/                                                    the design

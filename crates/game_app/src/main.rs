@@ -20,6 +20,7 @@ mod sidebar;
 mod soundtrack;
 mod table;
 mod texts;
+mod trade;
 mod turning;
 mod worker;
 
@@ -39,7 +40,7 @@ use crate::plugins::awards::Shop;
 use crate::plugins::effects::Store;
 use crate::plugins::menu::Pending;
 use crate::plugins::pointer::Pointer;
-use crate::shell::{Asked, Screen, Shell, UiAction};
+use crate::shell::{Asked, Carrier, Screen, Shell, UiAction};
 
 /// Where files go when the platform offers no data folder.
 const FALLBACK_DATA_DIR: &str = "savegame";
@@ -86,7 +87,7 @@ fn run_window(options: &Options) {
     // Files of another version cannot be read: they go, before anything is listed.
     // If that fails they simply stay unlisted.
     drop(library.discard_outdated());
-    let (shell, pending) = opening(options, &library, language::of_the_system());
+    let (mut shell, pending) = opening(options, &library, language::of_the_system());
     let (width, height) = shell.settings.resolution;
     let window = Window {
         title: "rEvolution".to_owned(),
@@ -97,13 +98,18 @@ fn run_window(options: &Options) {
     };
     // Pictures, fonts and music are compiled into the binary: the game is one file.
     let assets = EmbeddedAssetPlugin { mode: PluginMode::ReplaceDefault };
+    // Steam, in a build for Steam that was started from it; otherwise no store.
+    let shop = infra_store::connect();
+    if shop.shares_habitats() {
+        shell.carrier = Carrier::Store;
+    }
     App::new()
         .add_plugins(assets)
         .add_plugins(DefaultPlugins.set(WindowPlugin { primary_window: Some(window), ..default() }))
         .insert_resource(shell)
         .insert_resource(pending)
         .insert_resource(Store(library))
-        .insert_resource(Shop(infra_store::connect()))
+        .insert_resource(Shop(shop))
         .init_resource::<Pointer>()
         .init_resource::<Playback>()
         .add_plugins((plugins::plugin, plugins::screenshot::plugin(options.screenshot.clone())))

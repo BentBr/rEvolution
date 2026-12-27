@@ -45,6 +45,8 @@ pub(crate) const fn texts(id: AchievementId) -> (Msg, Msg) {
         AchievementId::Cosmopolitan => (Msg::CosmopolitanTitle, Msg::CosmopolitanText),
         AchievementId::Ontogeny => (Msg::OntogenyTitle, Msg::OntogenyText),
         AchievementId::Extremophile => (Msg::ExtremophileTitle, Msg::ExtremophileText),
+        AchievementId::Panspermia => (Msg::PanspermiaTitle, Msg::PanspermiaText),
+        AchievementId::InvasiveSpecies => (Msg::InvasiveSpeciesTitle, Msg::InvasiveSpeciesText),
     }
 }
 
@@ -55,10 +57,21 @@ pub(crate) fn grouped() -> (Vec<AchievementId>, Vec<AchievementId>) {
 }
 
 impl Shell {
+    /// Whether this achievement exists in this start of the game: some need a store.
+    pub(crate) const fn lists(&self, id: AchievementId) -> bool {
+        self.at_a_store() || !id.needs_store()
+    }
+
+    /// How many achievements are unlocked, of how many there are in this start.
+    pub(crate) fn achieved(&self) -> (usize, usize) {
+        let part = self.achievements.keys().filter(|id| self.lists(**id)).count();
+        (part, AchievementId::ALL.into_iter().filter(|id| self.lists(*id)).count())
+    }
+
     /// One card per achievement, in a fixed order: unlocked ones with their badge, what
     /// they took and when; the rest by name only, behind a padlock.
     pub(super) fn achievement_rows(&self) -> Vec<Row> {
-        let (part, whole) = (self.achievements.len(), AchievementId::ALL.len());
+        let (part, whole) = self.achieved();
         let mut rows = vec![
             Row::Title(self.label(Msg::Achievements)),
             Row::Progress { part, whole },
@@ -71,7 +84,8 @@ impl Shell {
             [(Msg::AchievementsHabitats, habitats), (Msg::AchievementsMilestones, milestones)]
         {
             rows.push(Row::Group(self.label(heading)));
-            rows.extend(group.into_iter().map(|id| self.achievement_card(id)));
+            let listed = group.into_iter().filter(|id| self.lists(*id));
+            rows.extend(listed.map(|id| self.achievement_card(id)));
         }
         if !self.achievements.is_empty() {
             rows.push(
@@ -126,6 +140,7 @@ mod tests {
     use domain_i18n::Locale;
 
     use super::*;
+    use crate::shell::Carrier;
 
     fn shell(unlocked: &[AchievementId]) -> Shell {
         let mut shell = Shell::unlocked(Locale::En, &ExperimentConfig::default());
@@ -163,7 +178,8 @@ mod tests {
         assert_eq!(lines.first().map(String::as_str), Some("0 of 38 unlocked"), "the count");
         assert_eq!(lines.len(), 39, "the count and one line per achievement");
         let (habitats, milestones) = grouped();
-        assert_eq!((habitats.len(), milestones.len()), (12, 26), "twelve habitats, the rest");
+        assert_eq!((habitats.len(), milestones.len()), (12, 28), "twelve habitats, the rest");
+        let milestones = milestones.into_iter().filter(|id| !id.needs_store());
         for (line, id) in lines.iter().skip(1).zip(habitats.into_iter().chain(milestones)) {
             let (title, condition) = texts(id);
             assert_eq!(
@@ -181,6 +197,29 @@ mod tests {
             shell(&[]).panel().rows.contains(&Row::Progress { part: 0, whole: 38 }),
             "the bar is empty"
         );
+    }
+
+    #[test]
+    fn what_needs_a_store_is_listed_and_counted_only_at_one() {
+        let store_only = [AchievementId::Panspermia, AchievementId::InvasiveSpecies];
+        // Unlocked at a store, then started without it: they are not there.
+        let mut shown = shell(&[AchievementId::Abiogenesis, AchievementId::Panspermia]);
+        assert_eq!(shown.achieved(), (1, 38), "neither listed nor counted");
+        let alone = lines(&shown);
+        assert_eq!(alone.first().map(String::as_str), Some("1 of 38 unlocked"), "the count");
+        assert!(!alone.iter().any(|line| line.starts_with("Panspermia")), "not on the page");
+        for id in store_only {
+            assert!(!shown.lists(id), "{id:?} does not exist without a store");
+        }
+
+        shown.carrier = Carrier::Store;
+        assert_eq!(shown.achieved(), (2, 40), "at a store both exist");
+        let at_store = lines(&shown);
+        assert_eq!(at_store.first().map(String::as_str), Some("2 of 40 unlocked"), "the count");
+        let shared = "Panspermia - Share a habitat in the Steam Workshop".to_owned();
+        assert!(at_store.contains(&shared), "unlocked, with what it took: {at_store:?}");
+        let other = "Invasive Species - Not unlocked yet".to_owned();
+        assert!(at_store.contains(&other), "and the other by name");
     }
 
     #[test]

@@ -1,6 +1,7 @@
 //! The habitats an experiment can run in, as cards: the picker of the setup and the
 //! list of the creator.
 
+use domain_achievements::Trade;
 use domain_experiment::HabitatChoice;
 use domain_habitat::{Habitat, HabitatId, Level};
 use domain_i18n::Msg;
@@ -25,6 +26,16 @@ const fn preset_take(id: HabitatId) -> Msg {
         HabitatId::TheCatacombs => Msg::HabitatTheCatacombsTake,
         HabitatId::TheMinotaur => Msg::HabitatTheMinotaurTake,
     }
+}
+
+/// How habitats get from one player to another.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Carrier {
+    /// As files the players hand each other: put out into a folder, dropped on the
+    /// window.
+    Files,
+    /// Through the store the game was started from, by themselves.
+    Store,
 }
 
 impl Shell {
@@ -216,10 +227,26 @@ impl Shell {
         Card { lines, action, standing: Some((Some(level), access)), ..card }
     }
 
+    /// Whether the store the game was started from carries the habitats.
+    pub(crate) const fn at_a_store(&self) -> bool {
+        matches!(self.carrier, Carrier::Store)
+    }
+
     /// Whether a habitat file dropped on the window is taken in right now: where the
     /// player's habitats are at home, and nothing else is going on.
+    /// With a store that carries habitats, no file is taken: they come by themselves.
     pub(crate) const fn takes_files(&self) -> bool {
-        matches!(self.screen, Screen::Creator | Screen::HabitatList)
+        !self.at_a_store() && matches!(self.screen, Screen::Creator | Screen::HabitatList)
+    }
+
+    /// What the player has done with the habitats of the store, if there is one that
+    /// carries them: shared one of their own, mastered one of somebody else.
+    pub(crate) fn trade(&self) -> Option<Trade> {
+        let own = |saved: &infra_persistence::SavedHabitat| !saved.imported;
+        self.at_a_store().then(|| Trade {
+            shared: self.customs.iter().any(|saved| own(saved) && saved.item.is_some()),
+            foreign_mastered: self.customs.iter().any(|saved| !own(saved) && saved.mastered),
+        })
     }
 
     /// How many habitats the player built: one taken in from somebody else's file is
@@ -232,7 +259,11 @@ impl Shell {
     pub(super) fn habitat_list(&self) -> Vec<Row> {
         let mut rows = vec![
             Row::Title(self.label(Msg::CreatorLoad)),
-            Row::Text(self.label(Msg::HabitatDropHint)),
+            Row::Text(self.label(if self.at_a_store() {
+                Msg::HabitatWorkshopHint
+            } else {
+                Msg::HabitatDropHint
+            })),
         ];
         let cards = self.habitat_cards(None, UiAction::LoadHabitat);
         rows.extend(cards.into_iter().enumerate().map(|(index, row)| match row {
@@ -340,6 +371,7 @@ mod tests {
                 habitat: HabitatId::TheMire.build(),
                 mastered: false,
                 imported: false,
+                item: None,
             })
             .collect();
         let built_in = HabitatId::ALL.len();
@@ -492,6 +524,41 @@ mod tests {
     }
 
     #[test]
+    fn at_a_store_habitats_travel_through_it_and_not_as_files() {
+        let saved = |imported, mastered, item| infra_persistence::SavedHabitat {
+            format: 1,
+            name: "Bog".to_owned(),
+            description: String::new(),
+            habitat: HabitatId::TheMire.build(),
+            mastered,
+            imported,
+            item,
+        };
+        let mut shell = Shell::unlocked(Locale::En, &ExperimentConfig::default());
+        shell.creator.name = Some("My Bog".to_owned());
+        shell.customs = vec![saved(false, true, Some(7)), saved(true, true, None)];
+        assert_eq!(shell.trade(), None, "without a store nothing of this counts");
+
+        shell.carrier = Carrier::Store;
+        shell.screen = Screen::Creator;
+        let rows = shell.panel().rows;
+        let publish = Row::Button("Share in the Workshop".to_owned(), UiAction::ShareHabitat);
+        assert!(rows.contains(&publish), "the creator shares through the store: {rows:?}");
+        assert!(!shell.takes_files(), "and no dropped file is looked at");
+        shell.screen = Screen::HabitatList;
+        assert!(!shell.takes_files(), "in the list of habitats neither");
+        let hint = "Habitats you subscribe to in the Steam Workshop appear here by themselves.";
+        assert!(shell.panel().rows.contains(&Row::Text(hint.to_owned())), "which says how");
+
+        let both = Trade { shared: true, foreign_mastered: true };
+        assert_eq!(shell.trade(), Some(both), "one shared, one of somebody else mastered");
+        // A habitat of somebody else is not shared by the player, whatever its file says;
+        // one of the player's own is not foreign, however well it is mastered.
+        shell.customs = vec![saved(true, false, Some(7)), saved(false, true, None)];
+        assert_eq!(shell.trade(), Some(Trade::default()), "neither counts for the other");
+    }
+
+    #[test]
     fn a_habitat_from_somebody_else_says_so_unless_its_maker_wrote_something() {
         let saved = |name: &str, description: &str, imported| infra_persistence::SavedHabitat {
             format: 1,
@@ -500,6 +567,7 @@ mod tests {
             habitat: HabitatId::TheMire.build(),
             mastered: false,
             imported,
+            item: None,
         };
         let mut shell = Shell::unlocked(Locale::En, &ExperimentConfig::default());
         shell.customs = vec![

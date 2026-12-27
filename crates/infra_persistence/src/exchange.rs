@@ -259,6 +259,7 @@ mod tests {
             habitat: HabitatId::TheWall.build(),
             mastered: false,
             imported: false,
+            item: None,
         };
         assert_eq!(free_name("Bog", &[]), "Bog", "free as it is");
         assert_eq!(free_name("Bog", &[saved("bog!")]), "Bog 2", "the file name counts");

@@ -20,6 +20,7 @@ time; afterwards each file stands alone.
 | 13 | [Predation plan](13-predation-plan.md) | What was planned for killing, strength and cooperation, what is built, what is not? |
 | 14 | [Crowding plan](14-crowding-plan.md) | What if every Evoly takes up space? |
 | 15 | [From simulator to game](15-the-game.md) | How does it open up bit by bit, how does a population travel on, which habitats build on each other? |
+| 16 | [Steam](16-steam.md) | What does the game do with Steam, what is built, and what is to do once it is there? |
 
 ## Status markers
 

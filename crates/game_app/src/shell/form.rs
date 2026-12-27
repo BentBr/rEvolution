@@ -316,6 +316,7 @@ mod tests {
             habitat: HabitatId::TheMire.build(),
             mastered: false,
             imported: false,
+            item: None,
         }
     }
 

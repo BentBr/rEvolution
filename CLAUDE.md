@@ -14,6 +14,7 @@ cargo run -p game_app --release -- --headless 1000   # no window: fast-forward, 
 cargo run -p game_app -- --start lab --screenshot /tmp/shot.png  # render ~5 s, save a PNG, exit
 cargo run -p game_app -- --unlocked --start picker               # everything open, whatever was reached
 cargo run -p game_app -- --achievement-table                     # the achievements as a store lists them
+cargo build --release -p game_app --features steam               # the build for Steam (crate-infra-store skill)
 cargo test -p <crate>                                # one crate
 ./scripts/gate.sh                                    # the full gate (rdt gate)
 ./scripts/gate.sh quick                              # fmt + clippy only (rdt lint)
@@ -63,7 +64,7 @@ cargo test -p <crate>                                # one crate
 | `domain_i18n` | every text of the window, in ten languages (pure) |
 | `domain_experiment` | settings and the generation loop (pure) |
 | `infra_persistence` | versioned saves, custom habitats (also to and from others), settings (I/O, no engine) |
-| `infra_store` | the store the game is sold in, as the game sees it: today none (I/O, no engine) |
+| `infra_store` | the store the game is sold in, as the game sees it: none, or Steam with the feature `steam` (I/O, no engine) |
 | `game_app` | Bevy: window, menus, playback, HUD, habitat creator, CLI, headless |
 | `arch_tests` | repository rules as tests |
 

@@ -12,7 +12,10 @@ in `crates/domain_achievements/src/lib.rs`, `AchievementId` with its titles in
 `crates/domain_achievements/src/id.rs` (re-exported from the crate root). Full list, built and planned:
 `docs/concept/09-achievements.md`.
 
-38 achievements of two kinds (`AchievementId::is_of_the_player` tells them apart):
+40 achievements, two of them only at a store that carries habitats
+(`AchievementId::needs_store`: *Panspermia*, *Invasive Species*; `Player.store` is `None`
+without one, and then they are not earned and the *Tree of Life* does not ask for them),
+of two kinds (`AchievementId::is_of_the_player` tells them apart):
 
 - **Of an experiment**: `earned(&Chronicle) -> BTreeSet<AchievementId>` returns everything the
   chronicle has earned. `Progress` is the same, kept up to date: `Progress::of(chronicle)`,

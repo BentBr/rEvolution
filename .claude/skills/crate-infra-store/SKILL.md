@@ -1,44 +1,62 @@
 ---
 name: crate-infra-store
-description: Use when touching crates/infra_store or anything about the store the game is sold in - Steam, Steam achievements, the Workshop, the Storefront trait, the achievement table for the store, store-only features behind a build feature. Symptoms - "tell Steam about an achievement", adding the Steam SDK, an achievement that exists only with a store, publishing or downloading habitats.
+description: Use when touching crates/infra_store or anything about the store the game is sold in - Steam, Steam achievements, the Workshop, the Storefront trait, the steam feature, the achievement table for the store, store-only achievements. Symptoms - "tell Steam about an achievement", publishing or downloading habitats, libsteam_api not found, steam_appid.txt, an achievement that exists only with a store.
 paths:
   - "crates/infra_store/**"
 ---
 
 # crate-infra-store (`infra_store`)
 
-The store the game is sold in, as the game sees it. No dependency, inside the workspace or
-outside: the game tells the store names, the store knows nothing of the game.
+The design, the state and the steps at Steam: `docs/concept/16-steam.md`. Keep it current.
+
+The store the game is sold in, as the game sees it. It depends on no crate of the
+workspace: the game tells the store names and folders, the store knows nothing of the game.
 
 | File | Responsibility |
 |---|---|
-| `crates/infra_store/src/lib.rs` | `Storefront` (what the game tells a store: `unlock(name)`), `Offline` (no store: nothing happens), `connect()` (the store of this build - today always `Offline`). |
+| `crates/infra_store/src/lib.rs` | `Storefront` (`unlock`, `shares_habitats`, `publish(Offer)`, `news() -> Vec<News>`, `arrivals() -> Vec<Arrival>`), `Offline` (no store: nothing happens), `connect()`. |
+| `crates/infra_store/src/steam.rs` | Only with the feature `steam`: `Steam` over the `steamworks` crate. Answers of Steam land in an inbox that `news` empties after `run_callbacks`. |
+
+## Building for Steam
+
+```bash
+cargo build --release -p game_app --features steam
+```
+
+- The executable then needs Valve's library **beside it**: `libsteam_api.dylib` (macOS),
+  `steam_api64.dll` (Windows), `libsteam_api.so` (Linux). The build puts it under
+  `target/<profile>/build/steamworks-sys/<hash>/out/`; packaging has to copy it.
+- `connect()` gives `Steam` only when Steam runs and knows the game: started from Steam, or
+  with a `steam_appid.txt` (one line, the app id; never committed) in the working folder.
+  Otherwise it gives `Offline` and the build behaves like the one without the feature.
+- The gate's clippy runs with `--all-features`, so the Steam code is always linted; the
+  tests run without the feature.
 
 ## How the game uses it
 
 - `game_app` holds the store as the resource `Shop` (`crates/game_app/src/plugins/awards.rs`).
   `awards::greet` tells it every unlocked achievement at each start, `awards::record` each
-  new one; both go through `session::told`, which names an achievement by
-  `AchievementId::api_name()`.
-- `AchievementId::api_name` (`crates/domain_achievements/src/id.rs`) is what a store keeps
-  for a player. A test pins all of them: a new achievement gets a new name, an existing
-  name never changes.
+  new one (`told` in `crates/game_app/src/trade.rs`), by `AchievementId::api_name()` (pinned by a test: never change one).
+- `shares_habitats()` switches the game to `Carrier::Store`: the creator shares through the
+  Workshop, subscribed habitats come in by themselves (`crates/game_app/src/plugins/market.rs`),
+  dropped files are ignored, and the two store-only achievements exist.
 - `cargo run -p game_app -- --achievement-table` prints every achievement as a store lists
-  it (JSON: `api_name`, `hidden`, `icon`, `icon_locked`, and name and description under
-  Steam's name of each language) - `crates/game_app/src/table.rs`.
+  it (`crates/game_app/src/table.rs`).
 
 ## Invariants
 
-- **The game runs without a store.** Nothing waits for a store's answer, and telling it the
-  same achievement twice changes nothing.
-- **A store is an extra, behind a build feature of this crate.** Without the feature the
-  game has no store-only achievements and no Workshop.
-- **What comes from a store is a file from anywhere.** A downloaded habitat enters through
-  `Library::import_habitat` (see the `crate-infra-persistence` skill), never around it.
+- **The game runs without a store.** Nothing waits for an answer; `news` and `arrivals`
+  are polled.
+- **Hearing an achievement twice changes nothing** (`Steam::unlock` sets only what is not set).
+- **What comes from a store is a file from anywhere.** An arrival enters through
+  `Library::import_delivery` and so through `import_habitat` (`crate-infra-persistence`).
+- **No secret here.** An app id is public; a publisher key or a login never belongs in the
+  repository.
 
-## Not built yet
+## Not verified, not built
 
-Steam itself: the SDK, a `Steam` implementation of `Storefront` behind a feature, the
-Workshop (publish what `Library::share_habitat` writes, import what was subscribed) and the
-store-only achievements (*Panspermia*). Verify the SDK crate against its current source
-before writing against it; add it with the `credits` skill.
+Nothing of `steam.rs` has run against Steam yet: it compiles against `steamworks` 0.13.1 and
+falls back cleanly without Steam, no more. Check on the first run: achievements arrive, an
+item is created and updated, a subscribed item is found installed. Not built: saved
+experiments in the Workshop, removing an item, a habitat whose Workshop item was deleted at
+Steam (its update is refused; the number stays in the file).

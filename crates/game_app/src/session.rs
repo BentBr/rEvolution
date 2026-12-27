@@ -14,7 +14,6 @@ use domain_opening::PATIENCE;
 use infra_persistence::{
     Career, Imported, Library, Palette, SaveGame, SavedHabitat, Unlocked, fingerprint, load,
 };
-use infra_store::Storefront;
 
 use crate::lab::Lab;
 use crate::shell::{Fault, Notice};
@@ -237,17 +236,6 @@ pub(crate) fn unlock(
     fresh
 }
 
-/// Tells the store the game runs in that the player has these achievements, each by
-/// the name the store knows it by.
-pub(crate) fn told(
-    store: &mut dyn Storefront,
-    achievements: impl IntoIterator<Item = AchievementId>,
-) {
-    for achievement in achievements {
-        store.unlock(achievement.api_name());
-    }
-}
-
 /// Spreads a moment over all the bits of a number (the finishing steps of splitmix64),
 /// so that two moments close together give seeds that have nothing in common.
 pub(crate) fn stirred(seconds: u64, nanos: u32) -> u64 {
@@ -362,22 +350,6 @@ mod tests {
             matches!(save_habitat(&library, "x", "", &habitat), Notice::SaveFailed(_)),
             "habitat failure is shown"
         );
-    }
-
-    #[test]
-    fn the_store_hears_every_achievement_by_its_fixed_name() {
-        #[derive(Debug, Default)]
-        struct Heard(Vec<String>);
-        impl Storefront for Heard {
-            fn unlock(&mut self, achievement: &str) {
-                self.0.push(achievement.to_owned());
-            }
-        }
-        let mut store = Heard::default();
-        told(&mut store, []);
-        assert!(store.0.is_empty(), "nothing unlocked, nothing said");
-        told(&mut store, [AchievementId::Abiogenesis, AchievementId::Mastered(HabitatId::TheWall)]);
-        assert_eq!(store.0, ["ABIOGENESIS", "MASTERED_THE_WALL"], "each by its name, in order");
     }
 
     #[test]

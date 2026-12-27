@@ -9,6 +9,7 @@ use bevy::prelude::*;
 use bevy::window::FileDragAndDrop;
 use infra_persistence::{Library, Settings};
 
+use super::awards::Shop;
 use super::menu::Pending;
 use super::stage::palette;
 use crate::lab::{Lab, Playback};
@@ -17,6 +18,7 @@ use crate::session::{
     share_habitat, stirred,
 };
 use crate::shell::{Effect, Fault, Notice, Screen, Shell};
+use crate::trade::offer_habitat;
 
 /// The folder saves, habitats and settings live in.
 #[derive(Debug, Resource)]
@@ -52,7 +54,7 @@ pub(crate) fn perform(
     mut commands: Commands,
     mut pending: ResMut<Pending>,
     mut shell: ResMut<Shell>,
-    store: Res<Store>,
+    (store, mut shop): (Res<Store>, ResMut<Shop>),
     mut lab: Option<ResMut<Lab>>,
     mut exit: MessageWriter<AppExit>,
     mut labs_started: Local<u32>,
@@ -114,6 +116,9 @@ pub(crate) fn perform(
                 shell.notice = Some(save_habitat(&store.0, &name, &description, &habitat));
                 // Read again at once: a habitat of one's own is an achievement.
                 shell.customs = store.0.habitats().unwrap_or_default();
+            }
+            Effect::ShareHabitat(name) if shell.at_a_store() => {
+                shell.notice = Some(offer_habitat(&store.0, shop.0.as_mut(), &name, &palette()));
             }
             Effect::ShareHabitat(name) => share(&mut shell, &store.0, &name),
             Effect::SaveSettings => {

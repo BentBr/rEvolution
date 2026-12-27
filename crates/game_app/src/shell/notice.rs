@@ -24,6 +24,14 @@ pub(crate) enum Notice {
     HabitatImported(String),
     /// The habitat of a file is one the player has already, under this name.
     HabitatKnown(String),
+    /// The habitat of this name is on its way to the store.
+    HabitatPublishing(String),
+    /// It is there.
+    HabitatPublished(String),
+    /// It is there, but others see it only once the player has accepted the terms.
+    HabitatTermsOpen(String),
+    /// The store did not take it.
+    HabitatRefused(String),
     Flaw(HabitatFlaw),
     /// Fast-forward stopped: every Evoly survived this generation.
     AllSurvived(u32),
@@ -73,12 +81,16 @@ impl Notice {
             | Self::OutOfRange(..)
             | Self::SeedInvalid
             | Self::CodeInvalid
+            | Self::HabitatRefused(_)
             | Self::CodeHabitat(_) => true,
             Self::Saved(..)
             | Self::HabitatSaved(_)
             | Self::HabitatShared(_)
             | Self::HabitatImported(_)
             | Self::HabitatKnown(_)
+            | Self::HabitatPublishing(_)
+            | Self::HabitatPublished(_)
+            | Self::HabitatTermsOpen(_)
             | Self::AllSurvived(_)
             | Self::FastDone(_)
             | Self::AchievementsReset
@@ -97,6 +109,10 @@ impl Notice {
             Self::HabitatShared(name) => Msg::HabitatShared.with(locale, &[name]),
             Self::HabitatImported(name) => Msg::HabitatImported.with(locale, &[name]),
             Self::HabitatKnown(name) => Msg::HabitatKnown.with(locale, &[name]),
+            Self::HabitatPublishing(name) => Msg::HabitatPublishing.with(locale, &[name]),
+            Self::HabitatPublished(name) => Msg::HabitatPublished.with(locale, &[name]),
+            Self::HabitatTermsOpen(name) => Msg::HabitatTermsOpen.with(locale, &[name]),
+            Self::HabitatRefused(name) => Msg::HabitatRefused.with(locale, &[name]),
             Self::Flaw(flaw) => flaw_text(*flaw).text(locale).to_owned(),
             Self::AllSurvived(generation) => {
                 Msg::FastReached.with(locale, &[&generation.to_string()])

@@ -37,3 +37,6 @@ desktop.ini
 !.claude/agents/
 !.claude/settings.json
 .superpowers/
+
+# The app id for a start beside Steam during development
+steam_appid.txt
