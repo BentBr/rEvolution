@@ -1,7 +1,7 @@
 //! The real repository respects its own rules.
 
 use arch_tests::rules::RULES;
-use arch_tests::{deps, purity, refs, workspace_root};
+use arch_tests::{deps, purity, refs, texts, workspace_root};
 
 #[test]
 fn workspace_respects_the_dependency_matrix() {
@@ -35,4 +35,16 @@ fn docs_quote_only_existing_paths() {
 fn the_pure_crates_touch_nothing_outside_and_no_platform_math() {
     let breaches = purity::breaches(&workspace_root());
     assert!(breaches.is_empty(), "purity of the domain crates broken:\n{}", breaches.join("\n"));
+}
+
+#[test]
+fn the_window_shows_no_text_that_is_not_translated() {
+    let sources = texts::window_sources(&workspace_root());
+    assert!(sources.len() > 50, "expected the sources of game_app, found {}", sources.len());
+    let untranslated = texts::untranslated(&workspace_root());
+    assert!(
+        untranslated.is_empty(),
+        "texts of the window outside domain_i18n:\n{}",
+        untranslated.join("\n")
+    );
 }

@@ -30,6 +30,9 @@ builds, change files, or write report files.
 - **Save compatibility:** a field added, removed, moved or retyped in any type a save holds
   (the whole `Experiment`) raises `SAVE_FORMAT` in the same commit, marked breaking; no
   reordered, renamed or removed `AchievementId` or `HabitatId` variant (append only).
+- **Texts:** nothing the player reads is a literal in `game_app` or the wording of an
+  error (`to_string()`, `{error}`, `{:?}`); a new `Msg` has its entry in all ten languages,
+  actually translated - also single words, which `arch_tests` cannot see.
 - **Vocabulary:** new names follow `docs/concept/02-glossary.md` (generation not run, compass
   directions, fitness never for strength).
 - **Docs:** when a rule, setting, command or crate changed, the concept file (and its status
