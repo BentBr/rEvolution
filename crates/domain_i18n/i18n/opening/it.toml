@@ -40,6 +40,7 @@ founders_none = "Non c'è ancora nessun esperimento salvato."
 
 next_generation_heading = "Dalla prossima generazione"
 change_habitat = "Cambia habitat"
+next_habitat = "Habitat successivo"
 change_settings = "Cambia impostazioni"
 apply_changes = "Applica modifiche"
 was_value = "prima: {0}"

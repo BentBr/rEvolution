@@ -40,6 +40,7 @@ founders_none = "Det finns inget sparat experiment än."
 
 next_generation_heading = "Från och med nästa generation"
 change_habitat = "Byt habitat"
+next_habitat = "Nästa habitat"
 change_settings = "Ändra inställningar"
 apply_changes = "Verkställ ändringar"
 was_value = "var {0}"

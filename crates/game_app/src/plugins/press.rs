@@ -35,6 +35,8 @@ pub(crate) enum Control {
     Settings,
     /// Preserve the generation seen last, or - while one is preserved - give it back.
     Preserve { on: bool },
+    /// On to the setup of the next habitat that is not mastered yet.
+    NextHabitat,
 }
 
 /// A button of the run, with its colours at rest and under the pointer.
@@ -49,7 +51,9 @@ pub(crate) struct Press {
 pub(crate) fn lit(control: Control, playback: Playback) -> bool {
     match control {
         Control::Key(key) => !playback.fast && speed_for(key) == Some(playback.speed),
-        Control::Deselect | Control::Ancestor { .. } | Control::Settings => false,
+        Control::Deselect | Control::Ancestor { .. } | Control::Settings | Control::NextHabitat => {
+            false
+        }
         // A preserved generation keeps its switch lit.
         Control::Preserve { on } => on,
     }
@@ -73,7 +77,7 @@ pub(crate) fn pressed(control: Control, playback: Playback, lab: Option<&mut Lab
         }
         // The settings are a screen of the shell: `press` opens it.
         (Control::Deselect | Control::Ancestor { .. } | Control::Preserve { .. }, None)
-        | (Control::Settings, _) => playback,
+        | (Control::Settings | Control::NextHabitat, _) => playback,
     }
 }
 
@@ -88,6 +92,7 @@ pub(crate) fn stage(shell: Res<Shell>, mut buttons: Query<(&Press, &mut Node)>) 
             Control::Deselect
             | Control::Ancestor { .. }
             | Control::Settings
+            | Control::NextHabitat
             | Control::Preserve { .. } => true,
         };
         let wanted = if open { Display::Flex } else { Display::None };
@@ -167,8 +172,13 @@ pub(crate) fn press(
         && mouse.just_pressed(MouseButton::Left)
     {
         cues.push(Cue::Click);
-        if control == Control::Settings {
-            let effects = shell.apply(UiAction::Open(Screen::ExperimentSettings));
+        let asked = match control {
+            Control::Settings => Some(UiAction::Open(Screen::ExperimentSettings)),
+            Control::NextHabitat => Some(UiAction::NextHabitat),
+            _ => None,
+        };
+        if let Some(action) = asked {
+            let effects = shell.apply(action);
             pending.0.extend(effects);
         }
         let next = pressed(control, *playback, lab.as_deref_mut());
@@ -194,6 +204,8 @@ mod tests {
         assert!(!answers(Control::Key(KeyCode::Space), true, true), "nor the pause button");
         assert!(!answers(Control::Deselect, true, true), "nor the sidebar");
         assert!(!answers(Control::Settings, true, true), "nor the settings of the experiment");
+        assert!(answers(Control::NextHabitat, false, true), "the way on answers in the lab");
+        assert!(!answers(Control::NextHabitat, false, false), "and not under a dialog");
         assert!(answers(Control::Key(KeyCode::Enter), true, true), "Start answers");
         assert!(answers(Control::Key(KeyCode::Escape), true, true), "and so does Cancel");
         // Bug: under the pause, save and extinction dialogs the buttons of the run stayed

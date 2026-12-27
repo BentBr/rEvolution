@@ -11,7 +11,6 @@ use bevy::prelude::*;
 use bevy::ui::ComputedNode;
 use bevy::window::PrimaryWindow;
 use domain_habitat::{STANDARD_HEIGHT, STANDARD_WIDTH};
-use domain_i18n::Locale;
 use domain_math::Rect as Area;
 
 use super::art::{Art, EVOLY_SIZE, Pose, depth};
@@ -182,13 +181,8 @@ impl OnScreen<'_> {
         self.lab.as_deref().filter(|_| evolies_visible(self.shell.screen, *self.playback))
     }
 
-    pub(crate) fn locale(&self) -> Locale {
-        self.shell.locale
-    }
-
-    /// How far the game has opened for this player.
-    pub(crate) fn step(&self) -> domain_opening::Step {
-        self.shell.step()
+    pub(crate) fn shell(&self) -> &Shell {
+        &self.shell
     }
 }
 

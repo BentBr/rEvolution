@@ -40,6 +40,7 @@ founders_none = "Збереженого експерименту ще немає
 
 next_generation_heading = "Від наступного покоління"
 change_habitat = "Змінити оселище"
+next_habitat = "Наступне оселище"
 change_settings = "Змінити налаштування"
 apply_changes = "Застосувати зміни"
 was_value = "було: {0}"

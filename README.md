@@ -41,7 +41,7 @@ In a running experiment:
 | click an Evoly | its state, current action, whole genome and family line; the cross closes it |
 | buttons below the habitat | the same as Space and 1-7 |
 | setup screen | rest the pointer on a line for an explanation; click the habitat name for pictures of all habitats |
-| Esc | pause menu: resume, save under a name, the settings of the experiment, change habitat, change settings, founders from a saved experiment, main menu |
+| Esc | pause menu: resume, save under a name, the settings of the experiment, next habitat (once this one is mastered), change habitat, change settings, founders from a saved experiment, main menu |
 
 In the habitat creator: pick a tool (nursery, refuge, barrier, impediment, tar pit, move, erase) and
 drag on the canvas. A valid habitat can be saved and then appears in the experiment setup.

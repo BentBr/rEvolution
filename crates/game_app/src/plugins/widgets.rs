@@ -78,7 +78,7 @@ pub(crate) const fn look(action: UiAction) -> (Option<Icon>, bool) {
         UiAction::Describe => (Some(Icon::Description), false),
         UiAction::Languages | UiAction::Locale(_) => (Some(Icon::Language), false),
         UiAction::Quit => (Some(Icon::Quit), false),
-        UiAction::OpenLink(_) => (Some(Icon::Next), false),
+        UiAction::OpenLink(_) | UiAction::NextHabitat => (Some(Icon::Next), false),
         UiAction::Cancel => (Some(Icon::Back), false),
         UiAction::ClearDraft => (Some(Icon::Undo), false),
         UiAction::Tool(tool) => (
@@ -317,6 +317,7 @@ mod tests {
         assert_eq!(look(UiAction::Founders(Some(0))).0, None, "a save has no picture of its own");
         assert_eq!(head(UiAction::Recolonise(true)), Some(Icon::Extinct), "the question");
         assert_eq!(head(UiAction::Confirm), None, "other dialogs have a plain head");
+        assert_eq!(look(UiAction::NextHabitat), (Some(Icon::Next), false), "on to the next");
         assert_eq!(
             look(UiAction::ResetAchievements),
             (Some(Icon::Reset), false),

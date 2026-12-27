@@ -97,6 +97,9 @@ pub(crate) enum UiAction {
     RefoundFrom(usize),
     /// Random founders after an extinction of the running experiment again.
     RefoundRandom,
+    /// Leave the mastered habitat of the running experiment for the setup of the next
+    /// one that is not mastered yet.
+    NextHabitat,
     Quit,
     /// Show one of the addresses of the credits page in the browser.
     OpenLink(Link),

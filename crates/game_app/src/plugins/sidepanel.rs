@@ -14,7 +14,7 @@ use super::bars::RunPanel;
 use super::callout::Explained;
 use super::form::{form, form_folder};
 use super::hud::SIDE;
-use super::keep::keep_switch;
+use super::keep::foot;
 use super::press::{Control, Press};
 use super::scroll::{GeneList, GeneScroll};
 use super::theme::{
@@ -23,8 +23,9 @@ use super::theme::{
 use super::tooltip::Hint;
 use super::view::OnScreen;
 use super::widgets::{Kit, icon, line, rounded, words};
+use crate::keep::{Shown, shown};
 use crate::shell::Target;
-use crate::sidebar::{GeneRow, Portrait, Sidebar, TraitRow, opened, sidebar};
+use crate::sidebar::{GeneRow, Portrait, Sidebar, TraitRow};
 use crate::texts::number;
 
 /// Genomes longer than this get lower rows, so that all of them fit.
@@ -225,7 +226,7 @@ fn temperament(parent: &mut ChildSpawnerCommands, kit: &Kit, rows: &[TraitRow]) 
     });
 }
 
-fn fill(parent: &mut ChildSpawnerCommands, kit: &Kit, model: &Sidebar, scrolled: f32) {
+fn fill(parent: &mut ChildSpawnerCommands, kit: &Kit, (model, next): &Shown, scrolled: f32) {
     header(parent, kit, model);
     if let Some(shown) = &model.portrait {
         portrait(parent, kit, shown);
@@ -265,9 +266,7 @@ fn fill(parent: &mut ChildSpawnerCommands, kit: &Kit, model: &Sidebar, scrolled:
     for line in &model.family {
         parent.spawn(words(line, kit.fonts.text(12.0), MIST));
     }
-    if let Some(keep) = &model.keep {
-        keep_switch(parent, kit, keep);
-    }
+    foot(parent, kit, model.keep.as_ref(), next.as_ref());
 }
 
 /// Redraws the sidebar when what it shows has changed.
@@ -278,9 +277,9 @@ pub(crate) fn draw(
     server: Res<AssetServer>,
     panels: Query<Entity, With<SidePanel>>,
     scroll: Res<GeneScroll>,
-    mut drawn: Local<Option<Sidebar>>,
+    mut drawn: Local<Option<Shown>>,
 ) {
-    let wanted = scene.lab().map(|lab| opened(sidebar(lab, scene.locale()), scene.step()));
+    let wanted = scene.lab().map(|lab| shown(lab, scene.shell()));
     if *drawn == wanted {
         return;
     }

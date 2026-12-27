@@ -8,9 +8,11 @@ use super::cards::habitat_picture;
 use super::menu::MenuRoot;
 use super::screens::{full_screen, plain};
 use super::scroll::PageBody;
-use super::theme::{ABYSS, EVOLY, HULL, Icon, MIST, RADIUS_PANEL, SHELL};
-use super::widgets::{Kit, Shape, Tone, button, column, icon_button, line, look, rounded, words};
-use crate::shell::{Card, Panel, Picture, Row};
+use super::theme::{ABYSS, EVOLY, HULL, Icon, KELP, MIST, RADIUS_PANEL, SHELL};
+use super::widgets::{
+    Kit, Shape, Tone, button, column, icon, icon_button, line, look, rounded, words,
+};
+use crate::shell::{Access, Card, Panel, Picture, Row};
 
 const SETUP_WEST: f32 = 420.0;
 
@@ -97,6 +99,20 @@ fn chosen_habitat(parent: &mut ChildSpawnerCommands, kit: &Kit, shown: &Card) {
         inside.spawn((chip, BackgroundColor(ABYSS))).with_children(|chip| {
             chip.spawn(words(&shown.title, kit.fonts.display(15.0), SHELL));
         });
+        // The medal of a mastered habitat, as on its card in the list of them all.
+        if shown.standing.is_some_and(|(_, access)| access == Access::Mastered) {
+            let medal = Node {
+                position_type: PositionType::Absolute,
+                right: Val::Px(10.0),
+                top: Val::Px(10.0),
+                padding: UiRect::all(Val::Px(6.0)),
+                border_radius: rounded(9.0),
+                ..default()
+            };
+            inside.spawn((medal, BackgroundColor(ABYSS))).with_children(|medal| {
+                medal.spawn(icon(kit, Icon::Mastered, 28.0, KELP));
+            });
+        }
     });
 }
 
@@ -116,6 +132,17 @@ fn balanced(lines: &[usize]) -> usize {
         }
     }
     best.1
+}
+
+/// A notice of the shell is the last line of the panel: it stands above the buttons.
+fn notice(west: &mut ChildSpawnerCommands, kit: &Kit, panel: &Panel) {
+    match panel.rows.last() {
+        Some(Row::Text(notice)) => {
+            west.spawn(words(notice, kit.fonts.text(16.0), SHELL));
+        }
+        Some(warning @ Row::Warning(_)) => plain(west, kit, warning, Tone::Panel),
+        _ => {}
+    }
 }
 
 /// The setup: the habitat and the two big buttons on the west side, every setting under
@@ -152,7 +179,8 @@ pub(crate) fn setup(commands: &mut Commands, kit: &Kit, panel: &Panel) {
                         chosen_habitat(west, kit, shown);
                     }
                     // The notice is shown above the buttons, not here.
-                    Row::Text(_) if std::ptr::eq(row, panel.rows.last().unwrap_or(row)) => {}
+                    Row::Text(_) | Row::Warning(_)
+                        if std::ptr::eq(row, panel.rows.last().unwrap_or(row)) => {}
                     Row::Stepper { value, down, up, hint, .. } => {
                         let name = Node { width: Val::Percent(100.0), ..line(10.0) };
                         west.spawn((name, super::tooltip::Hint(hint.clone()))).with_children(
@@ -175,10 +203,7 @@ pub(crate) fn setup(commands: &mut Commands, kit: &Kit, panel: &Panel) {
                 }
             }
             west.spawn(Node { flex_grow: 1.0, ..default() });
-            // A notice of the shell is the last text of the panel.
-            if let Some(Row::Text(notice)) = panel.rows.last() {
-                west.spawn(words(notice, kit.fonts.text(16.0), SHELL));
-            }
+            notice(west, kit, panel);
             west.spawn(line(12.0)).with_children(|actions| {
                 // Back first, the main action beside it.
                 for row in panel.rows.iter().rev() {

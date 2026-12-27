@@ -107,7 +107,7 @@ impl Shell {
                 lines: Vec::new(),
                 action: choice.then_some(UiAction::Open(Screen::HabitatPicker)),
                 chosen: false,
-                standing: None,
+                standing: self.stands_with(self.form.habitat_index()),
             }));
             // The habitat, its name, what it asks for - and only then how to set things.
             if choice {
@@ -187,6 +187,7 @@ impl Shell {
             self.button(Msg::Resume, UiAction::Open(Screen::Lab)),
             self.button(Msg::SaveExperiment, UiAction::Open(Screen::SaveDialog)),
             self.button(Msg::ExperimentSettings, UiAction::Open(Screen::ExperimentSettings)),
+            self.button(Msg::NextHabitat, UiAction::NextHabitat),
             self.button(Msg::ChangeHabitat, UiAction::Open(Screen::HabitatChange)),
             self.button(Msg::ChangeSettings, UiAction::Open(Screen::Retune)),
             self.button(Msg::FoundersPickTitle, UiAction::Open(Screen::Refound)),
@@ -195,6 +196,7 @@ impl Shell {
         .into_iter()
         .filter(|row| match row {
             Row::Button(_, UiAction::Open(screen)) => self.reaches(*screen),
+            Row::Button(_, UiAction::NextHabitat) => self.next_habitat().is_some(),
             _ => true,
         })
         .collect()

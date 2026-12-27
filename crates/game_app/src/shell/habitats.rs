@@ -2,7 +2,7 @@
 //! list of the creator.
 
 use domain_experiment::HabitatChoice;
-use domain_habitat::{Habitat, HabitatId};
+use domain_habitat::{Habitat, HabitatId, Level};
 use domain_i18n::Msg;
 
 use super::field::{level_name, preset_name};
@@ -126,6 +126,55 @@ impl Shell {
         running.habitat = habitat.clone();
         self.screen = Screen::Lab;
         vec![Effect::MoveTo(habitat)]
+    }
+
+    /// How the player stands with habitat number `index` of the list, once it is chosen
+    /// for the setup: its level (a built-in one) and whether it is mastered.
+    pub(super) fn stands_with(&self, index: usize) -> Option<(Option<Level>, Access)> {
+        let access = |done| if done { Access::Mastered } else { Access::Open };
+        if let Some(id) = HabitatId::ALL.get(index) {
+            return Some((Some(id.level()), access(self.career.mastered.contains(id))));
+        }
+        let own = index.checked_sub(HabitatId::ALL.len())?;
+        self.customs.get(own).map(|saved| (None, access(saved.mastered)))
+    }
+
+    /// The built-in habitat that follows the mastered one of the running experiment:
+    /// the next in line that is open to this player and not mastered yet, around the
+    /// end of the list and on from its start. None while the habitat on screen is not
+    /// mastered, is the player's own, or nothing is left to master.
+    pub(crate) fn next_habitat(&self) -> Option<HabitatId> {
+        let HabitatChoice::Preset(here) = self.running.as_ref()?.habitat else { return None };
+        let feats = self.feats();
+        if !feats.mastered.contains(&here) {
+            return None;
+        }
+        let at = HabitatId::ALL.iter().position(|id| *id == here)?;
+        let (before, after) = HabitatId::ALL.split_at(at);
+        after
+            .iter()
+            .chain(before)
+            .copied()
+            .find(|id| !feats.mastered.contains(id) && domain_opening::is_open(*id, &feats))
+    }
+
+    /// Leaves the running experiment for the setup of the next habitat to master.
+    pub(super) fn move_on(&mut self) -> Vec<Effect> {
+        if !matches!(self.screen, Screen::Lab | Screen::Pause) {
+            return Vec::new();
+        }
+        let Some(next) = self.next_habitat() else { return Vec::new() };
+        let index = HabitatId::ALL.iter().position(|id| *id == next).unwrap_or(0);
+        self.form.pick_habitat(index, self.customs.len());
+        self.running = None;
+        self.notice = None;
+        self.screen = Screen::Setup;
+        let mut effects = vec![Effect::LeaveLab, Effect::RefreshLibrary];
+        // A new experiment starts from a seed of its own.
+        if !self.asked.seed {
+            effects.push(Effect::NewSeed);
+        }
+        effects
     }
 
     /// The card of a built-in habitat with its level, and how the player stands with
@@ -272,5 +321,91 @@ mod tests {
         shell.screen = Screen::Setup;
         let shown = format!("{:?}", shell.panel().rows);
         assert!(shown.contains("Bog 13"), "the thirteenth is shown in the setup once chosen");
+    }
+
+    #[test]
+    fn a_mastered_habitat_leads_on_to_the_next_one_that_is_not() {
+        let next = |shell: &Shell| shell.next_habitat();
+        let mut shell = paused(HabitatId::TheMire);
+        assert_eq!(next(&shell), None, "not before the habitat on screen is mastered");
+        let offered = |shown: &Shell| {
+            shown
+                .panel()
+                .rows
+                .contains(&Row::Button("Next habitat".to_owned(), UiAction::NextHabitat))
+        };
+        assert!(!offered(&shell), "and the pause menu has no such button");
+        assert!(shell.apply(UiAction::NextHabitat).is_empty(), "nor does the action do anything");
+        shell.career.mastered.insert(HabitatId::TheMire);
+        let after = HabitatId::ALL
+            [HabitatId::ALL.iter().position(|id| *id == HabitatId::TheMire).unwrap() + 1];
+        assert_eq!(next(&shell), Some(after), "the next in line");
+        assert!(offered(&shell), "offered where the experiment is paused");
+        shell.career.mastered.insert(after);
+        assert_ne!(next(&shell), Some(after), "a mastered one is passed over");
+        // From the last in line it goes on at the start; with all mastered nowhere.
+        let last = *HabitatId::ALL.last().unwrap();
+        let mut ended = paused(last);
+        ended.career.mastered.insert(last);
+        assert_eq!(next(&ended), Some(HabitatId::OpenPlain), "around the end of the list");
+        ended.career.mastered.extend(HabitatId::ALL);
+        assert_eq!(next(&ended), None, "everything is mastered: no way on");
+        assert!(!offered(&ended), "and no button");
+        // The button leaves the experiment for the setup of that habitat.
+        let wanted = next(&shell).unwrap();
+        let effects = shell.apply(UiAction::NextHabitat);
+        assert_eq!(
+            effects,
+            vec![Effect::LeaveLab, Effect::RefreshLibrary, Effect::NewSeed],
+            "the lab is dropped and a new experiment gets a seed of its own"
+        );
+        assert_eq!((shell.screen, shell.running.is_some()), (Screen::Setup, false), "the setup");
+        assert_eq!(shell.form.config(&[]).habitat, wanted.into(), "of the habitat that is next");
+    }
+
+    #[test]
+    fn a_locked_habitat_and_one_of_the_players_own_lead_nowhere() {
+        // A new player who mastered the Open Plain: what comes next is still locked.
+        let config =
+            ExperimentConfig { habitat: HabitatId::OpenPlain.into(), ..Default::default() };
+        let mut shell = Shell::new(Locale::En, &config);
+        shell.running = Some(config);
+        shell.screen = Screen::Lab;
+        shell.career.mastered.insert(HabitatId::OpenPlain);
+        let open = |id| domain_opening::is_open(id, &shell.feats());
+        let expected =
+            HabitatId::ALL.into_iter().find(|id| *id != HabitatId::OpenPlain && open(*id));
+        assert_eq!(shell.next_habitat(), expected, "only what this player may enter");
+        let mut own = paused(HabitatId::TheMire);
+        own.career.mastered.extend(HabitatId::ALL);
+        own.running = Some(ExperimentConfig {
+            habitat: HabitatChoice::Custom {
+                name: "Mine".to_owned(),
+                habitat: HabitatId::TheMire.build(),
+            },
+            ..ExperimentConfig::default()
+        });
+        assert_eq!(own.next_habitat(), None, "a habitat of one's own stands in no line");
+    }
+
+    #[test]
+    fn the_setup_shows_how_the_player_stands_with_the_chosen_habitat() {
+        let standing = |shell: &Shell| {
+            shell.panel().rows.into_iter().find_map(|row| match row {
+                Row::Card(card) => card.standing,
+                _ => None,
+            })
+        };
+        let mut shell = Shell::unlocked(Locale::En, &ExperimentConfig::default());
+        shell.screen = Screen::Setup;
+        let chosen = HabitatId::ALL[shell.form.habitat_index()];
+        assert_eq!(
+            standing(&shell),
+            Some((Some(chosen.level()), Access::Open)),
+            "not mastered yet"
+        );
+        shell.career.mastered.insert(chosen);
+        assert_eq!(standing(&shell), Some((Some(chosen.level()), Access::Mastered)), "the medal");
+        assert_eq!(shell.stands_with(999), None, "no habitat, no standing");
     }
 }

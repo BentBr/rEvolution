@@ -40,6 +40,7 @@ founders_none = "Il n'y a pas encore d'expérience enregistrée."
 
 next_generation_heading = "À partir de la prochaine génération"
 change_habitat = "Changer d'habitat"
+next_habitat = "Habitat suivant"
 change_settings = "Modifier les paramètres"
 apply_changes = "Appliquer les modifications"
 was_value = "avant : {0}"

@@ -218,6 +218,7 @@ impl Shell {
             UiAction::Retune => self.retune(),
             UiAction::RefoundFrom(index) => self.refound_from(index),
             UiAction::RefoundRandom => self.refound_random(),
+            UiAction::NextHabitat => self.move_on(),
             UiAction::Quit => vec![Effect::Quit],
             UiAction::OpenLink(link) => vec![Effect::OpenLink(link.address())],
             UiAction::Cancel => self.cancel(),

@@ -206,6 +206,9 @@ Everything else is measured - which is another reason logic belongs there.
 - Founders in the window: `crates/game_app/src/shell/founders.rs` (the line "Founders are"
   under Population, `Screen::FoundersPicker`, `UiAction::Founders`); starting then gives
   `Effect::Found(config, path)` and `session::found_lab` reads the save's population.
+- Next habitat: `Shell::next_habitat` (the built-in habitat on screen is mastered and another
+  is open and not mastered) shows `Control::NextHabitat` below the preserve switch and a line in
+  the pause menu; `UiAction::NextHabitat` leaves the lab for the setup of that habitat.
 - Preserve: `Control::Preserve { on }` at the foot of the sidebar (`crates/game_app/src/keep.rs`,
   `crates/game_app/src/plugins/keep.rs`, `Lab::preserve`). Sprites are respawned by `Lab::births`, not by the generation's
   number, because a preserved generation is born again under the same number.

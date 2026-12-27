@@ -40,6 +40,7 @@ founders_none = "There is no saved experiment yet."
 
 next_generation_heading = "From the next generation on"
 change_habitat = "Change habitat"
+next_habitat = "Next habitat"
 change_settings = "Change settings"
 apply_changes = "Apply changes"
 was_value = "was {0}"

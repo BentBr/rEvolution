@@ -3,6 +3,8 @@
 use domain_i18n::{Locale, Msg};
 
 use crate::lab::Lab;
+use crate::shell::Shell;
+use crate::sidebar::{Sidebar, opened, sidebar};
 
 /// The switch that preserves the generation seen last, or gives it back to nature.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -27,13 +29,26 @@ pub(crate) fn keep(lab: &Lab, locale: Locale) -> Keep {
     }
 }
 
+/// What the button below the switch says: on to the next habitat, where the one on
+/// screen is mastered and another waits.
+fn onward(shell: &Shell) -> Option<String> {
+    shell.next_habitat().map(|_| Msg::NextHabitat.text(shell.locale).to_owned())
+}
+
+/// The sidebar and what the button at its foot says, if there is one.
+pub(crate) type Shown = (Sidebar, Option<String>);
+
+/// The sidebar of `lab` as far as the game has opened for this player, and the way on.
+pub(crate) fn shown(lab: &Lab, shell: &Shell) -> Shown {
+    (opened(sidebar(lab, shell.locale), shell.step()), onward(shell))
+}
+
 #[cfg(test)]
 mod tests {
     use domain_experiment::ExperimentConfig;
     use domain_opening::Step;
 
     use super::*;
-    use crate::sidebar::{opened, sidebar};
 
     #[test]
     fn the_switch_says_what_a_press_does_and_opens_with_the_lineages() {

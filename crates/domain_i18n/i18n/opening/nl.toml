@@ -40,6 +40,7 @@ founders_none = "Er is nog geen opgeslagen experiment."
 
 next_generation_heading = "Vanaf de volgende generatie"
 change_habitat = "Habitat wisselen"
+next_habitat = "Volgende habitat"
 change_settings = "Instellingen wijzigen"
 apply_changes = "Wijzigingen toepassen"
 was_value = "was {0}"

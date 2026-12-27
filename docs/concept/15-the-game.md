@@ -110,7 +110,12 @@ mutation, and masters it after 1815 generations; with 30 seconds no seed of 24 d
 
 - **Levels [built].** `domain_habitat::Level`; a habitat's card in the picker shows the
   level's picture and name, a medal once it is mastered, and a padlock with what opens it
-  while it is locked.
+  while it is locked. The setup shows the same medal on the picture of the chosen habitat.
+- **The way on [built].** While the built-in habitat of the running experiment is mastered,
+  "Next habitat" stands at the foot of the sidebar and in the pause menu. It leaves the
+  experiment for the setup of the next habitat in line that is open and not mastered yet,
+  going on at the start after the last one. With every habitat mastered, or in a habitat of
+  the player's own, there is no such button.
 - **Unlocking [built].** A complexity opens when one habitat of the complexity below is
   *mastered*: total adaptation reached there once. The career remembers the mastered
   habitats (`career.revo`).

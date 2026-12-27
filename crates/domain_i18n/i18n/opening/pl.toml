@@ -40,6 +40,7 @@ founders_none = "Nie ma jeszcze zapisanego eksperymentu."
 
 next_generation_heading = "Od następnego pokolenia"
 change_habitat = "Zmień siedlisko"
+next_habitat = "Następne siedlisko"
 change_settings = "Zmień ustawienia"
 apply_changes = "Zastosuj zmiany"
 was_value = "było: {0}"

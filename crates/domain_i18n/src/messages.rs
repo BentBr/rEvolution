@@ -161,6 +161,7 @@ messages! {
         FoundersNone,
         NextGenerationHeading,
         ChangeHabitat,
+        NextHabitat,
         ChangeSettings,
         ApplyChanges,
         WasValue,
