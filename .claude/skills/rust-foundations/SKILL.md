@@ -14,19 +14,9 @@ cargo test -p <crate>      # one crate while iterating
 ./scripts/coverage.sh all  # coverage with threshold                      (rdt coverage)
 ```
 
-`scripts/gate.sh` is the gate: the pre-push hook runs it locally, CI
-(`.github/workflows/ci.yml`) runs it on macOS and Windows. A change is done when CI is
-green - not before. Never use `--no-verify`.
-
-Clippy is invoked as `cargo clippy --workspace --all-targets --all-features -- -D warnings`.
-**Do not add `-D clippy::pedantic` / `-D clippy::nursery` on the command line**: the levels
-live in `[workspace.lints]` in the root `Cargo.toml`, and command-line flags would override
-the one lint that table switches off.
-
-Take exit codes from the command itself, never from `cmd | tail && echo OK`.
-
-Local `cargo` is allowed only on machines IT marked as Rust developer machines. Elsewhere use
-`docker compose run --rm rust ./scripts/gate.sh` (see `compose.yaml`).
+Who runs it, the clippy command line, exit codes and where local `cargo` is allowed: the
+"Gates" and "Running things" sections of `CLAUDE.md`. Run `cargo fmt --all` before the gate,
+and never two cargo commands at once.
 
 ## Lint regime
 
@@ -56,6 +46,18 @@ the whole workspace and each new one needs a real reason.
 Also: `#[must_use]` on pure getters and constructors; `const fn` wherever the compiler allows
 (clippy insists); `pub(crate)` rather than `pub` for anything not exported; every public type
 derives `Debug`.
+
+Lints that bite again and again:
+
+| Lint | What it wants |
+|---|---|
+| `shadow_unrelated` | a new name - also for a closure parameter named like a later binding, and for a second `let effects` in one test |
+| `unused_qualifications` | `HabitatId`, not `domain_habitat::HabitatId`, once it is imported |
+| `too_many_lines` | a function of at most 100 lines: extract a helper |
+| `wrong_self_convention` | no `to_*` taking `&mut self`: name it for what it does |
+| `too_long_first_doc_paragraph` | one short first sentence, a blank `///`, then the rest |
+| `literal_string_with_formatting_args` | `{name}` in a plain string: in a test of patterns, an `#[expect]` with the reason |
+| `dead_code` | an enum variant nobody builds yet: build its use in the same change |
 
 Float arithmetic is allowed (the simulation needs it). Float *comparison* with `==` is fine
 only for values that were never computed; otherwise compare with a tolerance.
@@ -90,8 +92,8 @@ crate for these (`crates/arch_tests/src/purity.rs`, `crates/arch_tests/src/rules
 - Test names are sentences: `a_missing_file_is_no_save_not_an_error`.
 - Assert **properties** of evolution, not exact numbers, unless the point of the test is to
   pin a value (PRNG golden values).
-- Never weaken, skip or delete a test to get green. Removing a test is only legitimate
-  together with the behaviour it covers, or when a broader check replaces it.
+- Removing a test is only legitimate together with the behaviour it covers, or when a
+  broader check replaces it - and the commit says which.
 
 ## Files and dependencies
 
@@ -105,5 +107,4 @@ crate for these (`crates/arch_tests/src/purity.rs`, `crates/arch_tests/src/rules
 
 ## Commits
 
-Conventional Commits (`feat(genetics): ...`), enforced by `.githooks/commit-msg`. No
-`Co-Authored-By` or any other AI attribution. Never commit or push unless asked.
+See the `git` skill.

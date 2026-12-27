@@ -32,7 +32,8 @@ the type or scope - `feat(prng)!: ...` - and say in the body what breaks.
 The scope is the crate without its prefix, or an area:
 
 `math`, `prng`, `genetics`, `habitat`, `simulation`, `selection`, `chronicle`,
-`achievements`, `census`, `experiment`, `i18n`, `persistence`, `app`, `arch`, `concept`, `claude`,
+`achievements`, `census`, `opening`, `ancestry`, `experiment`, `i18n`, `persistence`, `app`,
+`arch`, `concept`, `claude`,
 `deps`, `release`.
 
 Several crates for one purpose: use the one that carries the change, or no scope.

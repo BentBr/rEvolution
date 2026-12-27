@@ -30,7 +30,7 @@ it. It contains **no rules of evolution**.
 | `crates/game_app/src/shell/credits.rs` | The credits screen; its tests keep it and `CREDITS.md` complete (`credits` skill). Four lines are buttons that open an address (`Link` in `shell/action.rs`: repository, `LICENSE`, `CREDITS.md`, the maker's website): `UiAction::OpenLink(link)` -> `Effect::OpenLink`, opened with the system's browser command in `plugins/effects.rs`. Claude is listed under "Built with". |
 | `crates/game_app/src/shell/rows.rs` | `Shell::panel()`: what each screen shows as `Row`s (title, text, group heading, button, stepper with its tooltip `hint`, card, progress) and in which `Layout`. The main menu's achievements button carries the count ("3/23"). |
 | `crates/game_app/src/shell/creator.rs` | `Creator`: draft, `Tool` (nursery, refuge, barrier, impediment, tar pit, move, erase), the name and the description (optional text of the player, typed in the name dialog after `UiAction::Describe`) being edited, press / drag / release, `load`. |
-| `crates/game_app/src/shell/notice.rs` | `Notice` (one-line messages), `flaw_text`, the reserved built-in habitat names. |
+| `crates/game_app/src/shell/notice.rs` | `Notice` (one-line messages; a failed save or load carries a `Fault`, never the words of an error), `flaw_text`, the reserved built-in habitat names. |
 | `crates/game_app/src/shell/awards.rs` | The achievements screen as badge cards with dates and a progress bar, the reset question; achievement -> title and text. |
 | `crates/game_app/src/texts.rs` | Small formats shared by the run screen: seconds, counts, percent, compass heading, the question for a number. |
 | `crates/game_app/src/reachable.rs` | Tests only: `route(id)` says for every achievement which experiment earns it, and the test runs every one for real, side by side (see the `crate-domain-achievements` skill). A new achievement does not compile without its arm. |
@@ -58,7 +58,8 @@ it. It contains **no rules of evolution**.
 | `crates/game_app/src/plugins/opening.rs` | Main menu and setup screen. |
 | `crates/game_app/src/plugins/backdrop.rs` | The Evolies drifting behind the main menu. |
 | `crates/game_app/src/plugins/effects.rs` | Carries out `Effect`s: start, load, save, settings, quit; `Effect::NewSeed` draws the seed of a new experiment from the clock (`entropy`, the one allowed use); `Effect::Copy` puts a text on the clipboard (`arboard`) and takes the "copied" notice back if that fails. |
-| `crates/game_app/src/language.rs` | Pure but for one call: the language of the operating system (`sys-locale`), the first the game has (`spoken`), and the settings a start goes by (`settled`: the system's language while `Settings::language_from_system`). Picking a language (`UiAction::Locale`) ends that. |
+| `crates/game_app/src/language.rs` | Pure but for one call: the language of the operating system (`sys-locale`), the first the game has (`spoken`), and the settings a start goes by (`settled`: the system's language while `Settings::language_from_system`). Picking a language (`UiAction::Locale`) ends that; the first entry of the list (`UiAction::LocaleOfSystem`, `Shell::system`) brings it back. |
+| `crates/game_app/src/shell/fault.rs` | `Fault`: why a file could not be written or read (`Missing`, `Denied`, `Full`, `Outdated`, `Damaged`, `Other`), from a `PersistenceError` or `io::Error`, told with its own `Msg`. |
 | `crates/game_app/src/shell/prefs.rs` | The settings screen as rows (`Row::Choice`, `Row::Slider`), the `Dial`s with their ranges and steps, and what each control changes (`changed`). `Shell::settings` holds everything but the language. |
 | `crates/game_app/src/plugins/controls.rs` | Draws choices, sliders, the language button with its list of flags (`languages`, `assets/flags`) and `facts`; `drag` lets a slider follow the pointer while the button is held. |
 | `crates/game_app/src/plugins/display.rs` | Applies display mode and window size when the settings change (`window_mode`); `follow` goes the other way: a window resized by hand, once it has stood still (`Steady`), becomes the stored size (`UiAction::Sized`), and the size of the screen is noted for borderless and full screen (`Shell::screen_size`). The interface scale is applied in `theme::scale` (`chosen_scale`). |
@@ -146,7 +147,8 @@ drags cannot be scripted yet: the systems feeding them are checked by hand.
 - The window icon: `bevy::winit::WINIT_WINDOWS` (a thread-local, so the system takes
   `NonSendMarker`), `get_window(entity)`, `set_window_icon` with a `winit::window::Icon`.
   On macOS the icon belongs to the bundle: `scripts/bundle-macos.sh` builds
-  `target/bundle/rEvolution.app` with `packaging/macos/Info.plist`; `cargo run` has none.
+  `target/bundle/rEvolution.app` with `packaging/macos/Info.plist` (`rdt app`); `cargo run` and
+  the bare binary have none, and the bare binary opens a terminal.
 - Window size: `window.resolution.width()` is in logical pixels (what the settings store),
   `physical_width()` in physical ones (what the whole-screen modes show).
 - Pointer -> habitat: `Camera::viewport_to_world_2d`, then `view::to_habitat`.
@@ -241,7 +243,8 @@ Everything else is measured - which is another reason logic belongs there.
 
 - `crates/game_app/src/shell/tour.rs`: `stops(step)` (no catch-all: a new step needs its
   callouts), `Shell::untold`, `tour_due`, `begin_tour(generation)`, `callout()`,
-  `UiAction::CalloutNext`. The end of a tour puts the step into `career.explained` and asks
+  `UiAction::CalloutNext`. The tour of `Step::Habitats` ends at the sidebar: there the
+  button "Next habitat" stands for the first time. The end of a tour puts the step into `career.explained` and asks
   for `Effect::SaveCareer`.
 - `crates/game_app/src/plugins/bubble.rs`: `place` and `shades`, pure and tested.
   `crates/game_app/src/plugins/callout.rs`: `draw`

@@ -59,6 +59,8 @@ argument stays visible on screen, so a mistake is seen instead of swallowed.
   placeholders; every language has the same number of keys in every area
   (`every_language_has_the_same_number_of_keys_in_every_area`); every language is actually
   translated. Do not weaken them to add a text quickly.
+- `game_app` may hold no words of its own (`crates/arch_tests/src/texts.rs`); an error is
+  told by a `Msg` per named cause (`fault_*` in `saves`), not by its own wording.
 - A text without an entry would show its variant name (`Quit`) instead of crashing;
   `problems()` lists such slips. The tests keep both from happening in a build.
 - This crate knows no other crate. Mapping a domain value to its text (`HabitatId` ->

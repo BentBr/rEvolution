@@ -96,8 +96,12 @@ skill - not a new module somewhere convenient.
   retyped) changes the layout. Raise `SAVE_FORMAT` in the same commit (a test pins the
   layout and fails otherwise) and mark the commit breaking; older files are then removed at
   start, not migrated. Custom habitats and settings are JSON with their own format numbers and are kept.
-- **Every text the player reads comes from `domain_i18n`**, in every language. No
-  literals in `game_app`.
+- **No word in the window that is not translated.** Every text the player reads is a
+  `Msg` of `domain_i18n`, in all ten languages; `game_app` holds no words of its own
+  (`crates/arch_tests/src/texts.rs` reads its sources). Never pass on what a library or
+  the operating system says (`error.to_string()`): name the failure
+  (`crates/game_app/src/shell/fault.rs`). Only the command line and the credits' names
+  are exempt.
 - **Every way a habitat enters the game goes through `Habitat::validate`.**
 - **Tests with every change**: main path plus important boundary and error cases; a bug fix
   gets a test that fails without it; every assertion carries a message. Never weaken, skip or
@@ -130,12 +134,19 @@ do not pick silently. Build order: `docs/concept/11-roadmap.md`.
 - Bevy 0.20 deprecates `Button` and `Interaction`: buttons are hit-tested by hand in
   `crates/game_app/src/plugins/menu.rs`. The default font has no umlauts: use `theme::Fonts`,
   which has no arrow characters - draw a direction as a picture.
+- `ExperimentConfig::default()` runs The Wall, not the Open Plain: a test about the first
+  habitat names it.
 - A lifespan too short to cross the habitat makes every generation extinct - check a test
   fixture's lifespan before blaming the code (crossing needs about 7 s at full thrust).
 - The repository uses git's SHA-256 object format; a fresh clone needs a git that supports it.
 - A free-standing refuge kills "run east forever" Evolies (they overshoot). The starter
   habitats' refuges reach the east edge deliberately.
 - rustfmt reflows long lines: after `cargo fmt`, re-read a file before a text-exact edit.
+- Check a screen only with `--data-dir` on a scratch folder, never on the player's own
+  files. Only the bundle (`rdt app`) has the icon; the bare binary opens a terminal on macOS.
+- `Settings` is `#[serde(default)]` as a whole (a missing field takes
+  `Settings::default()`); `#[serde(default)]` on one field takes the type's default instead
+  - how `language_from_system` is true on a first start and false in an older file.
 
 ## Working agreements
 
