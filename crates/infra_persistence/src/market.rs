@@ -79,14 +79,15 @@ impl Library {
         write_json(&path, &file.at_the_store(Some(item)))
     }
 
-    /// Takes in the habitat the store has put into `folder`: the first habitat file
-    /// directly in it, checked like every file from elsewhere.
+    /// Takes in the habitat the store has put into `folder` as its `item`: the first
+    /// habitat file directly in it, checked like every file from elsewhere. A habitat
+    /// that came as the same item before is renewed, not added a second time.
     ///
     /// # Errors
     /// [`PersistenceError::Io`] when the folder holds no such file or cannot be read;
     /// otherwise what [`Library::import_habitat`] says of the file.
-    pub fn import_delivery(&self, folder: &Path) -> Result<Imported, PersistenceError> {
+    pub fn import_delivery(&self, folder: &Path, item: u64) -> Result<Imported, PersistenceError> {
         let found = files(folder, |path| has_extension(path, JSON))?;
-        self.import_habitat(found.first().ok_or_else(missing)?)
+        self.take_in(&crate::exchange::foreign(found.first().ok_or_else(missing)?)?, Some(item))
     }
 }

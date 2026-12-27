@@ -23,6 +23,10 @@ workspace: the game tells the store names and folders, the store knows nothing o
 cargo build --release -p game_app --features steam
 ```
 
+- `scripts/package-steam.sh` (`rdt package-steam`) builds it and lays it out in `target/steam`
+  with the library; `scripts/steam-icons.sh NAME=badge` renders the two Steam pictures of an
+  achievement into `packaging/steam/achievements` (a test in `crates/game_app/src/table.rs`
+  wants both for every achievement).
 - The executable then needs Valve's library **beside it**: `libsteam_api.dylib` (macOS),
   `steam_api64.dll` (Windows), `libsteam_api.so` (Linux). The build puts it under
   `target/<profile>/build/steamworks-sys/<hash>/out/`; packaging has to copy it.
@@ -48,6 +52,8 @@ cargo build --release -p game_app --features steam
 - **The game runs without a store.** Nothing waits for an answer; `news` and `arrivals`
   are polled.
 - **Hearing an achievement twice changes nothing** (`Steam::unlock` sets only what is not set).
+- **The store says which habitat an arrival is** (`Arrival.item`), never the file: a changed
+  item renews the habitat that came as it (`Imported::Renewed`), and only that one.
 - **What comes from a store is a file from anywhere.** An arrival enters through
   `Library::import_delivery` and so through `import_habitat` (`crate-infra-persistence`).
 - **No secret here.** An app id is public; a publisher key or a login never belongs in the

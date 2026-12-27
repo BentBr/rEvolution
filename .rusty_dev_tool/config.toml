@@ -19,6 +19,11 @@ no_docker_compose = true
         "alias" = "bundle-mac"
         "execution" = "./scripts/bundle-macos.sh"
 
+    [commands.package-steam]
+        "description" = "Build the game for Steam into target/steam, with Steam's library beside it"
+        "alias" = "package-steam"
+        "execution" = "./scripts/package-steam.sh"
+
     [commands.app]
         "description" = "Build the macOS application and open it: the game with its icon in the Dock"
         "alias" = "app"

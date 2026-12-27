@@ -73,13 +73,24 @@ is the test that is still missing, and the list at the end is its plan.
   most 1 MiB that the creator could have made, written anew by the game, not mastered,
   marked as somebody else's, under a free name. The very same habitat is not taken in
   twice, and the player's own shared habitat does not come back as somebody else's.
+- **[built]** **A habitat its maker changes.** A habitat from the Workshop remembers the
+  number of its item. When the maker shares a changed version, Steam brings the same
+  item again and the habitat is renewed where it is: same place, same name, the maker's
+  new description, and to be mastered again. The player reads that its maker changed it.
+  A running experiment keeps the habitat it started with.
+- **[built]** **Who may change what.** Which habitat an arrival is, Steam says with the
+  item's number - never the file. At Steam only the owner of an item can renew it, so no
+  file, whatever it contains or calls itself, can replace a habitat that came as another
+  item, and nothing from the Workshop ever replaces a habitat the player built. That is
+  why the file carries no id or signature of its own: an id inside a file can be copied,
+  and a key to sign with would have to ship inside the game. A habitat of somebody else
+  that the player changes becomes their own and is no longer that item; the maker's
+  version then comes again, beside it.
 - **[built]** A habitat from somebody else never counts as built by the player (*Niche
   Construction*) and is not theirs to share for *Panspermia*.
 
 ### Known gaps [open]
 
-- A Workshop habitat its maker **updates** arrives at subscribers as a second habitat
-  ("Bog 2") at the next start; the old one stays.
 - **Unsubscribing** removes nothing from the game; deleting an imported habitat while
   still subscribed brings it back at the next start.
 - A player who deletes their own shared habitat in the game and stays subscribed gets it
@@ -104,10 +115,11 @@ Steam's own documentation when doing it.
    (`--achievement-table`), each marked hidden, each with its two pictures, then enter or
    upload title and description in the ten languages. Publish the change: achievements
    exist for players only after publishing.
-3. **Pictures for the achievements:** `packaging/steam/achievements` holds coloured and grey
-   pictures at 256 px for 25 names. **Missing:** the twelve habitats, *Extremophile*,
-   *Cosmopolitan*, *Ontogeny* and *Invasive Species*. *Red in Tooth and Claw* is there but
-   is no achievement yet.
+3. **Pictures for the achievements** [built]: `packaging/steam/achievements` holds both
+   pictures of all 40 at 256 px, coloured and grey, named after the achievement's name at
+   the store (`TAR_PIT_ACHIEVED.png`, `TAR_PIT_UNACHIEVED.png`); the table names them and a
+   test keeps the set complete. A new one is rendered from its badge with
+   `scripts/steam-icons.sh`. *Red in Tooth and Claw* is there but is no achievement yet.
 4. **Workshop:** switch it on for the app (Steam calls it ISteamUGC), allow every owner to
    upload, and set what a new item is visible as. Without this, sharing is refused.
 5. Store page, prices, depots and a build to upload: not part of this file.
@@ -116,9 +128,12 @@ Steam's own documentation when doing it.
 
 1. Put the app id into `steam_appid.txt` beside the game for a start by hand (the file is
    ignored by git), build with `--features steam`, start while Steam runs.
-2. **Packaging:** the Steam build is not one file. Steam's library has to lie beside the
-   executable - `steam_api64.dll` on Windows, `libsteam_api.dylib` on macOS. The build
-   leaves it under `target/release/build/steamworks-sys/`; no script copies it yet.
+2. **Packaging** [built]: the Steam build is not one file. Steam's library has to lie
+   beside the executable - `steam_api64.dll` on Windows, `libsteam_api.dylib` on macOS.
+   `scripts/package-steam.sh` (`rdt package-steam`) builds with the feature and lays both
+   out in `target/steam`: on macOS as an application bundle, on Windows (in Git Bash) and
+   Linux as the executable with the library beside it. Run on macOS; the Windows branch
+   is not yet run on a Windows machine.
 3. **The first run against Steam** - nothing of this was ever seen working:
    - the build finds Steam: the creator's button reads "Share in the Workshop" and the
      achievements count to 40;
@@ -129,8 +144,10 @@ Steam's own documentation when doing it.
    - sharing it again changes the same item;
    - a second account subscribes, the habitat appears in its game within seconds,
      mastering it unlocks *Invasive Species*;
+   - the first account changes the habitat and shares it again: at the second it is
+     renewed in place, within seconds or at the next start;
    - with Steam closed the same build starts and behaves like the ordinary one.
-4. Decide the gaps above, most of all what an updated Workshop habitat does.
+4. Decide the gaps above.
 5. Windows first. A macOS build at Steam additionally needs an Apple developer account,
    signing and notarisation.
 

@@ -72,6 +72,9 @@ pub enum Imported {
     Added(String),
     /// The player has this very habitat already, under this name.
     Known(String),
+    /// A habitat that came from a store before was changed by its maker: the one of
+    /// this name is what the maker made of it now.
+    Renewed(String),
 }
 
 /// `wanted`, or `wanted` with the first number behind it that no habitat of `own`
@@ -123,33 +126,65 @@ impl Library {
     /// it is no plain file, too large, not sealed, changed after it was sealed, or
     /// holds what the creator does not make.
     pub fn import_habitat(&self, from: &Path) -> Result<Imported, PersistenceError> {
-        let refused = |why: &str| PersistenceError::Damaged(why.to_owned());
-        // A folder, a pipe or a device is not read at all: only a plain file.
-        if fs::metadata(from).is_ok_and(|found| !found.is_file()) {
-            return Err(refused("not a file"));
-        }
-        let file = read_json::<HabitatFile>(from, HABITAT_FORMAT)?
-            .ok_or_else(|| PersistenceError::Io(Error::from(ErrorKind::NotFound)))?;
-        if !file.is_sealed() {
-            return Err(refused("no seal: not written by the game"));
-        }
-        let foreign = file.opened().ok_or_else(|| refused("not a habitat the game can use"))?;
-        let mut texts = foreign.name.chars().chain(foreign.description.chars());
-        if texts.any(is_invisible) || !creator_made(&foreign.habitat) {
-            return Err(refused("not a habitat the creator makes"));
-        }
+        self.take_in(&foreign(from)?, None)
+    }
+
+    /// Places a checked habitat of somebody else. With `item` - what a store calls
+    /// it - a habitat that came as the same item before is renewed in place: the
+    /// store says which habitat it is, never the file.
+    pub(crate) fn take_in(
+        &self,
+        foreign: &SavedHabitat,
+        item: Option<u64>,
+    ) -> Result<Imported, PersistenceError> {
         let own = self.habitats()?;
+        let taken_in = (false, true);
+        let earlier =
+            own.iter().find(|saved| saved.imported && item.is_some() && saved.item == item);
+        if let Some(earlier) = earlier {
+            if earlier.habitat == foreign.habitat {
+                return Ok(Imported::Known(earlier.name.clone()));
+            }
+            // Its maker changed it: it keeps its place and its name here, and has to
+            // be mastered again.
+            let file = HabitatFile::sealed(
+                &earlier.name,
+                &foreign.description,
+                &foreign.habitat,
+                taken_in,
+            );
+            write_json(&self.file(HABITATS, &earlier.name, JSON)?, &file.at_the_store(item))?;
+            return Ok(Imported::Renewed(earlier.name.clone()));
+        }
         if let Some(same) = own.iter().find(|saved| saved.habitat == foreign.habitat) {
             return Ok(Imported::Known(same.name.clone()));
         }
         let name = free_name(&foreign.name, &own);
-        let taken_in = (false, true);
-        write_json(
-            &self.file(HABITATS, &name, JSON)?,
-            &HabitatFile::sealed(&name, &foreign.description, &foreign.habitat, taken_in),
-        )?;
+        let file = HabitatFile::sealed(&name, &foreign.description, &foreign.habitat, taken_in);
+        write_json(&self.file(HABITATS, &name, JSON)?, &file.at_the_store(item))?;
         Ok(Imported::Added(name))
     }
+}
+
+/// Reads the habitat file at `from` as a file from anywhere: what it holds, if it
+/// passes every check.
+pub(crate) fn foreign(from: &Path) -> Result<SavedHabitat, PersistenceError> {
+    let refused = |why: &str| PersistenceError::Damaged(why.to_owned());
+    // A folder, a pipe or a device is not read at all: only a plain file.
+    if fs::metadata(from).is_ok_and(|found| !found.is_file()) {
+        return Err(refused("not a file"));
+    }
+    let file = read_json::<HabitatFile>(from, HABITAT_FORMAT)?
+        .ok_or_else(|| PersistenceError::Io(Error::from(ErrorKind::NotFound)))?;
+    if !file.is_sealed() {
+        return Err(refused("no seal: not written by the game"));
+    }
+    let foreign = file.opened().ok_or_else(|| refused("not a habitat the game can use"))?;
+    let mut texts = foreign.name.chars().chain(foreign.description.chars());
+    if texts.any(is_invisible) || !creator_made(&foreign.habitat) {
+        return Err(refused("not a habitat the creator makes"));
+    }
+    Ok(foreign)
 }
 
 #[cfg(test)]

@@ -32,6 +32,8 @@ pub(crate) enum Notice {
     HabitatTermsOpen(String),
     /// The store did not take it.
     HabitatRefused(String),
+    /// A habitat of somebody else was changed by its maker and is now what they made.
+    HabitatRenewed(String),
     Flaw(HabitatFlaw),
     /// Fast-forward stopped: every Evoly survived this generation.
     AllSurvived(u32),
@@ -91,6 +93,7 @@ impl Notice {
             | Self::HabitatPublishing(_)
             | Self::HabitatPublished(_)
             | Self::HabitatTermsOpen(_)
+            | Self::HabitatRenewed(_)
             | Self::AllSurvived(_)
             | Self::FastDone(_)
             | Self::AchievementsReset
@@ -113,6 +116,7 @@ impl Notice {
             Self::HabitatPublished(name) => Msg::HabitatPublished.with(locale, &[name]),
             Self::HabitatTermsOpen(name) => Msg::HabitatTermsOpen.with(locale, &[name]),
             Self::HabitatRefused(name) => Msg::HabitatRefused.with(locale, &[name]),
+            Self::HabitatRenewed(name) => Msg::HabitatRenewed.with(locale, &[name]),
             Self::Flaw(flaw) => flaw_text(*flaw).text(locale).to_owned(),
             Self::AllSurvived(generation) => {
                 Msg::FastReached.with(locale, &[&generation.to_string()])

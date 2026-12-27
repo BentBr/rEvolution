@@ -215,7 +215,7 @@ messages! {
         CreatorHint, CreatorValid, FlawOutside, FlawTooSmall, FlawOverlap, FlawWalledIn,
         FlawThin, HabitatSaved,
         CreatorShare, HabitatShared, HabitatImported, HabitatKnown, HabitatDropHint, HabitatForeign, CreatorPublish, HabitatPublishing, HabitatPublished, HabitatTermsOpen,
-        HabitatRefused, HabitatWorkshopHint,
+        HabitatRefused, HabitatWorkshopHint, HabitatRenewed,
     ];
     "formats" => [
         DateTime, DecimalPoint, SizeBytes, SizeKilobytes, SizeMegabytes,

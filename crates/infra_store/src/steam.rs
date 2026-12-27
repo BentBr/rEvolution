@@ -129,7 +129,11 @@ impl Storefront for Steam {
             .filter(|item| workshop.item_state(*item).contains(ItemState::INSTALLED))
             .filter_map(|item| {
                 let installed = workshop.item_install_info(item)?;
-                Some(Arrival { item: item.0, folder: installed.folder.into() })
+                Some(Arrival {
+                    item: item.0,
+                    folder: installed.folder.into(),
+                    stamp: installed.timestamp.into(),
+                })
             })
             .collect()
     }

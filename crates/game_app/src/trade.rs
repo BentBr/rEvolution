@@ -57,23 +57,25 @@ pub(crate) fn heard(library: &Library, news: News) -> Notice {
     }
 }
 
-/// Takes in what the store has brought, each item once (`seen`) and never one the
-/// player shared themselves (`own`). Says what came in last, or what went wrong last;
+/// Takes in what the store has brought - each delivery once (`seen`: the item and when
+/// it was put there), and never an item the player shared themselves (`own`). An item
+/// that came before and was changed by its maker renews the habitat it became. Says what came in last, or what went wrong last;
 /// nothing when all of it was known.
 pub(crate) fn take_in(
     library: &Library,
     arrivals: &[Arrival],
     own: &[SavedHabitat],
-    seen: &mut BTreeSet<u64>,
+    seen: &mut BTreeSet<(u64, u64)>,
 ) -> Option<Notice> {
     let mut said = None;
     for arrival in arrivals {
-        let mine = own.iter().any(|saved| saved.item == Some(arrival.item));
-        if mine || !seen.insert(arrival.item) {
+        let mine = own.iter().any(|saved| !saved.imported && saved.item == Some(arrival.item));
+        if mine || !seen.insert((arrival.item, arrival.stamp)) {
             continue;
         }
-        match library.import_delivery(&arrival.folder) {
+        match library.import_delivery(&arrival.folder, arrival.item) {
             Ok(Imported::Added(name)) => said = Some(Notice::HabitatImported(name)),
+            Ok(Imported::Renewed(name)) => said = Some(Notice::HabitatRenewed(name)),
             Ok(Imported::Known(_)) => {}
             Err(error) => said = Some(Notice::LoadFailed(Fault::from(&error))),
         }
@@ -156,7 +158,7 @@ mod tests {
 
         // The store brings the folder to somebody else - and to its maker, who is
         // subscribed to their own habitat.
-        let arrivals = [Arrival { item: 77, folder: store.offers[0].folder.clone() }];
+        let arrivals = [Arrival { item: 77, folder: store.offers[0].folder.clone(), stamp: 1 }];
         let mut seen = BTreeSet::new();
         assert_eq!(take_in(&mine, &arrivals, &own, &mut seen), None, "the maker's own stays out");
         assert_eq!(mine.habitats().unwrap().len(), 1, "nothing doubled");
@@ -167,7 +169,21 @@ mod tests {
         assert_eq!(take_in(&theirs, &arrivals, &[], &mut seen), None, "each item once");
         assert_eq!(take_in(&theirs, &arrivals, &[], &mut BTreeSet::new()), None, "known: silence");
 
-        let empty = [Arrival { item: 5, folder: dir.join("nothing") }];
+        // The maker changes the habitat and shares it again: the store brings the same
+        // item anew, and the habitat it became is renewed where it is.
+        mine.save_habitat("My Bog", "drier", &HabitatId::Chicane.build()).unwrap();
+        offer_habitat(&mine, &mut store, "My Bog", &palette());
+        let later = [Arrival { item: 77, folder: store.offers[2].folder.clone(), stamp: 2 }];
+        let theirs_now = theirs.habitats().unwrap();
+        let renewed = take_in(&theirs, &later, &theirs_now, &mut seen);
+        assert_eq!(renewed, Some(Notice::HabitatRenewed("My Bog".to_owned())), "renewed");
+        let after = theirs.habitats().unwrap();
+        assert_eq!(after.len(), 2, "no second copy beside it");
+        let bog = after.iter().find(|saved| saved.name == "My Bog").unwrap();
+        assert_eq!(bog.habitat, HabitatId::Chicane.build(), "what its maker made of it");
+        assert_eq!(take_in(&theirs, &later, &after, &mut seen), None, "that delivery once");
+
+        let empty = [Arrival { item: 5, folder: dir.join("nothing"), stamp: 1 }];
         let failed = take_in(&theirs, &empty, &[], &mut seen);
         assert!(matches!(failed, Some(Notice::LoadFailed(_))), "a delivery without a habitat");
         drop(fs::remove_dir_all(&dir));

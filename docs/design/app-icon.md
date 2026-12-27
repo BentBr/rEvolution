@@ -12,7 +12,7 @@ detail from 96 px, a calmer one from 32 to 64 px, and one with only body, eyes a
 | `packaging/steam/shortcut-icon-512.png` | Steam: Shortcut Icon |
 | `packaging/steam/app-icon-184.jpg` | Steam: App Icon |
 | `packaging/steam/mac-icon.icns` | Steam: Mac Icon |
-| `packaging/steam/achievements` | Steam: 25 badges at 256 px (those of the habitats and four more are still missing, see `docs/concept/16-steam.md`), coloured and grey, named for the bulk upload |
+| `packaging/steam/achievements` | Steam: both pictures of every achievement at 256 px, coloured and grey, named after the achievement's name at the store (`scripts/steam-icons.sh` renders them from the badges) |
 
 ## Wiring it up
 
@@ -28,4 +28,4 @@ parts are not verified on a Windows machine yet.
   `assets/icon/window.png`. This runs on the main thread only.
 - **macOS:** the icon belongs to the `.app` bundle: put the `.icns` into `Contents/Resources` and name it in
   `Info.plist` as `CFBundleIconFile`. `cargo run` has no bundle and keeps the default icon.
-- The Steam names use the `AchievementId` variants as API names, for example `TarPit_ACHIEVED.png`.
+- The Steam pictures carry the name the store knows the achievement by (`AchievementId::api_name`), for example `TAR_PIT_ACHIEVED.png`.

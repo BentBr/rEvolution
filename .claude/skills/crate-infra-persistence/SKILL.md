@@ -116,8 +116,11 @@ dash - so a typed name can never leave the folder. Same stem = same file = repla
   saved habitat out alone in `market/<stem>/` with its picture beside the folder (`Staged`),
   `note_shared(name, item)` keeps the store's number for it in the habitat file
   (`SavedHabitat.item`, not under the seal, kept when the habitat is changed), and
-  `import_delivery(folder)` takes the first habitat file of a folder in through
-  `import_habitat`.
+  `import_delivery(folder, item)` takes the first habitat file of a folder in through the
+  checks of `import_habitat` (`exchange::foreign`, then `Library::take_in`). An imported
+  habitat keeps the item it came as; the same item with other content renews it in place
+  (`Imported::Renewed`, not mastered any more). Changed by the player it becomes their own
+  and loses the item.
 
 - `crates/infra_persistence/src/exchange.rs`: `Library::share_habitat(name, &Palette)` writes
   the saved habitat - as nobody has mastered it - and its picture into `shared/` (`SHARED`)

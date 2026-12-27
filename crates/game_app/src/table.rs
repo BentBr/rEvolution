@@ -7,7 +7,6 @@ use std::io::{self, Write};
 use domain_achievements::AchievementId;
 use domain_i18n::Locale;
 
-use crate::plugins::cards::badge_path;
 use crate::shell::achievement_texts;
 
 /// What Steam calls the language (its "API language code").
@@ -24,6 +23,15 @@ pub(crate) const fn store_language(locale: Locale) -> &'static str {
         Locale::Pl => "polish",
         Locale::Uk => "ukrainian",
     }
+}
+
+/// Where the two pictures lie that Steam is given for `id`, from the root of the
+/// repository: coloured for the unlocked achievement, grey for the locked one.
+/// `scripts/steam-icons.sh` renders them from the badges.
+fn icons(id: AchievementId) -> (String, String) {
+    let folder = "packaging/steam/achievements";
+    let name = id.api_name();
+    (format!("{folder}/{name}_ACHIEVED.png"), format!("{folder}/{name}_UNACHIEVED.png"))
 }
 
 /// `text` between quotes, as JSON wants it.
@@ -52,8 +60,9 @@ pub(crate) fn write(out: &mut impl Write) -> io::Result<()> {
         writeln!(out, "  {{")?;
         writeln!(out, "    {}: {},", quoted("api_name"), quoted(id.api_name()))?;
         writeln!(out, "    {}: true,", quoted("hidden"))?;
-        writeln!(out, "    {}: {},", quoted("icon"), quoted(badge_path(Some(id))))?;
-        writeln!(out, "    {}: {},", quoted("icon_locked"), quoted(badge_path(None)))?;
+        let (icon, locked) = icons(id);
+        writeln!(out, "    {}: {},", quoted("icon"), quoted(&icon))?;
+        writeln!(out, "    {}: {},", quoted("icon_locked"), quoted(&locked))?;
         writeln!(out, "    {}: {{", quoted("texts"))?;
         let final_locale = Locale::ALL.len().saturating_sub(1);
         for (place, locale) in Locale::ALL.into_iter().enumerate() {
@@ -97,11 +106,23 @@ mod tests {
             assert_eq!(table.matches(&language).count(), entries, "{locale:?} for every entry");
         }
         assert!(table.contains("\"name\": \"Abiogenesis\""), "the English title");
-        assert!(table.contains("\"icon\": \"badges/abiogenesis.png\""), "its picture");
-        assert!(table.contains("\"icon_locked\": \"badges/locked.png\""), "and the padlock");
+        let icon = "\"icon\": \"packaging/steam/achievements/ABIOGENESIS_ACHIEVED.png\"";
+        assert!(table.contains(icon), "its picture for Steam");
         // As many opening as closing signs, and no comma before one that closes.
         assert_eq!(table.matches('{').count(), table.matches('}').count(), "braces in pairs");
         assert!(!table.contains(",\n    }") && !table.contains(",\n]"), "no comma left over");
+    }
+
+    #[test]
+    fn both_pictures_for_steam_are_there_for_every_achievement() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        for id in AchievementId::ALL {
+            let (icon, locked) = icons(id);
+            for picture in <[String; 2]>::from((icon, locked)) {
+                let bytes = std::fs::read(root.join(&picture)).unwrap_or_default();
+                assert!(bytes.starts_with(b"\x89PNG"), "{picture} is missing or no picture");
+            }
+        }
     }
 
     #[test]

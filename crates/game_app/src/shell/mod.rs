@@ -503,6 +503,7 @@ mod tests {
             Notice::HabitatPublished("i".to_owned()),
             Notice::HabitatTermsOpen("j".to_owned()),
             Notice::HabitatRefused("k".to_owned()),
+            Notice::HabitatRenewed("l".to_owned()),
             Notice::Flaw(HabitatFlaw::ZonesOverlap),
             Notice::AllSurvived(12),
             Notice::NameReserved,

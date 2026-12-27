@@ -45,6 +45,8 @@ pub struct Arrival {
     pub item: u64,
     /// The folder it lies in. Whatever is in there is a file from anywhere.
     pub folder: PathBuf,
+    /// When the store put it there: another number once its maker has changed it.
+    pub stamp: u64,
 }
 
 /// What the game tells the store it runs in, and what it hears from it.

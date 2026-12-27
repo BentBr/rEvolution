@@ -25,7 +25,7 @@ pub(crate) fn trade(
     store: Res<Store>,
     mut shop: ResMut<Shop>,
     mut shell: ResMut<Shell>,
-    mut seen: Local<BTreeSet<u64>>,
+    mut seen: Local<BTreeSet<(u64, u64)>>,
     mut wait: Local<f32>,
 ) {
     let mut said = None;

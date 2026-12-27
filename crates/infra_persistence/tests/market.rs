@@ -49,15 +49,15 @@ fn a_habitat_is_laid_out_alone_in_a_folder_and_comes_in_from_one() -> Result<(),
 
     let theirs = Library::new(dir.join("theirs"));
     assert_eq!(
-        theirs.import_delivery(&staged.folder)?,
+        theirs.import_delivery(&staged.folder, 9)?,
         Imported::Added("My Wall".to_owned()),
         "what the store brought comes in"
     );
     let got = theirs.habitats()?;
     assert!(got[0].imported && !got[0].mastered, "from somebody else, and not mastered");
-    assert_eq!(got[0].item, None, "it is not theirs to share");
+    assert_eq!(got[0].item, Some(9), "it remembers which item of the store it is");
     assert_eq!(
-        theirs.import_delivery(&staged.folder)?,
+        theirs.import_delivery(&staged.folder, 9)?,
         Imported::Known("My Wall".to_owned()),
         "and not twice"
     );
@@ -96,12 +96,73 @@ fn a_delivery_without_a_habitat_file_is_refused() {
     let library = Library::new(dir.join("library"));
     let folder = dir.join("delivery");
     fs::create_dir_all(&folder).expect("folder");
-    assert!(library.import_delivery(&folder).is_err(), "an empty folder");
+    assert!(library.import_delivery(&folder, 1).is_err(), "an empty folder");
     fs::write(folder.join("readme.txt"), b"hello").expect("file");
-    assert!(library.import_delivery(&folder).is_err(), "no habitat file in it");
+    assert!(library.import_delivery(&folder, 1).is_err(), "no habitat file in it");
     fs::write(folder.join("fake.json"), b"{\"format\":1,\"name\":\"x\"}").expect("file");
-    assert!(library.import_delivery(&folder).is_err(), "a file that is no habitat");
-    assert!(library.import_delivery(&dir.join("nowhere")).is_err(), "no folder at all");
+    assert!(library.import_delivery(&folder, 1).is_err(), "a file that is no habitat");
+    assert!(library.import_delivery(&dir.join("nowhere"), 1).is_err(), "no folder at all");
     assert!(library.habitats().expect("list").is_empty(), "nothing came in");
     drop(fs::remove_dir_all(&dir));
+}
+
+#[test]
+fn a_habitat_its_maker_changed_is_renewed_where_it_is() -> Result<(), PersistenceError> {
+    let dir = scratch("renew");
+    let (maker, theirs) = (Library::new(dir.join("maker")), Library::new(dir.join("theirs")));
+    let (wall, mire) = (HabitatId::TheWall.build(), HabitatId::TheMire.build());
+    maker.save_habitat("My Wall", "first", &wall)?;
+    theirs.save_habitat("My Wall", "", &HabitatId::Chicane.build())?;
+    let first = maker.stage_habitat("My Wall", &palette())?;
+    let came = theirs.import_delivery(&first.folder, 9)?;
+    assert_eq!(came, Imported::Added("My Wall 2".to_owned()), "the name was taken");
+    theirs.note_mastered("My Wall 2", &wall)?;
+
+    // The maker changes the habitat and shares it again: the same item, new content.
+    maker.save_habitat("My Wall", "second", &mire)?;
+    let second = maker.stage_habitat("My Wall", &palette())?;
+    let renewed = theirs.import_delivery(&second.folder, 9)?;
+    assert_eq!(renewed, Imported::Renewed("My Wall 2".to_owned()), "in place, under its name");
+    let got = theirs.habitats()?;
+    assert_eq!(got.len(), 2, "no second copy");
+    let theirs_now = got.iter().find(|saved| saved.name == "My Wall 2").expect("still there");
+    assert_eq!(theirs_now.habitat, mire, "what the maker made of it");
+    assert_eq!(theirs_now.description, "second", "with what the maker says now");
+    assert!(theirs_now.imported && !theirs_now.mastered, "foreign, and to be mastered again");
+    assert_eq!(theirs_now.item, Some(9), "still that item");
+    assert_eq!(
+        theirs.import_delivery(&second.folder, 9)?,
+        Imported::Known("My Wall 2".to_owned()),
+        "unchanged, nothing happens"
+    );
+
+    // Which habitat it is, the store says - never the file. A file of the same name as
+    // another item touches nothing that is there, and the player's own never.
+    let forger = Library::new(dir.join("forger"));
+    forger.save_habitat("My Wall", "", &HabitatId::TarFields.build())?;
+    let fake = forger.stage_habitat("My Wall", &palette())?;
+    assert_eq!(
+        theirs.import_delivery(&fake.folder, 10)?,
+        Imported::Added("My Wall 3".to_owned()),
+        "another item is another habitat, whatever it calls itself"
+    );
+    let kept = theirs.habitats()?;
+    let still = kept.iter().find(|saved| saved.name == "My Wall 2").expect("still there");
+    assert_eq!(still.habitat, mire, "the maker's habitat is as the maker left it");
+    let listed = theirs.habitats()?;
+    let untouched = listed.iter().find(|saved| saved.name == "My Wall").expect("their own");
+    assert_eq!(untouched.habitat, HabitatId::Chicane.build(), "the player's own was not touched");
+
+    // Changed by the player, a habitat of somebody else is their own and no item.
+    theirs.save_habitat("My Wall 2", "mine now", &wall)?;
+    let own = theirs.habitats()?;
+    let changed = own.iter().find(|saved| saved.name == "My Wall 2").expect("there");
+    assert!(!changed.imported && changed.item.is_none(), "their own, and not at the store");
+    assert_eq!(
+        theirs.import_delivery(&second.folder, 9)?,
+        Imported::Added("My Wall 4".to_owned()),
+        "the maker's habitat comes again, beside it"
+    );
+    drop(fs::remove_dir_all(&dir));
+    Ok(())
 }

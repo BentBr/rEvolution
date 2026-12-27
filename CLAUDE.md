@@ -14,7 +14,7 @@ cargo run -p game_app --release -- --headless 1000   # no window: fast-forward, 
 cargo run -p game_app -- --start lab --screenshot /tmp/shot.png  # render ~5 s, save a PNG, exit
 cargo run -p game_app -- --unlocked --start picker               # everything open, whatever was reached
 cargo run -p game_app -- --achievement-table                     # the achievements as a store lists them
-cargo build --release -p game_app --features steam               # the build for Steam (crate-infra-store skill)
+./scripts/package-steam.sh                                       # the build for Steam into target/steam (rdt package-steam)
 cargo test -p <crate>                                # one crate
 ./scripts/gate.sh                                    # the full gate (rdt gate)
 ./scripts/gate.sh quick                              # fmt + clippy only (rdt lint)

@@ -144,9 +144,13 @@ impl Library {
         // another habitat and has to be mastered again.
         // The same holds for where it came from: changed, it is the player's own.
         let before = Self::stored(&path);
-        // At the store it stays the same item, changed or not: sharing it again renews it.
-        let item = before.as_ref().and_then(|was| was.item);
-        let was = before.filter(|was| was.habitat == *habitat);
+        let was = before.as_ref().filter(|was| was.habitat == *habitat);
+        // The player's own stays the same item at the store, changed or not: sharing it
+        // again renews it. Somebody else's, changed, is no longer that item.
+        let item = before
+            .as_ref()
+            .filter(|before| !before.imported || was.is_some())
+            .and_then(|before| before.item);
         let kept = was.map_or((false, false), |was| (was.mastered, was.imported));
         let file = HabitatFile::sealed(name, description, habitat, kept).at_the_store(item);
         write_json(&path, &file)?;

@@ -121,6 +121,7 @@ pub(crate) fn import_habitat(library: &Library, path: &Path) -> Notice {
     match library.import_habitat(path) {
         Ok(Imported::Added(name)) => Notice::HabitatImported(name),
         Ok(Imported::Known(name)) => Notice::HabitatKnown(name),
+        Ok(Imported::Renewed(name)) => Notice::HabitatRenewed(name),
         Err(error) => Notice::LoadFailed(Fault::from(&error)),
     }
 }
