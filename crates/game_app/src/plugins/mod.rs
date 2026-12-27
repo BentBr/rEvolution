@@ -118,6 +118,6 @@ pub(crate) fn plugin(app: &mut App) {
                 .chain(),
         )
         .init_resource::<music::Cues>()
-        .add_systems(Startup, music::load)
+        .add_systems(Startup, (music::load, awards::greet))
         .add_systems(Update, (music::play, music::sound));
 }

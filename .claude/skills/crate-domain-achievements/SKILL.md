@@ -48,6 +48,9 @@ data goes into `crate-domain-chronicle` first. Do not add side channels.
 
 ## Invariants
 
+- `AchievementId::api_name` is the name a store keeps for a player (`MASTERED_THE_WALL`): pinned
+  by a test, never changed; a new achievement gets a new one (see `crate-infra-store`).
+
 - **The position of a variant is the file format.** `achievements.revo` and the saves are
   binary and store which variant it is as its position in the enum. **Append new variants at
   the end; never reorder, rename or remove one** - a moved variant would turn one unlocked

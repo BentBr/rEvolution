@@ -10,12 +10,13 @@ use bevy::prelude::*;
 use chrono::{Datelike, Local as Clock, Timelike};
 use domain_achievements::{LONG_TERM_SECONDS, Player};
 use domain_i18n::DateTime;
+use infra_store::Storefront;
 
 use super::effects::Store;
 use super::playback::Forward;
 use super::toast::Toasts;
 use crate::lab::{Lab, Playback};
-use crate::session::{Watch, earned_now, note_own, note_progress, unlock};
+use crate::session::{Watch, earned_now, note_own, note_progress, told, unlock};
 use crate::shell::{Screen, Shell};
 
 /// The local date and time right now, for the record of when something was unlocked.
@@ -85,11 +86,21 @@ pub(crate) fn clock(
 /// What decides whether there is anything new to check.
 type Checked = (Option<(u32, u32)>, usize, bool);
 
+/// The store the game was started from, if any: it is told what the player achieves.
+#[derive(Debug, Resource)]
+pub(crate) struct Shop(pub(crate) Box<dyn Storefront>);
+
+/// At the start the store hears every achievement the player has: what was unlocked
+/// without it, or before it knew the game, is there from then on.
+pub(crate) fn greet(shell: Res<Shell>, mut shop: ResMut<Shop>) {
+    told(shop.0.as_mut(), shell.achievements.keys().copied());
+}
+
 /// Checks what was earned - once per finished generation, per saved habitat and when
 /// the hour is full - and announces what was unlocked in the pop-up, one after the other.
 pub(crate) fn record(
     lab: Option<Res<Lab>>,
-    store: Res<Store>,
+    (store, mut shop): (Res<Store>, ResMut<Shop>),
     unpaused: Res<Unpaused>,
     mut shell: ResMut<Shell>,
     mut toasts: ResMut<Toasts>,
@@ -127,6 +138,7 @@ pub(crate) fn record(
     let fresh = unlock(&store.0, &mut known, &earned, now());
     if !fresh.is_empty() {
         shell.achievements = known;
+        told(shop.0.as_mut(), fresh.iter().copied());
         toasts.announce(&fresh);
     }
 }

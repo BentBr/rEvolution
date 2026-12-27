@@ -106,6 +106,54 @@ impl AchievementId {
         Self::TreeOfLife,
     ];
 
+    /// The name a store knows this achievement by: capitals, digits and underscores.
+    ///
+    /// It is what the store keeps for a player, so it never changes - not when the
+    /// title does, and not when the achievement moves in the list.
+    #[must_use]
+    pub const fn api_name(self) -> &'static str {
+        match self {
+            Self::Abiogenesis => "ABIOGENESIS",
+            Self::FirstRefuge => "FIRST_REFUGE",
+            Self::MassExtinction => "MASS_EXTINCTION",
+            Self::Bottleneck => "BOTTLENECK",
+            Self::LazarusTaxon => "LAZARUS_TAXON",
+            Self::TotalAdaptation => "TOTAL_ADAPTATION",
+            Self::Stasis => "STASIS",
+            Self::Punctuated => "PUNCTUATED_EQUILIBRIUM",
+            Self::Century => "CENTURY",
+            Self::Millennium => "MILLENNIUM",
+            Self::DeepTime => "DEEP_TIME",
+            Self::Eon => "EON",
+            Self::Supereon => "SUPEREON",
+            Self::Hecatomb => "HECATOMB",
+            Self::Megadeath => "MEGADEATH",
+            Self::GreatDying => "GREAT_DYING",
+            Self::CValueParadox => "C_VALUE_PARADOX",
+            Self::TarPit => "TAR_PIT",
+            Self::NicheConstruction => "NICHE_CONSTRUCTION",
+            Self::AdaptiveRadiation => "ADAPTIVE_RADIATION",
+            Self::CambrianExplosion => "CAMBRIAN_EXPLOSION",
+            Self::LongTermExperiment => "LONG_TERM_EXPERIMENT",
+            Self::Mastered(HabitatId::OpenPlain) => "MASTERED_OPEN_PLAIN",
+            Self::Mastered(HabitatId::TheMire) => "MASTERED_THE_MIRE",
+            Self::Mastered(HabitatId::TheWall) => "MASTERED_THE_WALL",
+            Self::Mastered(HabitatId::Chicane) => "MASTERED_CHICANE",
+            Self::Mastered(HabitatId::TheIsland) => "MASTERED_THE_ISLAND",
+            Self::Mastered(HabitatId::TheMaze) => "MASTERED_THE_MAZE",
+            Self::Mastered(HabitatId::TarFields) => "MASTERED_TAR_FIELDS",
+            Self::Mastered(HabitatId::TheGauntlet) => "MASTERED_THE_GAUNTLET",
+            Self::Mastered(HabitatId::TheLabyrinth) => "MASTERED_THE_LABYRINTH",
+            Self::Mastered(HabitatId::TheWarren) => "MASTERED_THE_WARREN",
+            Self::Mastered(HabitatId::TheCatacombs) => "MASTERED_THE_CATACOMBS",
+            Self::Mastered(HabitatId::TheMinotaur) => "MASTERED_THE_MINOTAUR",
+            Self::Extremophile => "EXTREMOPHILE",
+            Self::Cosmopolitan => "COSMOPOLITAN",
+            Self::Ontogeny => "ONTOGENY",
+            Self::TreeOfLife => "TREE_OF_LIFE",
+        }
+    }
+
     #[must_use]
     pub const fn title(self) -> &'static str {
         match self {
@@ -155,5 +203,67 @@ impl AchievementId {
                 | Self::Ontogeny
                 | Self::Extremophile
         )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::BTreeSet;
+
+    use super::*;
+
+    #[test]
+    fn the_names_for_a_store_are_fixed_and_no_two_are_alike() {
+        // What a store keeps for a player: a name changed here is an achievement lost
+        // there. New achievements get new names; these stay as they are.
+        let pinned = [
+            "ABIOGENESIS",
+            "FIRST_REFUGE",
+            "MASS_EXTINCTION",
+            "BOTTLENECK",
+            "LAZARUS_TAXON",
+            "TOTAL_ADAPTATION",
+            "STASIS",
+            "PUNCTUATED_EQUILIBRIUM",
+            "CENTURY",
+            "MILLENNIUM",
+            "DEEP_TIME",
+            "EON",
+            "SUPEREON",
+            "HECATOMB",
+            "MEGADEATH",
+            "GREAT_DYING",
+            "C_VALUE_PARADOX",
+            "TAR_PIT",
+            "NICHE_CONSTRUCTION",
+            "ADAPTIVE_RADIATION",
+            "CAMBRIAN_EXPLOSION",
+            "LONG_TERM_EXPERIMENT",
+            "MASTERED_OPEN_PLAIN",
+            "MASTERED_THE_MIRE",
+            "MASTERED_THE_WALL",
+            "MASTERED_CHICANE",
+            "MASTERED_THE_ISLAND",
+            "MASTERED_THE_MAZE",
+            "MASTERED_TAR_FIELDS",
+            "MASTERED_THE_GAUNTLET",
+            "MASTERED_THE_LABYRINTH",
+            "MASTERED_THE_WARREN",
+            "MASTERED_THE_CATACOMBS",
+            "MASTERED_THE_MINOTAUR",
+            "EXTREMOPHILE",
+            "COSMOPOLITAN",
+            "ONTOGENY",
+            "TREE_OF_LIFE",
+        ];
+        let names: Vec<&str> =
+            AchievementId::ALL.into_iter().map(AchievementId::api_name).collect();
+        assert_eq!(names, pinned, "the names a store knows the achievements by");
+        let distinct: BTreeSet<&str> = names.iter().copied().collect();
+        assert_eq!(distinct.len(), names.len(), "no two achievements share a name");
+        for name in names {
+            let plain = name.chars().all(|sign| sign.is_ascii_uppercase() || sign == '_');
+            assert!(plain && !name.is_empty(), "{name:?} is capitals and underscores");
+        }
     }
 }

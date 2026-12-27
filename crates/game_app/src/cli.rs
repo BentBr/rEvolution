@@ -46,6 +46,8 @@ New experiment form there, and define the experiment for --headless.
                      overview | retune | founders: a page over a running experiment;
                      extinct: the question after an extinction (needs a save)
   --screenshot <FILE> (window) save a PNG of the window after a few seconds, then exit
+  --achievement-table  print every achievement as a store lists it (JSON): its fixed
+                     name, its pictures, title and description in every language
   --help             show this text
 
 KEYS (experiment): Space pause | 1 2 3 4 5 8 9 = speed 1x 3x 5x 10x 20x 50x 100x
@@ -57,7 +59,11 @@ KEYS (experiment): Space pause | 1 2 3 4 5 8 9 = speed 1x 3x 5x 10x 20x 50x 100x
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Mode {
     Window,
-    Headless { generations: u32 },
+    Headless {
+        generations: u32,
+    },
+    /// Print the achievements as a store wants them listed.
+    AchievementTable,
     Help,
 }
 
@@ -148,6 +154,7 @@ pub(crate) fn parse(mut args: impl Iterator<Item = String>) -> Result<Options, S
     while let Some(flag) = args.next() {
         match flag.as_str() {
             "--help" | "-h" => options.mode = Mode::Help,
+            "--achievement-table" => options.mode = Mode::AchievementTable,
             "--headless" => {
                 options.mode = Mode::Headless { generations: number(&flag, args.next())? }
             }
@@ -375,6 +382,13 @@ mod tests {
     fn the_mire_is_a_habitat_on_the_command_line() {
         let options = parse_str(&["--habitat", "the-mire"]).unwrap();
         assert_eq!(options.config.habitat, HabitatId::TheMire.into(), "the-mire");
+    }
+
+    #[test]
+    fn the_achievement_table_is_a_mode_and_the_help_names_it() {
+        let mode = parse_str(&["--achievement-table"]).unwrap().mode;
+        assert_eq!(mode, Mode::AchievementTable, "--achievement-table");
+        assert!(USAGE.contains("--achievement-table"), "the help knows the flag");
     }
 
     #[test]

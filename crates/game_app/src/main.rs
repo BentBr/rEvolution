@@ -18,6 +18,7 @@ mod session;
 mod shell;
 mod sidebar;
 mod soundtrack;
+mod table;
 mod texts;
 mod turning;
 mod worker;
@@ -34,6 +35,7 @@ use infra_persistence::Library;
 use crate::cli::{Mode, Options};
 use crate::headless::Limit;
 use crate::lab::Playback;
+use crate::plugins::awards::Shop;
 use crate::plugins::effects::Store;
 use crate::plugins::menu::Pending;
 use crate::plugins::pointer::Pointer;
@@ -101,6 +103,7 @@ fn run_window(options: &Options) {
         .insert_resource(shell)
         .insert_resource(pending)
         .insert_resource(Store(library))
+        .insert_resource(Shop(infra_store::connect()))
         .init_resource::<Pointer>()
         .init_resource::<Playback>()
         .add_plugins((plugins::plugin, plugins::screenshot::plugin(options.screenshot.clone())))
@@ -111,6 +114,7 @@ fn main() -> ExitCode {
     let outcome = match cli::parse(std::env::args().skip(1)) {
         Ok(options) => match options.mode {
             Mode::Help => writeln!(io::stdout(), "{}", cli::USAGE),
+            Mode::AchievementTable => table::write(&mut io::stdout().lock()),
             Mode::Headless { generations } => headless::run(
                 &options.config,
                 Limit { generations, until_adapted: options.until_adapted },

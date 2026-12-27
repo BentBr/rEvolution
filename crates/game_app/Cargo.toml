@@ -27,6 +27,7 @@ domain_math.workspace = true
 domain_selection.workspace = true
 domain_simulation.workspace = true
 infra_persistence.workspace = true
+infra_store.workspace = true
 arboard.workspace = true
 winit.workspace = true
 

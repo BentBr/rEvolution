@@ -63,6 +63,7 @@ Full glossary with reasons: `docs/concept/02-glossary.md`.
 | `domain_i18n` | every text, in ten languages | `crate-domain-i18n` |
 | `domain_experiment` | settings, the generation loop | `crate-domain-experiment` |
 | `infra_persistence` | versioned saves, habitats, settings | `crate-infra-persistence` |
+| `infra_store` | the store the game is sold in (today: none) | `crate-infra-store` |
 | `game_app` | Bevy window, menus, HUD, creator, CLI, headless | `crate-game-app` |
 | `arch_tests` | repository rules as tests | `crate-arch-tests` |
 

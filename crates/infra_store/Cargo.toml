@@ -1,0 +1,12 @@
+[package]
+name = "infra_store"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "rEvolution and the store it is sold in: what the game tells a store, and no store at all"
+
+[lints]
+workspace = true
+
+[dependencies]

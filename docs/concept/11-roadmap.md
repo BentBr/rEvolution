@@ -156,6 +156,10 @@ The plan is [15 — From simulator to game](15-the-game.md); its build order in 
   very files.
 - **Steam** [planned] — a release on Steam as an optional layer: Steam achievements and the
   Workshop for sharing custom habitats and saved experiments (*Panspermia* waits for it).
+  Prepared [built]: the game tells its store every unlocked achievement by a fixed name
+  (`infra_store`; today there is no store and nothing happens), and `--achievement-table`
+  prints the achievements as a store lists them, in every language. A version without a
+  store simply has no store-only achievements.
   The game stays complete without it and never needs a connection.
 
 ## Order rationale

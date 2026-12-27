@@ -69,6 +69,8 @@ pub const RULES: &[Rule] = &[
             "domain_i18n",
         ],
     ),
+    // The store knows nothing of the game: it is told names.
+    pure("infra_store", &[]),
     Rule {
         krate: "game_app",
         allowed_internal: &[
@@ -85,6 +87,7 @@ pub const RULES: &[Rule] = &[
             "domain_experiment",
             "domain_i18n",
             "infra_persistence",
+            "infra_store",
         ],
         may_use_engine: true,
     },

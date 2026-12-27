@@ -2545,6 +2545,7 @@ dependencies = [
  "domain_selection",
  "domain_simulation",
  "infra_persistence",
+ "infra_store",
  "sys-locale",
  "winit",
  "winresource",
@@ -2895,6 +2896,10 @@ dependencies = [
  "serde_json",
  "thiserror 2.0.24",
 ]
+
+[[package]]
+name = "infra_store"
+version = "0.1.0"
 
 [[package]]
 name = "inventory"

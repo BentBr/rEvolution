@@ -15,6 +15,7 @@ members = [
     "crates/domain_i18n",
     "crates/domain_experiment",
     "crates/infra_persistence",
+    "crates/infra_store",
     "crates/game_app",
     "crates/arch_tests",
 ]
@@ -43,6 +44,7 @@ domain_opening = { path = "crates/domain_opening" }
 domain_experiment = { path = "crates/domain_experiment" }
 domain_i18n = { path = "crates/domain_i18n" }
 infra_persistence = { path = "crates/infra_persistence" }
+infra_store = { path = "crates/infra_store" }
 
 # Engine. Only `game_app` may depend on it (enforced by crates/arch_tests).
 # 2D-only feature set: no audio, no 3D. Pictures are PNG; the fonts are in `assets/fonts`.
