@@ -19,6 +19,7 @@ pub(crate) mod form;
 pub(crate) mod hit;
 pub(crate) mod hud;
 pub(crate) mod icon;
+pub(crate) mod icons;
 pub(crate) mod keep;
 pub(crate) mod menu;
 pub(crate) mod music;

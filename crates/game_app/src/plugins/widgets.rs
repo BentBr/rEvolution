@@ -9,7 +9,7 @@ use super::theme::{
     EDGE, EMBER, EMBER_BRIGHT, EVOLY, EVOLY_BRIGHT, Fonts, HULL, INK, Icon, KELP, LIFT,
     RADIUS_CARD, RADIUS_CONTROL, SHELL,
 };
-use crate::shell::{Screen, Tool, UiAction};
+use crate::shell::{Copied, Screen, Tool, UiAction};
 
 pub(crate) const VALUE_WIDTH: f32 = 118.0;
 
@@ -69,6 +69,9 @@ pub(crate) const fn look(action: UiAction) -> (Option<Icon>, bool) {
         UiAction::Open(Screen::SaveDialog | Screen::HabitatNameDialog) => (Some(Icon::Save), false),
         UiAction::Open(Screen::MainMenu) => (Some(Icon::Menu), false),
         UiAction::Open(Screen::HabitatChange) => (Some(Icon::ChangeHabitat), false),
+        UiAction::Open(Screen::Retune) => (Some(Icon::ChangeSettings), false),
+        UiAction::Copy(Copied::Seed) => (Some(Icon::CopySeed), false),
+        UiAction::Copy(Copied::Settings) => (Some(Icon::CopyCode), false),
         UiAction::Open(Screen::Refound) | UiAction::Recolonise(true) => {
             (Some(Icon::FoundersSaved), false)
         }
@@ -106,7 +109,6 @@ pub(crate) const fn look(action: UiAction) -> (Option<Icon>, bool) {
         | UiAction::Unasked
         | UiAction::Retune
         | UiAction::RefoundFrom(_)
-        | UiAction::Copy(_)
         | UiAction::Load(_)
         | UiAction::LoadHabitat(_)
         | UiAction::PickHabitat(_)
@@ -309,6 +311,9 @@ mod tests {
             (UiAction::Recolonise(true), Icon::FoundersSaved, "those of the last save"),
             (UiAction::Open(Screen::Refound), Icon::FoundersSaved, "the way to choose them"),
             (UiAction::Open(Screen::HabitatChange), Icon::ChangeHabitat, "another habitat"),
+            (UiAction::Open(Screen::Retune), Icon::ChangeSettings, "settings of the experiment"),
+            (UiAction::Copy(Copied::Seed), Icon::CopySeed, "the seed to the clipboard"),
+            (UiAction::Copy(Copied::Settings), Icon::CopyCode, "every setting as a code"),
             (UiAction::Describe, Icon::Description, "the description of a habitat"),
         ];
         for (action, picture, what) in pictured {

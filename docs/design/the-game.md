@@ -112,7 +112,9 @@ With these there are 38 achievements. The page scrolls and has two groups, "Habi
 
 24 px grid, exported at 96 px, white, tinted in the game: `preserve`, `nature` (back to nature),
 `founders_saved`, `founders_random`, `change_habitat`, `description`, `habitat_locked`,
-`habitat_mastered`, `mastered` (the medal beside "mastered"), `tar_pit`, `siblings`.
+`mastered` (the medal beside "mastered"), `tar_pit`, `siblings`, `change_settings` (sliders and
+a pencil, so that it is not taken for the settings of the game), `copy_seed` and `copy_code`
+(two sheets, with the die of the seed or with brackets).
 
 ## 6. The callout
 

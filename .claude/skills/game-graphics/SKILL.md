@@ -55,7 +55,8 @@ Bevy facts are in the `crate-game-app` skill.
   `view::frame` how much room they take, and `stage::framing` fits the habitat into the rest.
   A new panel means a new inset, not a transparent overlay.
 - **Icons** are white PNGs in `assets/icons/`, tinted through `ImageNode::color`. A new one:
-  the file, a variant of `Icon`, its `path()`. A test checks every file exists.
+  the file, a variant of `Icon` in `crates/game_app/src/plugins/icons.rs`, its `path()`. A test
+  checks every file exists.
 - **`assets/` is compiled into the binary** (`bevy_embedded_assets` in `main.rs`,
   `PluginMode::ReplaceDefault`): the game is one file. A changed or new picture shows only
   after a rebuild. A path that does not exist shows nothing and prints no error: the tests
